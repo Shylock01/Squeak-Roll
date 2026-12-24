@@ -59,7 +59,17 @@
     const ball = (x, y, z, r, color, o = {}) => add(o.fin || 'gloss', G.sphere(1, color, o.seg || 12, o.rings || 8), M.mul(M.t(x, y, z), M.ry(o.ry || 0), M.s(r * (o.sx || 1), r * (o.sy || 1), r * (o.sz || 1))), o);
     const line = (a, b, r, color, o = {}) => add(o.fin || 'matte', G.tube([a, b], r, color, o.seg || 4), null, { solid: false, ...o });
     // flat patch on a floor or table (no thickness, no collision)
-    const patch = (x0, z0, x1, z1, y, color, o = {}) => add('matte', Q(G.empty(), [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], color, [0, 1, 0]), o.m || null, { solid: false, cast: false, ...o });
+    // floor paintings and shadows leave out the ways down: calls f for each rectangle that is left round the holes
+    const around = (x0, z0, x1, z1, y, f) => {
+      if (y < -0.1 || y > 0.4) return f(x0, z0, x1, z1);
+      for (const h of [VENT, BOARD, TUBE]) if (x0 < h.x1 && x1 > h.x0 && z0 < h.z1 && z1 > h.z0) {
+        const a = max(x0, h.x0), b = Math.min(x1, h.x1), c = max(z0, h.z0), d = Math.min(z1, h.z1), g = (p, q, u, v) => { if (u - p > 0.01 && v - q > 0.01) around(p, q, u, v, y, f); };
+        g(x0, z0, x1, c); g(x0, d, x1, z1); g(x0, c, a, d); g(b, c, x1, d); return;
+      }
+      f(x0, z0, x1, z1);
+    };
+    const patch = (ax, az, bx, bz, y, color, o = {}) => o.m ? patch1(ax, az, bx, bz, y, color, o) : around(ax, az, bx, bz, y, (p, q, u, v) => patch1(p, q, u, v, y, color, o));
+    const patch1 = (x0, z0, x1, z1, y, color, o = {}) => add('matte', Q(G.empty(), [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], color, [0, 1, 0]), o.m || null, { solid: false, cast: false, ...o });
     // a flat rectangle in space cut into cells, with rectangular holes. o, u, v: corner and unit vectors
     function panel(o, u, v, U, W, face, color, { holes = [], step = 12, stepV = step, solid = true, fin = 'matte', cast } = {}) {
       const cuts = (L, s, k) => { const c = new Set([0, L]); for (let i = 1; i * s < L - 0.01; i++) c.add(i * s); for (const h of holes) for (const q of [h[k], h[k + 2]]) if (q > 0 && q < L) c.add(q); return [...c].sort((a, b) => a - b); };
@@ -126,7 +136,7 @@
     }
     // soft contact shadow under something big
     const DARK = [0.24, 0.1, 0.3, 1];
-    function shadowBox(x0, z0, x1, z1, y = 0.035, k = 1) { for (let i = 0; i < 4; i++) { const e = (i - 1) * 0.9 * k; if (x1 - x0 - 2 * e < 0.4 || z1 - z0 - 2 * e < 0.4) break; shade.add(Q(G.empty(), [x0 + e, y, z1 - e], [x1 - e, y, z1 - e], [x1 - e, y, z0 + e], [x0 + e, y, z0 + e], DARK, [0, 1, 0]), null); } }
+    function shadowBox(x0, z0, x1, z1, y = 0.035, k = 1) { for (let i = 0; i < 4; i++) { const e = (i - 1) * 0.9 * k; if (x1 - x0 - 2 * e < 0.4 || z1 - z0 - 2 * e < 0.4) break; around(x0 + e, z0 + e, x1 - e, z1 - e, y, (p, q, u, v) => shade.add(Q(G.empty(), [p, y, v], [u, y, v], [u, y, q], [p, y, q], DARK, [0, 1, 0]), null)); } }
     function shadowDisc(x, z, r, y = 0.035) { for (let i = 0; i < 4; i++) { const q = r + 1 - i * 0.8; if (q > 0.3) shade.add(G.disc(q, DARK, 16), M.t(x, y, z)); } }
     // crumb: found by dropping from `top` onto the ground at x, z
     const K = (area, x, z, top = 3, up = 1.6) => crumbWish.push([area, x, z, top, up]);
@@ -483,10 +493,10 @@
       plank([48, 0.01, 51.6], [20, YU, 51.6], 6, ['#e8a95e', '#f2bd78'], { layer: 'd', seg: 2.4 }); shaft(19.8, BOARD.x1, BOARD.z0, BOARD.z1, '#c98a54'); for (let i = 0; i < 5; i++) { const x = 44 - i * 5; for (const z of [48.8, 54.4]) bulb([x, -1.4 - max(0, (44 - x) * 0.18), z], CANDY[i + 1], 0.26); }
       for (const [x0, x1, z0, z1] of [[VENT.x1, VENT.x1, VENT.z0, VENT.z1]]) add('matte', Q(G.empty(), [x0, CY - 0.4, z0], [x0, CY - 0.4, z1], [x0, 0, z1], [x0, 0, z0], '#c98a54', [-1, 0, 0]), null, { layer: 'd' }); add('matte', Q(G.empty(), [24, CY - 0.4, 48.6], [24, CY - 0.4, 54.6], [24, 0, 54.6], [24, 0, 48.6], '#c98a54', [1, 0, 0]), null, { layer: 'd' });
       // cardboard tube from under the bed
-      const tb = path([[99, 0.02, 68.4], [99, -7, 54.2], [99, YU + 0.02, 40]], 3), rr = 2.9; sweep(tb, (f, i) => { const o = [[-1.6, 0, 1.6, 0, 0, 1, i % 2 ? '#e0a868' : '#d79c5a']]; for (let k = 0; k < 12; k++) { const a0 = -0.98 + (k / 12) * 5.1, p = (a) => [rr * cos(a), rr + rr * sin(a)], [d0, y0] = p(a0), [d1, y1] = p(a0 + 5.1 / 12); o.push([d0, y0, d1, y1, -cos(a0), -sin(a0), (k + i) % 6 ? '#e6b377' : '#d79c5a', -cos(a0 + 0.425), -sin(a0 + 0.425)]); o.push([d0 * 1.05, (y0 - rr) * 1.05 + rr, d1 * 1.05, (y1 - rr) * 1.05 + rr, cos(a0), sin(a0), '#cf9450']); } return o; }, 'matte', { layer: 'd' }); K('vault', 99, 54.5, -4);
+      const tb = path([[99, 0.02, 68.4], [99, -7, 54.2], [99, YU + 0.02, 40]], 3), rr = 2.9; sweep(tb, (f, i) => { const o = [[-1.7, 0, 1.7, 0, 0, 1, i % 2 ? '#e0a868' : '#d79c5a'], [1.7, -0.05, 1.6, 0.52, -1, 0.1, '#d79c5a'], [-1.7, -0.05, -1.6, 0.52, 1, 0.1, '#d79c5a']]; for (let k = 0; k < 12; k++) { const a0 = -0.98 + (k / 12) * 5.1, p = (a) => [rr * cos(a), rr + rr * sin(a)], [d0, y0] = p(a0), [d1, y1] = p(a0 + 5.1 / 12); o.push([d0, y0, d1, y1, -cos(a0), -sin(a0), (k + i) % 6 ? '#e6b377' : '#d79c5a', -cos(a0 + 0.425), -sin(a0 + 0.425)]); o.push([d0 * 1.05, (y0 - rr) * 1.05 + rr, d1 * 1.05, (y1 - rr) * 1.05 + rr, cos(a0), sin(a0), '#cf9450']); } return o; }, 'matte', { layer: 'd' }); K('vault', 99, 54.5, -4);
       { // floor pieces that fit the hole snugly round the tube, so that nobody slips down the outside
-        const g = G.empty(), half = (z) => { let q = tb[0], r = tb[0]; for (let i = 1; i < tb.length; i++) { const u = tb[i - 1].p || tb[i - 1], v = tb[i].p || tb[i]; if ((u[2] - z) * (v[2] - z) <= 0 && u[2] !== v[2]) { const k = (z - u[2]) / (v[2] - u[2]), cy = u[1] + (v[1] - u[1]) * k + rr; return Math.abs(cy) < rr ? Math.sqrt(rr * rr - cy * cy) : 0; } } return 0; };
-        for (let z = 52.9; z < 67.5; z += 0.73) { const z1 = Math.min(67.6, z + 0.73), a = max(0, half(z) - 0.06), b = max(0, half(z1) - 0.06); for (const sd of [-1, 1]) Q(g, [99 + sd * 3.2, -0.01, z], [99 + sd * a, -0.01, z], [99 + sd * b, -0.01, z1], [99 + sd * 3.2, -0.01, z1], '#e0a868', [0, 1, 0]); }
+        const g = G.empty(), half = (z) => { let q = tb[0], r = tb[0]; for (let i = 1; i < tb.length; i++) { const u = tb[i - 1].p || tb[i - 1], v = tb[i].p || tb[i]; if ((u[2] - z) * (v[2] - z) <= 0 && u[2] !== v[2]) { const k = (z - u[2]) / (v[2] - u[2]), cy = u[1] + (v[1] - u[1]) * k + rr; return cy > rr - 0.1 ? 2.9 : Math.abs(cy) < rr ? max(Math.sqrt(rr * rr - cy * cy), cy > 0 ? 2.1 : 0) : 0; } } return 0; };
+        for (let z = 52.9; z < 67.5; z += 0.73) { const z1 = Math.min(67.6, z + 0.73), a = half(z) && half(z) + 0.08, b = half(z1) && half(z1) + 0.08; for (const sd of [-1, 1]) Q(g, [99 + sd * 3.2, -0.01, z], [99 + sd * a, -0.01, z], [99 + sd * b, -0.01, z1], [99 + sd * 3.2, -0.01, z1], '#c08a62', [0, 1, 0]); }
         add('matte', g, null, { cast: false });
       }
             shaft(TUBE.x0, TUBE.x1, 53, 67.5, '#c98a54'); add('matte', Q(G.empty(), [96, -1.3, 53], [102, -1.3, 53], [102, 0, 53], [96, 0, 53], '#c98a54', [0, 0, 1]), null, { layer: 'd', cast: false });
