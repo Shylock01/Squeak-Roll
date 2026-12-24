@@ -127,6 +127,7 @@
   let wanted = null; // map picked in the carousel, loaded on the next frame
   function resume() { if (mode !== 'pause') return; if (pausedFrom === 'count') { countN = 4; go('count'); ui.screen('count'); } else { go('race'); ui.screen('race'); } }
   const ui = MC.createUI({
+    side: store.get('side', 'right'), onSide: (k) => { audio.play('tap'); store.set('side', k); },
     maps: MC.maps, sound, roam: MC.ROAM, mode: store.get('mode', 'race'), crumbs: count,
     onMode: (m, id) => { audio.unlock(); audio.play('tap'); store.set('mode', m); wanted = m === 'roam' ? 'roam' : id; if (wanted === map.id) wanted = null; if (mode === 'menu') audio.music('menu'); }, selected: store.get('map', 'meadow'), best: (id) => best[id] ?? null,
     onSelect: (id) => { audio.unlock(); audio.play('tap'); wanted = map && id !== map.id ? id : null; if (mode === 'menu') audio.music('menu'); },

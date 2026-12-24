@@ -134,6 +134,7 @@ svg { display: block; overflow: visible; }
 .pad { position: absolute; left: 50%; top: 84%; width: 132px; height: 132px; margin: -66px 0 0 -66px; border: 4px solid rgba(255, 255, 255, .62); border-radius: 50%; background: rgba(74, 31, 72, .2); transition: background .15s, border-color .15s; }
 .pad svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .62; }
 .pad .knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255, 247, 223, .5); box-shadow: 0 0 0 3px rgba(74, 31, 72, .28); will-change: transform; }
+.pad .knob svg { position: static; opacity: .8; transition: transform .15s; } .pad.back .knob svg { transform: rotate(180deg); }
 .pad.on { border-color: rgba(255, 255, 255, .9); background: rgba(74, 31, 72, .28); } .pad.on .knob { background: rgba(255, 210, 63, .78); }
 .pad.back .knob { background: rgba(239, 67, 54, .78); }
 .meter { position: absolute; left: 0; top: 0; width: 58px; height: 58px; margin: -29px 0 0 -29px; opacity: 0; transition: opacity .12s; will-change: transform, opacity; }
@@ -185,6 +186,10 @@ svg { display: block; overflow: visible; }
 .moves p { margin-top: 3px; font-size: 15.5px; line-height: 1.28; }
 .how .btn { width: 100%; }
 
+.settings .sheet { text-align: center; } .settings h3 { margin-top: 14px; font: 700 21px/1.1 var(--show); } .settings p { margin: 6px auto 12px; max-width: 30ch; font-size: 15.5px; color: var(--plum-soft); }
+.settings .btn { width: 100%; margin-top: 16px; }
+.tabs.sides { grid-template-columns: 1fr 1fr; } .sides button { min-height: 50px; } .sides button[aria-checked="true"] { background: var(--butter); }
+
 /* ---------- results ---------- */
 .results { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: calc(var(--st) + 12px) calc(var(--sr) + 12px) calc(var(--sb) + 12px) calc(var(--sl) + 12px); }
 .results .sheet { padding-top: 16px; }
@@ -217,6 +222,7 @@ svg { display: block; overflow: visible; }
 /* ---------- phone on its side: title left, controls right, middle clear ---------- */
 @media (orientation: landscape) and (max-height: 560px) {
   .pad { left: auto; right: calc(var(--sr) + 34px); top: auto; bottom: calc(var(--sb) + 26px); margin: 0; }
+  .lefty .pad { right: auto; left: calc(var(--sl) + 34px); }
   .modes { width: calc(100% - 92px); margin-bottom: 2px; padding: 4px; border-radius: 19px; } .modes button { min-height: 34px; font-size: 16px; border-radius: 15px; } .roamcard { width: calc(100% - 92px); margin: 6px auto 14px; } .place { top: calc(var(--st) + 62px); font-size: 22px; } .tally { font-size: 25px; }
   .pause .finds { margin-top: 4px; font-size: 22px; }
   .logo { width: min(36vw, 72vh); margin-top: 0; }

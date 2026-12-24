@@ -262,7 +262,7 @@
     const toastEl = el('div', 'toast'); toastEl.setAttribute('role', 'status');
     const HINTS = { hold: 'Hold the circle to roll', steer: 'Drag left or right to lean', jump: 'Slide up, then let go to jump' };
     const hintEl = el('div', 'hint'); hintEl.setAttribute('role', 'status');
-    const knob = el('div', 'knob'), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    const knob = el('div', 'knob', svg('svg', { viewBox: '0 0 58 58' }, svg('path', { d: 'M29 41V18M18.5 27.500L29 17L39.500 27.500', fill: 'none', stroke: '#4a1f48', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     const padEl = el('div', 'pad', [svg('svg', { viewBox: '-64 -64 128 128', 'aria-hidden': 'true' }, [use('i-jump', { x: -14, y: -60, width: 28, height: 28, style: 'color:#fff' }), ...[90, 180, 270].map(chev)]), knob]); padEl.hidden = true;
     const overlay = el('div', 'screen', [padEl, meterEl, toastEl, hintEl]);
 
@@ -270,8 +270,17 @@
     const resumeBtn = btn('big green', label('Resume'), () => call('onResume'));
     const findsEl = el('div', 'finds'), restartTxt = label('Restart');
     const pauseEl = el('section', 'screen veil pause', el('div', 'sheet', [el('h2', 'puffy', 'Paused'), findsEl, el('div', 'stack', [resumeBtn,
-      el('div', 'two', [btn('yellow', restartTxt, () => call('onRestart')), btn('yellow', label('Main menu'), () => call('onMenu'))]), soundBtn('blue', true)])]));
+      el('div', 'two', [btn('yellow', restartTxt, () => call('onRestart')), btn('yellow', label('Main menu'), () => call('onMenu'))]), el('div', 'two', [soundBtn('blue', true), btn('blue', label('Settings'), () => openSet(true))])])]));
     dialog(pauseEl, 'Paused');
+
+    // ---- settings: which side the thumbstick sits on when the phone is held sideways ----
+    let side = opts.side === 'left' ? 'left' : 'right';
+    const sideBtns = ['left', 'right'].map((k) => { const b = shield(el('button', '', k === 'left' ? 'Left' : 'Right')); b.type = 'button'; b.setAttribute('role', 'radio'); b.addEventListener('click', () => { setSide(k); call('onSide', k); }); return b; });
+    function setSide(k) { side = k; root.classList.toggle('lefty', k === 'left'); sideBtns.forEach((b, i) => { const on = (i === 0) === (k === 'left'); b.setAttribute('aria-checked', on); b.setAttribute('aria-selected', on); }); }
+    const sideRow = el('div', 'tabs sides', sideBtns), setDone = btn('big green', label('Done'), () => openSet(false)); sideRow.setAttribute('role', 'radiogroup'); sideRow.setAttribute('aria-label', 'Thumbstick side');
+    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('h3', '', 'Thumbstick side'), el('p', '', 'For when you hold your phone sideways. Upright, it stays in the middle.'), sideRow, setDone]));
+    dialog(setEl, 'Settings'); setEl.hidden = true; setSide(side);
+    function openSet(on) { setEl.hidden = !on; pauseEl.hidden = on; if (on) attend(setEl.firstChild, setDone); else attend(pauseEl.firstChild, resumeBtn); }
 
     // ---- results ----
     const resHead = el('h2', 'puffy'), resMedal = el('div'), resTime = el('div', 'n'), resNote = el('p'), resBest = el('dd'), resFalls = el('dd');
@@ -292,7 +301,7 @@
 
     const screens = { menu: menuEl, hud: hudEl, pause: pauseEl, results: resEl, custom: customEl };
     for (const k in screens) screens[k].hidden = true;
-    root.append(hudEl, overlay, countEl, menuEl, customEl, howEl, resEl, pauseEl);
+    root.append(hudEl, overlay, countEl, menuEl, customEl, howEl, resEl, pauseEl, setEl);
 
     // ---- keys ----
     document.addEventListener('keydown', (e) => {
@@ -302,6 +311,7 @@
         if (d && !roaming) { e.preventDefault(); choose(sel + d); if (document.activeElement && cards.includes(document.activeElement)) cards[sel].focus({ preventScroll: true }); }
         else if (e.key === 'Enter' && (!document.activeElement || document.activeElement === document.body || cards.includes(document.activeElement))) { e.preventDefault(); call('onStart', roaming ? 'roam' : maps[sel].id); }
       } else if (now === 'custom') { if (e.key === 'Escape') { e.stopPropagation(); call('onMenu'); }
+      } else if (!setEl.hidden) { if (e.key === 'Escape') { e.stopPropagation(); openSet(false); }
       } else if (now === 'pause') {
         if (e.key === 'Escape') { e.stopPropagation(); call('onResume'); }
         if (e.key === 'Tab') { const b = [...pauseEl.querySelectorAll('button')], at = b.indexOf(document.activeElement); if (at === -1 || (e.shiftKey ? at === 0 : at === b.length - 1)) { e.preventDefault(); b[e.shiftKey ? b.length - 1 : 0].focus(); } }
@@ -312,7 +322,7 @@
       screen(name) {
         const from = now; now = name; padEl.hidden = name !== 'race' && name !== 'count'; if (name === 'custom' && from === 'custom') return;
         menuEl.hidden = name !== 'menu'; customEl.hidden = name !== 'custom'; hudEl.hidden = !(name === 'count' || name === 'race' || name === 'pause'); pauseEl.hidden = name !== 'pause'; resEl.hidden = name !== 'results';
-        hudEl.inert = name === 'pause'; menuEl.inert = false; howEl.hidden = true;
+        hudEl.inert = name === 'pause'; menuEl.inert = false; howEl.hidden = true; setEl.hidden = true;
         if (name !== 'race' && name !== 'count') { clearTimeout(countT); countEl.textContent = ''; ui.meter(null); toastEl.classList.remove('on'); }
         if (name === 'menu' || name === 'results' || name === 'pause') ui.hint(null);
         if (name !== 'results') confetti.textContent = '';
