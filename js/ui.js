@@ -249,7 +249,7 @@
 
     // ---- charge meter ----
     const fill = svg('circle', { class: 'fill', cx: 29, cy: 29, r: 21.5, fill: 'none', 'stroke-width': 9, pathLength: 100, transform: 'rotate(-90 29 29)', stroke: '#4fe0a2' });
-    const meterArrow = svg('path', { d: 'M29 37V22M22.500 28L29 21.500L35.500 28', fill: 'none', stroke: '#4a1f48', 'stroke-width': 4.500, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    const meterArrow = use('i-jump', { x: 18, y: 17.5, width: 22, height: 22, style: 'color:#4a1f48' });
     const meterEl = el('div', 'meter', svg('svg', { viewBox: '0 0 58 58' }, [svg('circle', { cx: 29, cy: 31.500, r: 27, fill: '#4a1f48', opacity: 0.25 }), svg('circle', { cx: 29, cy: 29, r: 28, fill: '#fff7df' }), svg('circle', { cx: 29, cy: 29, r: 21.5, fill: 'none', stroke: '#e9d3a2', 'stroke-width': 9 }), fill, meterArrow]));
     meterEl.setAttribute('aria-hidden', 'true');
     const RAMP = [[79, 224, 162], [255, 204, 46], [239, 67, 54]];
@@ -263,7 +263,7 @@
     const HINTS = { hold: 'Hold the circle to roll', steer: 'Drag left or right to lean', jump: 'Slide up, then let go to jump' };
     const hintEl = el('div', 'hint'); hintEl.setAttribute('role', 'status');
     const knob = el('div', 'knob'), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-    const padEl = el('div', 'pad', [svg('svg', { viewBox: '-64 -64 128 128', 'aria-hidden': 'true' }, [0, 90, 180, 270].map(chev)), knob]); padEl.hidden = true;
+    const padEl = el('div', 'pad', [svg('svg', { viewBox: '-64 -64 128 128', 'aria-hidden': 'true' }, [use('i-jump', { x: -14, y: -60, width: 28, height: 28, style: 'color:#fff' }), ...[90, 180, 270].map(chev)]), knob]); padEl.hidden = true;
     const overlay = el('div', 'screen', [padEl, meterEl, toastEl, hintEl]);
 
     // ---- pause ----
