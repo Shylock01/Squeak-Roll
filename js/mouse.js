@@ -298,6 +298,22 @@
       p.sy = 1 - 0.24 * sq * (1 - v) + 0.14 * a * (v < 0.5 ? 1 : 0.3); p.by -= 0.04 * sq;
       mixIn(p, { lhy: 0.8, rhy: 0.8, lhx: -0.38, rhx: 0.38, lfy: -0.0, rfy: 0.02, lfz: 0.08, rfz: -0.06, lfp: -0.6, rfp: -0.3, mouth: 0.6, hp: 0.1 }, a); p.ear = 0.5 * cos(v * PI) * a;
     }
+    // ---- on foot: running, jumping, looking about, climbing ----
+    function wheelLies(p, st) { const d = (st.rest ? st.rest.d : st.tipDir) || 1; p.wa = (d * PI) / 2; p.wx = d * KICK; }
+    function walkPose(p, st, t) {
+      wheelLies(p, st); p.my = 0; const v = clamp(s.sp / 7.6, 0, 1.1), w = st.step || 0, idle = 1 - smooth(v * 4), a = s.air, g = 1 - a, reach = 0.1 + 0.16 * v;
+      for (const [c, o] of [['l', 0], ['r', PI]]) { const q = sin(w + o), lift = max(0, cos(w + o)); p[c + 'fz'] = 0.02 + q * reach * (1 - idle) * g; p[c + 'fy'] = 0.045 + lift * (0.05 + 0.13 * v) * (1 - idle) * g; p[c + 'fp'] = (-q * 0.5 - lift * 0.5) * v * g; p[c + 'fx'] = (c === 'l' ? -1 : 1) * 0.12; }
+      const br = sin(t * 2.6) * idle; p.by = 0.1 + abs(sin(w)) * 0.05 * v * g + br * 0.006; p.sy = 1 + br * 0.02 + cos(w * 2) * 0.03 * v * g; p.tp = 0.05 + 0.3 * v * g; p.tr = sin(w) * 0.07 * v; p.ty = sin(w) * 0.16 * v;
+      p.lhz = 0.02 + sin(w) * 0.3 * v; p.rhz = 0.02 - sin(w) * 0.3 * v; p.lhx = lerp(-0.4, -0.34, v); p.rhx = lerp(0.4, 0.34, v); p.lhy = 0.34 + 0.1 * v + br * 0.01; p.rhy = 0.34 + 0.1 * v + br * 0.01;
+      p.hy = s.look * idle; p.hp = -0.05 - 0.14 * v + s.lookP * idle;
+      if (a > 0.001) { const vy = clamp(s.vy / 9, -1.2, 1.2); mixIn(p, { lhx: -0.4, rhx: 0.4, lhy: 0.7 - vy * 0.1, rhy: 0.7 - vy * 0.1, lhz: -0.05, rhz: -0.05, lfy: 0.06, rfy: 0.14, lfz: 0.12, rfz: -0.12, lfp: -0.7, rfp: -0.2, tp: 0.12 + vy * 0.1, hp: vy * 0.15 }, a); p.sy += vy * 0.1 * a; p.ear += vy * 0.5 * a; }
+      const ls = s.land < 0.3 ? sin((s.land / 0.3) * PI) * 0.6 : 0; p.sy -= ls * 0.3; p.by -= ls * 0.04;
+    }
+    function climbPose(p, st, t) {
+      wheelLies(p, st); p.my = 0; const w = st.step || 0, q = sin(w), k = cos(w);
+      p.by = 0.12; p.bz = 0.02; p.tp = 0.06; p.tr = q * 0.08; p.hp = -0.3; p.hy = q * 0.12; p.sy = 1 + abs(k) * 0.03;
+      p.lhx = -0.2; p.rhx = 0.2; p.lhz = p.rhz = -0.42; p.lhy = 0.72 + q * 0.16; p.rhy = 0.72 - q * 0.16; p.lfx = -0.15; p.rfx = 0.15; p.lfz = p.rfz = -0.2; p.lfy = 0.16 - q * 0.13; p.rfy = 0.16 + q * 0.13; p.lfp = p.rfp = -0.25; p.tail = 0.3;
+    }
     function fallPose(p, st, t, T0) {
       const m = st.mouse, w = st.wheel, c = cos(st.h), q = sin(st.h), W = t * 21, k = smooth(T0 / 0.15);
       const loc = (o) => { const x = o.x - st.x, z = o.z - st.z; return [x * c + z * q, o.y - st.y, -x * q + z * c]; };
@@ -328,7 +344,8 @@
       for (const k in opt) opt[k].flash = ex.flash || 0;
       // wheel
       const fat = 1 + (1 - p.wsq) * 0.5;
-      put(A.wheel, M.mul(FR, M.t(p.wx, p.wy + (phase === 'fall' ? 0 : wheelLift(p.wa)) + 0.002 + 0.01 * abs(sin(p.wa)), p.wz), M.rz(-p.wa), M.s(fat, p.wsq, fat), M.t(0, RAD, 0), M.rz(-p.wt * 0.35), M.rx(-(st.roll % T) - p.wt)), opt.wheel);
+      const away = st.rest && (phase === 'walk' || phase === 'climb') ? st.rest : null, WR = away ? M.mul(M.t(away.x, away.y, away.z), M.ry(-away.h)) : FR; // on foot the wheel stays where it fell
+      put(A.wheel, M.mul(WR, M.t(p.wx, p.wy + (phase === 'fall' ? 0 : wheelLift(p.wa)) + 0.002 + 0.01 * abs(sin(p.wa)), p.wz), M.rz(-p.wa), M.s(fat, p.wsq, fat), M.t(0, RAD, 0), M.rz(-p.wt * 0.35), M.rx(-((away ? away.roll : st.roll) % T) - p.wt)), opt.wheel);
       // mouse root
       const MR = M.mul(FR, M.t(p.mx, p.my, p.mz), M.ry(p.yaw), M.rz(-p.roll), M.t(0, 0.5, 0), M.rx(-p.tum), M.t(0, -0.5, 0)); mid = M.pt(MR, 0, 0.5, 0);
       const wide = 1 / sqrt(max(0.4, p.sy)), TM = M.mul(M.t(p.bx, p.by, p.bz), M.rx(-p.tp), M.rz(-p.tr), M.ry(p.ty), M.s(wide, p.sy, wide));
@@ -406,6 +423,8 @@
       if (cut) { Object.assign(s, { sp: st.speed || 0, lean: st.lean || 0, crouch: st.crouch || 0, tip: st.tip || 0, air: st.air ? 1 : 0, vy: 0, sway: 0, swayV: 0, land: 9, ear: 0, earV: 0, acc: 0, h: st.h, joy: 0, bub: 0 }); s.age = 9; }
       if (ph !== prev) {
         Object.assign(F, P); s.age = cut ? 9 : 0;
+        if (ph === 'walk' && (prev === 'tip' || prev === 'dizzy')) F.mx = F.my = F.mz = F.yaw = 0; // his own feet are the origin from here on
+        if (ph === 'lift' && prev === 'walk') { const c = cos(st.h), q = sin(st.h), x = lastX - st.x, z = lastZ - st.z, d = st.tipDir || 1; F.mx = x * c + z * q; F.mz = -x * q + z * c; F.my = 0; let y = st.h - s.h; y = Math.atan2(sin(y), cos(y)); const go = d * SIT_YAW; F.yaw = go + Math.atan2(sin(y - go), cos(y - go)); s.fromFoot = 1; } else if (ph !== 'lift') s.fromFoot = 0;
         if (prev === 'mount' && ph === 'ride') s.land = 0.02;
         if (ph === 'fall') { // keep him and the wheel exactly where they were drawn; the sim supplies the movement
           const c = cos(st.h), q = sin(st.h), l = (o) => { const x = o.x - st.x, z = o.z - st.z; return [x * c + z * q, o.y - st.y, -x * q + z * c]; };
@@ -435,8 +454,10 @@
       const p = P0; Object.assign(p, REST); let mixT = 0.16;
       if (ph === 'tip') { tipPose(p, st, u, t); mixT = 0; if (T0 < 0.12) blendLimbs(p, T0 / 0.12); }
       else if (ph === 'dizzy') dizzyPose(p, st, u, t, T0);
-      else if (ph === 'lift') liftPose(p, st, u, t);
+      else if (ph === 'lift') { liftPose(p, st, u, t); if (s.fromFoot) mixT = 0.28; }
       else if (ph === 'mount') mountPose(p, st, u, t);
+      else if (ph === 'walk') { walkPose(p, st, t); mixT = 0.2; }
+      else if (ph === 'climb') climbPose(p, st, t);
       else if (ph === 'fall') { fallPose(p, st, t, T0); mixT = 0; if (s.age < 0.15) blendLimbs(p, s.age / 0.15); }
       else { if (ph === 'rescue') { p.roll = 0.05 * sin(t * 1.7); } ridePose(p, st, t, dt, ex); if (ph === 'rescue') mixIn(p, { lhx: -0.44, rhx: 0.44, lhy: 0.6 + 0.04 * sin(t * 2.2), rhy: 0.6 - 0.04 * sin(t * 2.2), hp: -0.08 }, 0.8); }
       if (mixT && s.age < mixT) { const k = smooth(s.age / mixT); for (const n of KEYS) if (n !== 'wide') p[n] = lerp(F[n], p[n], k); }

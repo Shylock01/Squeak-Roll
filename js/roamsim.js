@@ -40,7 +40,7 @@
       air: false, airT: 0, landT: 10, tip: 0, tipDir: 1, invuln: 0, s: 0, d: 0, time: 0, falls: 0, progress: 0, nx: 0, ny: 1, nz: 0, got: 0,
       mouse: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }, wheel: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 },
     };
-    const sim = { input: { hold: false, lean: 0, up: false }, st, events, collected, roam, step, go, reset, dbg: { walls: 0, pops: 0, reverts: 0 } };
+    const sim = { input: { hold: false, lean: 0, up: false, mx: 0, my: 0, cam: 0 }, st, events, collected, roam, step, go, reset, dbg: { walls: 0, pops: 0, reverts: 0 } };
     const emit = (type, more) => events.push(Object.assign({ type }, more));
     const setPhase = (p, len = 0) => { st.phase = p; st.phaseT = 0; st.phaseLen = len; };
 
@@ -348,9 +348,8 @@
         // nose against something and no room to turn: he backs up a little, like a three-point turn
         if (hold && !up && !back && wallT < 0.1 && Math.abs(v) < 0.6 && Math.abs(lean) > 0.25) { if (blockT <= 0) blockH = st.h; blockT += dt; if (Math.abs(wrap(st.h - blockH)) > 0.6) blockT = 0; else if (blockT > 0.9) { blockT = 0; backT = 0.9; backs++; } } else if (wallT > 0.3) blockT = 0;
         if (backT > 0) { backT -= dt; if (hold && !back) st.speed += (-2.4 - st.speed) * ease(9, dt); else backT = 0; }
-        if (kindOf(onKind) === 'boost') {
-          const d = onKind.dir; let go = 1; if (d) { const off = wrap(Math.atan2(d[0], -d[1]) - st.h); st.h = wrap(st.h + off * ease(5, dt)); go = Math.cos(off); }
-          if (go > 0.3 || st.speed < Q.fast * go) st.speed = Math.min(Math.max(st.speed, Q.fast), st.speed + Q.boost * Math.max(0.3, go) * dt);
+        if (kindOf(onKind) === 'boost' && st.speed > -0.2) {
+          st.speed = Math.min(Math.max(st.speed, Q.fast), st.speed + Q.boost * dt); // whichever way he is going
         }
       }
 
@@ -380,10 +379,72 @@
       if (st.phase === 'lift') st.tip = Math.max(0, 1 - st.phaseT / T.tLift);
       if (Y < killY) { startFall(); return; }
       if (st.phaseT < st.phaseLen) return;
-      if (st.phase === 'tip') { setPhase('dizzy', T.tDizzy); emit('dizzy'); }
-      else if (st.phase === 'dizzy') { setPhase('lift', T.tLift); emit('lift'); }
+      if (st.phase === 'tip') { if (leaving) beginWalk(); else { setPhase('dizzy', T.tDizzy); emit('dizzy'); } }
+      else if (st.phase === 'dizzy') beginWalk();
       else if (st.phase === 'lift') { st.tip = 0; setPhase('mount', T.tMount); emit('mount'); }
       else { st.tip = 0; if (!st.air) st.speed = slip = 0; st.lean = 0; wobbled = false; setPhase('ride'); }
+    }
+
+    // ---------- on foot ----------
+    // He runs about beside his wheel, which stays where it fell (st.rest). Stick: input.mx (right) and input.my (away from
+    // the camera), turned by input.cam, the camera's heading. sim.tap('jump') and sim.tap('act') are the two buttons.
+    const F = { run: 7.6, accel: 46, airAccel: 16, gravity: 23, jump: 10.6, bounce: 19, step: 0.5, body: 0.36, tall: 1.45, climb: 6.5, reachWheel: 2.8, reachLadder: 1.7 };
+    let leaving = false, runX = 0, runZ = 0, jumpWish = 0, hopT = null, safeX = 0, safeY = 0, safeZ = 0, near1 = null;
+    const climbs = roam.climbs || [];
+    st.rest = null; st.can = null; st.step = 0; st.climb = null;
+    sim.tap = (what) => {
+      if (what === 'jump') { if (st.phase === 'walk') jumpWish = 0.13; else if (st.phase === 'climb') letGo(5, 6.5); return; }
+      if (st.phase === 'climb') return letGo(1.5, 0);
+      if (st.can === 'hop') { leaving = true; st.tipDir = 1; topple(); return; }
+      if (st.phase !== 'walk' || hopT) return;
+      if (st.can === 'climb') grab(near1); else if (st.can === 'wheel') getOn();
+    };
+    function beginWalk() {
+      const d = st.tipDir || 1, c = Math.cos(st.h), s = Math.sin(st.h), x = px + 1.16 * d * c, z = pz + 1.16 * d * s;
+      st.rest = { x: px, y: Y, z: pz, h: st.h, d, roll: st.roll, cx: px - 0.35 * d * c, cz: pz - 0.35 * d * s };
+      const g = col.ground(x, z, Y + 0.8, 3); px = x; pz = z; if (g) Y = g.y; st.h = wrap(st.h - d * 2.45);
+      leaving = false; off = lift = slip = spin = 0; runX = runZ = 0; st.speed = st.vy = st.lean = st.tip = 0; st.air = false; st.charge = 0; st.charging = false; Nx = Nz = 0; Ny = 1; frame(); safeX = px; safeY = Y; safeZ = pz; hopT = null; setPhase('walk'); emit('foot');
+    }
+    function getOn() { // stand where the wheel can be heaved up, whichever side of it he is on
+      const r = st.rest, ux = px - r.cx, uz = pz - r.cz, l = Math.hypot(ux, uz) || 1, a = ux / l, b = uz / l, d = r.d, h = Math.atan2(d * b, d * a);
+      st.roll = r.roll + d * wrap(h - r.h); px = r.cx + 0.35 * a; pz = r.cz + 0.35 * b; Y = r.y; st.h = h; st.tipDir = d; st.rest = null; st.can = null; st.speed = st.vy = slip = 0; st.air = false; st.tip = 1; frame(); setPhase('lift', T.tLift); emit('lift');
+    }
+    const hopTo = (x, y, z, len, then) => { hopT = { x0: px, y0: Y, z0: pz, x, y, z, t: 0, len, then }; };
+    function grab(c) { const top = Y > c.y1 - 1.2; st.climb = c; st.h = c.h; runX = runZ = st.vy = 0; st.air = false; st.can = null; hopTo(c.x, top ? c.y1 - 1.1 : clamp(Y + 0.3, c.y0 + 0.15, c.y1 - 1.1), c.z, 0.22); setPhase('climb'); emit('grab'); }
+    function letGo(back, up) { const c = st.climb; if (!c || hopT) return; runX = -Math.sin(c.h) * back; runZ = Math.cos(c.h) * back; st.vy = up; st.air = true; st.airT = 1; st.climb = null; setPhase('walk'); if (up) emit('jump', { power: 0.15 }); }
+    function hopping(dt) { const q = hopT; q.t += dt; const k = Math.min(1, q.t / q.len), e = k * k * (3 - 2 * k); px = lerp(q.x0, q.x, e); pz = lerp(q.z0, q.z, e); Y = lerp(q.y0, q.y, Math.min(1, e * 1.35)) + (q.y >= q.y0 ? 0.35 * Math.sin(k * Math.PI) : 0); if (k >= 1) { Y = q.y; hopT = null; if (q.then) q.then(); } }
+    function climb(dt) {
+      const c = st.climb, my = clamp(finite(sim.input.my), -1, 1); st.can = 'drop'; if (hopT) { hopping(dt); return; }
+      const v = Math.abs(my) < 0.15 ? 0 : my * F.climb; Y += v * dt; st.speed = Math.abs(v); st.step += Math.abs(v) * dt * 1.7;
+      if (Y > c.y1 - 0.95 && v > 0) { Y = c.y1 - 0.95; st.climb = null; st.speed = 0; setPhase('walk'); hopTo(c.tx, c.y1, c.tz, 0.3); }
+      else if (Y < c.y0) { Y = c.y0; if (v < 0) { st.climb = null; setPhase('walk'); } }
+    }
+    function footGround(top) { // the floor under him, or the wheel lying on it
+      const g = col.ground(px, pz, top, 200), r = st.rest; let y = g ? g.y : -1e9, ny = g ? g.ny : 1, nx = g ? g.nx : 0, nz = g ? g.nz : 0, k = g ? g.kind : 'default';
+      if (r && Math.hypot(px - r.cx, pz - r.cz) < 0.8 && r.y + 0.72 <= top && r.y + 0.72 > y) { y = r.y + 0.72; ny = 1; nx = nz = 0; k = 'default'; } return { y, nx, ny, nz, kind: k };
+    }
+    let pushX = 0, pushZ = 0, bonk = false; const onWall = (dx, dy, dz, dist, ny) => { if (dy > 0.72) return; if (dy < -0.72) { bonk = true; return; } if (ny > 0.62 && dy > 0) return; const l = Math.hypot(dx, dz) || 1, p = (F.body - dist) / Math.max(0.35, l); const x = (dx / l) * p, z = (dz / l) * p; if (Math.abs(x) > Math.abs(pushX)) pushX = x; if (Math.abs(z) > Math.abs(pushZ)) pushZ = z; };
+    function walk(dt) {
+      if (hopT) { hopping(dt); st.can = null; return; }
+      const inp = sim.input; let mx = clamp(finite(inp.mx), -1, 1), my = clamp(finite(inp.my), -1, 1), m = Math.min(1, Math.hypot(mx, my)); if (m < 0.12) m = 0;
+      const a = finite(inp.cam) + Math.atan2(mx, my), tx1 = Math.sin(a) * F.run * m, tz1 = -Math.cos(a) * F.run * m, k = (st.air ? F.airAccel : F.accel) * dt, ex = tx1 - runX, ez = tz1 - runZ, el = Math.hypot(ex, ez); if (el > k && el > 0) { runX += (ex / el) * k; runZ += (ez / el) * k; } else { runX = tx1; runZ = tz1; }
+      if (m) st.h = wrap(st.h + wrap(a - st.h) * ease(14, dt));
+      jumpWish = Math.max(0, jumpWish - dt); if (jumpWish > 0 && (!st.air || st.airT < 0.1)) { jumpWish = 0; st.vy = F.jump; st.air = true; st.airT = 1; emit('jump', { power: 0.15 }); }
+      for (const q of drafts) if (px > q.min[0] && px < q.max[0] && Y > q.min[1] && Y < q.max[1] && pz > q.min[2] && pz < q.max[2]) { st.vy = Math.min(q.speed * 0.7, st.vy + 60 * dt); st.air = true; st.airT = 1; }
+      const old = Y; px += runX * dt; pz += runZ * dt; if (st.air) { st.vy = Math.max(-42, st.vy - F.gravity * dt); Y += st.vy * dt; st.airT += dt; }
+      const r = st.rest; if (r && Y < r.y + 0.6 && Y > r.y - 1.4) { const dx = px - r.cx, dz = pz - r.cz, l = Math.hypot(dx, dz) || 1; if (l < 1.15) { px += (dx / l) * (1.15 - l); pz += (dz / l) * (1.15 - l); } }
+      for (let i = 0; i < 2; i++) { pushX = pushZ = 0; bonk = false; col.near(px, Y + 0.84, pz, F.body, onWall); col.near(px, Y + 1.15, pz, F.body, onWall); if (bonk && st.vy > 0) st.vy = 0; if (!pushX && !pushZ) break; px += pushX; pz += pushZ; const l = Math.hypot(pushX, pushZ), nx = pushX / l, nz = pushZ / l, into = runX * nx + runZ * nz; if (into < 0) { runX -= nx * into; runZ -= nz * into; } }
+      if (st.vy > 0 && col.ceiling(px, pz, Y + 0.4) < Y + F.tall) st.vy = 0;
+      const g = footGround(Math.max(old, Y) + F.step), steep = g.ny < 0.6;
+      if (st.air) { if (st.vy <= 0 && Y <= g.y + 0.02) { const hit = -st.vy; Y = g.y; if (g.kind === 'bounce' && hit > 2) { st.vy = F.bounce; emit('bounce', { power: 0.4, impact: hit }); } else { st.air = false; st.vy = 0; st.landT = 0; if (hit > 5) emit('land', { impact: Math.min(6, hit * 0.3) }); } } }
+      else if (Y - g.y < 0.4 && !steep) { Y = lerp(Y, g.y, ease(40, dt)); if (g.y > Y) Y = Math.max(Y, g.y - 0.25); }
+      else if (steep && Y - g.y < 0.4) { Y = g.y; px += g.nx * 6 * dt; pz += g.nz * 6 * dt; }
+      else { st.air = true; st.airT = 0; st.vy = 0; }
+      if (!st.air && !steep) { safeX = px; safeY = Y; safeZ = pz; } if (Y < killY) { px = spawn.x; pz = spawn.z; Y = spawn.y; runX = runZ = st.vy = 0; emit('respawn', { stuck: false }); }
+      st.speed = Math.hypot(runX, runZ); st.step += st.speed * dt * 1.75;
+      // what would the button do here?
+      st.can = null; near1 = null; let best = 1e9; for (const c of climbs) { const d0 = Math.hypot(px - c.x, pz - c.z), d1 = Math.hypot(px - c.tx, pz - c.tz), low = d0 < F.reachLadder && Y > c.y0 - 1.2 && Y < c.y1 - 1, top = d1 < 2 && Math.abs(Y - c.y1) < 0.8, d = low ? d0 : top ? d1 : 1e9; if (d < best) { best = d; near1 = c; st.can = 'climb'; } }
+      if (r) { const d = Math.hypot(px - r.cx, pz - r.cz); if (d < F.reachWheel && Math.abs(Y - r.y) < 1.6 && d - 1 < best && !st.air) st.can = 'wheel'; }
     }
 
     // ---------- falling out of the world and coming back ----------
@@ -433,7 +494,7 @@
     const CELL = 6, grid = new Map(), cell = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL);
     crumbs.forEach((c, i) => { const ks = new Set(); for (const a of [-3, 3]) for (const b of [-3, 3]) ks.add(cell(c.x + a, c.z + b)); for (const k of ks) { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); } });
     function gather() {
-      const q = grid.get(cell(px, pz)); if (!q) return; const x = px + st.nx * 1.5, y = st.y + st.ny * 1.5, z = pz + st.nz * 1.5;
+      const q = grid.get(cell(px, pz)); if (!q) return; const x = px + st.nx * 1.5, y = st.y + st.ny * (st.rest ? 0.9 : 1.5), z = pz + st.nz * 1.5;
       for (let j = 0; j < q.length; j++) {
         const c = crumbs[q[j]], dx = c.x - x, dy = c.y - y, dz = c.z - z; if (dx * dx + dy * dy + dz * dz > Q.crumbR * Q.crumbR || collected.has(c.id)) continue;
         collected.add(c.id); st.got++; let left = 0; for (const e of crumbs) if (!collected.has(e.id)) left++; emit('crumb', { i: q[j], id: c.id, left });
@@ -444,8 +505,9 @@
     function step(dt) {
       if (!(dt > 0)) return; st.phaseT += dt; if (st.phase === 'ready') return;
       st.time += dt; st.landT += dt; if (st.invuln > 0) st.invuln = Math.max(0, st.invuln - dt);
-      if (st.phase === 'ride') ride(dt); else if (st.phase === 'fall') falling(dt); else toppled(dt);
+      if (st.phase === 'ride') ride(dt); else if (st.phase === 'walk') walk(dt); else if (st.phase === 'climb') climb(dt); else if (st.phase === 'fall') falling(dt); else toppled(dt);
       if (st.phase === 'ride' && Y < killY) startFall();
+      if (st.phase === 'ride') st.can = !st.air && Math.abs(st.speed) < 2.5 && Ny > 0.85 && !st.charging ? 'hop' : null; else if (st.phase !== 'walk' && st.phase !== 'climb') st.can = null;
       const low = duck && !st.air, down = st.charging || low; st.crouch += ((down ? 1 : 0) - st.crouch) * ease(low ? 30 : down ? 9 : 12, dt);
       // the smoothed normal: for drawing, and for the axis his body stands along
       const k = ease(st.air ? 6 : 12.5, dt); let x = st.nx + ((st.air ? 0 : Nx) - st.nx) * k, y = st.ny + ((st.air ? 1 : Ny) - st.ny) * k, z = st.nz + ((st.air ? 0 : Nz) - st.nz) * k; const l = 1 / Math.sqrt(x * x + y * y + z * z); st.nx = x * l; st.ny = y * l; st.nz = z * l;
@@ -454,9 +516,10 @@
     }
     function go() { if (st.phase !== 'ready') return; setPhase('ride'); emit('go'); }
     function sync() { st.x = px; st.y = Y; st.z = pz; Object.assign(st.mouse, { x: px, y: Y + 2 * R, z: pz }); Object.assign(st.wheel, { x: px, y: Y + R, z: pz }); }
-    function reset() { const run = st.phase !== 'ready'; put(spawn.x, spawn.y, spawn.z, spawn.h || 0); safeN = 0; st.invuln = 0; st.roll = 0; st.tipDir = 1; sync(); setPhase(run ? 'ride' : 'ready'); }
+    function reset() { const run = st.phase !== 'ready'; st.rest = st.climb = hopT = null; leaving = false; put(spawn.x, spawn.y, spawn.z, spawn.h || 0); safeN = 0; st.invuln = 0; st.roll = 0; st.tipDir = 1; sync(); setPhase(run ? 'ride' : 'ready'); }
     // for tests and for main.js (e.g. a map screen): put him somewhere else, at rest or rolling
-    sim.place = (x, y, z, h = 0, speed = 0) => { put(x, y, z, h); st.speed = speed; sync(); };
+    sim.place = (x, y, z, h = 0, speed = 0) => { st.rest = st.climb = hopT = null; leaving = false; if (st.phase !== 'ready') setPhase('ride'); put(x, y, z, h); st.speed = speed; sync(); };
+    sim.dbg.foot = (x, y, z) => { px = x; pz = z; const g = col.ground(x, z, y + 0.6, 6); Y = g ? g.y : y; runX = runZ = st.vy = 0; st.air = false; hopT = null; st.climb = null; setPhase('walk'); };
     sim.dbg.state = () => ({ px, Y, pz, off, Nx, Ny, Nz, slip, loose, touched, seen, kind: onKind, inDraft });
     reset(); return sim;
   };

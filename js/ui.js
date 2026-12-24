@@ -264,8 +264,12 @@
     const HINTS = { hold: 'Hold the circle to roll', steer: 'Drag left or right to lean', jump: 'Slide up, then let go to jump' };
     const hintEl = el('div', 'hint'); hintEl.setAttribute('role', 'status');
     const knob = el('div', 'knob', svg('svg', { viewBox: '0 0 58 58' }, svg('path', { d: 'M29 41V18M18.5 27.500L29 17L39.500 27.500', fill: 'none', stroke: '#4a1f48', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-    const padEl = el('div', 'pad', [svg('svg', { viewBox: '-64 -64 128 128', 'aria-hidden': 'true' }, [use('i-jump', { x: -14, y: -60, width: 28, height: 28, style: 'color:#fff' }), ...[90, 180, 270].map(chev)]), knob]); padEl.hidden = true;
-    const overlay = el('div', 'screen', [padEl, meterEl, toastEl, hintEl]);
+    const padEl = el('div', 'pad', [svg('svg', { viewBox: '-64 -64 128 128', 'aria-hidden': 'true' }, [use('i-jump', { class: 'ride', x: -14, y: -60, width: 28, height: 28, style: 'color:#fff' }), svg('g', { class: 'walk' }, chev(0)), ...[90, 180, 270].map(chev)]), knob]); padEl.hidden = true;
+    // two more buttons for Free Roam: jump (on foot) and the one that does whatever is at hand
+    const quick = (cls, kids, name) => { const b = shield(el('button', 'btn round ' + cls, kids)); b.type = 'button'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); call(name); }); b.addEventListener('keydown', (e) => { if (e.key === 'Enter') call(name); }); return b; };
+    const hand = svg('svg', { viewBox: '-22 -10 58 72', 'aria-hidden': 'true' }, use('thumb')), actTxt = el('span', 'cap'), jumpBtn = quick('yellow leap', [icon('i-jump'), el('span', 'cap', 'Jump')], 'onJump'), actBtn = quick('green act', [hand, actTxt], 'onAct');
+    const handy = el('div', 'handy', [actBtn, jumpBtn]); jumpBtn.hidden = actBtn.hidden = true; const ACTS = { wheel: 'Get on', climb: 'Climb', hop: 'Hop off', drop: 'Let go' }; let can = null;
+    const overlay = el('div', 'screen', [padEl, handy, meterEl, toastEl, hintEl]);
 
     // ---- pause ----
     const resumeBtn = btn('big green', label('Resume'), () => call('onResume'));
@@ -278,10 +282,15 @@
     let side = opts.side === 'left' ? 'left' : 'right';
     const sideBtns = ['left', 'right'].map((k) => { const b = shield(el('button', '', k === 'left' ? 'Left' : 'Right')); b.type = 'button'; b.setAttribute('role', 'radio'); b.addEventListener('click', () => { setSide(k); call('onSide', k); }); return b; });
     function setSide(k) { side = k; root.classList.toggle('lefty', k === 'left'); sideBtns.forEach((b, i) => { const on = (i === 0) === (k === 'left'); b.setAttribute('aria-checked', on); b.setAttribute('aria-selected', on); }); }
+    const viewBtns = [['close', 'Close'], ['normal', 'Normal'], ['far', 'Far']].map(([k, name]) => { const b = shield(el('button', '', name)); b.type = 'button'; b.k = k; b.setAttribute('role', 'radio'); b.addEventListener('click', () => { setView(k); call('onView', k); }); return b; });
+    function setView(k) { if (!viewBtns.some((b) => b.k === k)) k = 'normal'; for (const b of viewBtns) { b.setAttribute('aria-checked', b.k === k); b.setAttribute('aria-selected', b.k === k); } } setView(opts.view);
+    const viewRow = el('div', 'tabs sides views', viewBtns); viewRow.setAttribute('role', 'radiogroup'); viewRow.setAttribute('aria-label', 'Camera distance');
+    const viewOpt = el('div', '', [el('h3', '', 'Free Roam camera'), viewRow]);
     const sideRow = el('div', 'tabs sides', sideBtns), setDone = btn('big green', label('Done'), () => openSet(false)); sideRow.setAttribute('role', 'radiogroup'); sideRow.setAttribute('aria-label', 'Thumbstick side');
-    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('h3', '', 'Thumbstick side'), el('p', '', 'For when you hold your phone sideways. Upright, it stays in the middle.'), sideRow, setDone]));
+    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('div', 'opts', [viewOpt, el('div', '', [el('h3', '', 'Thumbstick side'), sideRow, el('p', '', 'When you hold your phone sideways')])]), setDone]));
     dialog(setEl, 'Settings'); setEl.hidden = true; setSide(side);
-    function openSet(on) { setEl.hidden = !on; pauseEl.hidden = on; if (on) attend(setEl.firstChild, setDone); else attend(pauseEl.firstChild, resumeBtn); }
+    function openSet(on) { viewOpt.hidden = !roaming; // races have one fixed view
+      setEl.hidden = !on; pauseEl.hidden = on; if (on) attend(setEl.firstChild, setDone); else attend(pauseEl.firstChild, resumeBtn); }
 
     // ---- results ----
     const resHead = el('h2', 'puffy'), resMedal = el('div'), resTime = el('div', 'n'), resNote = el('p'), resBest = el('dd'), resFalls = el('dd');
@@ -321,7 +330,7 @@
 
     const ui = {
       screen(name) {
-        const from = now; now = name; padEl.hidden = name !== 'race' && name !== 'count'; if (name === 'custom' && from === 'custom') return;
+        const from = now; now = name; padEl.hidden = name !== 'race' && name !== 'count'; handy.hidden = name !== 'race'; if (name === 'custom' && from === 'custom') return;
         menuEl.hidden = name !== 'menu'; customEl.hidden = name !== 'custom'; hudEl.hidden = !(name === 'count' || name === 'race' || name === 'pause'); pauseEl.hidden = name !== 'pause'; resEl.hidden = name !== 'results';
         hudEl.inert = name === 'pause'; menuEl.inert = false; howEl.hidden = true; setEl.hidden = true;
         if (name !== 'race' && name !== 'count') { clearTimeout(countT); countEl.textContent = ''; ui.meter(null); toastEl.classList.remove('on'); }
@@ -359,6 +368,9 @@
         if (c >= 0.99 !== meterFull) { meterFull = c >= 0.99; meterEl.classList.toggle('full', meterFull); }
         if (!meterOn) { meterOn = true; meterEl.classList.add('on'); }
       },
+      // on foot or riding, and what the action button would do now
+      foot(on) { overlay.classList.toggle('afoot', on); jumpBtn.hidden = !on; },
+      act(k) { if (k === can) return; can = k; actBtn.hidden = !ACTS[k]; if (ACTS[k]) { actTxt.textContent = ACTS[k]; actBtn.classList.toggle('quiet', k === 'hop'); } },
       // the thumbstick: where it is on screen, and where its knob sits (px from the middle), or null when let go
       padBox() { const r = padEl.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; },
       pad(k) { padEl.classList.toggle('on', !!k); padEl.classList.toggle('back', !!(k && k.back)); knob.style.transform = k ? `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px)` : ''; },
