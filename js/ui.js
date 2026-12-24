@@ -154,7 +154,7 @@
     const howBtn = btn('round corner ask', icon('i-ask'), () => openHow(true)); howBtn.setAttribute('aria-label', 'How to play');
     const fullBtn = btn('round corner full', icon('i-full'), () => call('onFull')); fullBtn.hidden = !opts.canFull; fullBtn.setAttribute('aria-label', 'Full screen');
     const dressBtn = btn('yellow', label('Customize'), () => openTab(tab));
-    const menuEl = el('section', 'screen menu', [logo, soundBtn('round corner'), howBtn, fullBtn, el('div', 'dock', [el('div', 'pick', [rail, prev, next]), el('div', 'acts', [dressBtn, start])])]);
+    const menuEl = el('section', 'screen menu', [el('div', 'version', MC.VERSION ? `v${MC.VERSION}` : ''), logo, soundBtn('round corner'), howBtn, fullBtn, el('div', 'dock', [el('div', 'pick', [rail, prev, next]), el('div', 'acts', [dressBtn, start])])]);
 
     function mark() {
       cards.forEach((c, i) => { const on = i === sel; c.setAttribute('aria-checked', on); c.tabIndex = on ? 0 : -1; });

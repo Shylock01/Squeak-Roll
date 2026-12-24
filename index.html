@@ -84,7 +84,8 @@ svg { display: block; overflow: visible; }
 .puffy { font-family: var(--show); font-weight: 700; line-height: 1.05; text-shadow: 2px 0 #fff, -2px 0 #fff, 0 2px #fff, 0 -2px #fff, 1.5px 1.5px #fff, -1.5px 1.5px #fff, 1.5px -1.5px #fff, -1.5px -1.5px #fff, 0 4px 0 rgba(74, 31, 72, .28); }
 
 /* ---------- menu ---------- */
-.menu { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--st) + 14px) 0 calc(var(--sb) + 14px); }
+.menu { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--st) + 14px) 0 calc(var(--sb) + 24px); }
+.version { position: absolute; left: calc(var(--sl) + 16px); bottom: calc(var(--sb) + 5px); font: 600 13px/1.2 var(--body); color: #fff; text-shadow: 0 0 3px var(--plum), 0 1px 2px var(--plum), 0 0 1px var(--plum); }
 .dock { width: 100%; max-width: 560px; }
 .pick { position: relative; }
 .rail { display: flex; align-items: center; gap: 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-x; pointer-events: auto; --w: min(100% - 116px, 330px); padding: 8px calc((100% - var(--w)) / 2) 16px; }
@@ -330,6 +331,7 @@ svg { display: block; overflow: visible; }
 <div id="nogl" hidden><svg class="logo" role="img" aria-label="Squeak &amp; Roll"><use href="#logo"/></svg><p>This browser cannot show 3D graphics (WebGL 2), which the game needs. Try an up-to-date version of Chrome, Safari, Firefox or Edge.</p></div>
 
 <script src="js/gfx.js"></script>
+<script src="js/version.js"></script>
 <script src="js/course.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/kit.js"></script>
