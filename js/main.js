@@ -14,7 +14,7 @@
 
   // ---------- setup ----------
   const canvas = $('view');
-  let R;
+  let R; MC.quality = { high: 2, medium: 1, low: 0 }[store.get('gfx', 'high')] ?? 2;
   try { R = new MC.Renderer(canvas); } catch (e) { console.warn(e); $('loading')?.remove(); if ($('nogl')) $('nogl').hidden = false; return; }
   const actor = MC.createMouse(R, store.get('look', {}) || {}), audio = MC.createAudio();
   audio.mute(!sound);
@@ -69,7 +69,7 @@
     if (drop > 80) press.y0 = press.y - 80;
     knob();
   }
-  const afoot = () => !!roam && /walk|climb/.test(sim.st.phase); let look = null;
+  const afoot = () => !!roam && /walk|climb|stun/.test(sim.st.phase); let look = null;
   // on foot the stick is an ordinary one: from the middle of the circle, any direction, further is faster
   const stick = () => { const k = press.r * 0.72; let x = (press.x - press.cx) / k, y = (press.cy - press.y) / k; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } return [x, y]; };
   function knob() { if (!press) return ui.pad(null); if (press.foot) { const [x, y] = stick(); return ui.pad({ x: x * (press.r - 16), y: -y * (press.r - 16) }); } if (press.back) backed = true; let x = press.x - press.x0, y = press.y - press.y0; const l = Math.hypot(x, y), m = press.r - 14; if (l > m) { x *= m / l; y *= m / l; } ui.pad({ x, y, back: press.back > 0 }); }
@@ -124,7 +124,7 @@
   // small pictures for the picker, drawn by a second renderer that is thrown away afterwards, one per frame
   let studio = null;
   function snap(part, id, cv) {
-    if (!studio) { const c = document.createElement('canvas'), r = new MC.Renderer(c); r.resize = () => {}; c.width = c.height = 144; studio = { c, r, a: MC.createMouse(r) }; }
+    if (!studio) { const c = document.createElement('canvas'), r = new MC.Renderer(c, true); r.resize = () => {}; c.width = c.height = 144; studio = { c, r, a: MC.createMouse(r) }; }
     const { c, r, a } = studio, st = { ...sim.st, x: 0, y: 0, z: 0, h: 0, speed: 0, vy: 0, lean: 0, crouch: 0, charge: 0, tip: 0, roll: 0.35, air: false, phase: 'ready', phaseT: 0, phaseLen: 0, landT: 9 };
     a.setLook({ fur: actor.look.fur, acc: 'scarf', wheel: 'cheddar', [part]: id });
     const bg = '#cdeeff', env = { sun: [-0.6, 1, id === 'cape' ? 0.7 : -0.8], sunColor: '#8a7f66', ambientSky: '#aab4c6', ambientGround: '#8d8598', fog: bg, fogNear: 90, fogFar: 99, skyTop: bg, skyMid: bg, skyBottom: bg };
@@ -139,6 +139,7 @@
   let wanted = null; // map picked in the carousel, loaded on the next frame
   function resume() { if (mode !== 'pause') return; if (pausedFrom === 'count') { countN = 4; go('count'); ui.screen('count'); } else { go('race'); ui.screen('race'); } }
   const ui = MC.createUI({
+    gfx: store.get('gfx', 'high'), onGfx: (k) => { audio.play('tap'); store.set('gfx', k); store.set('gfxSet', true); setGfx(k); R.scale = 1; MC.worldDetail = 1; },
     view: store.get('view', 'normal'), onView: (k) => { audio.play('tap'); store.set('view', k); view = k; cam.ready = false; }, // shows at once behind the sheet
     side: store.get('side', 'right'), onSide: (k) => { audio.play('tap'); store.set('side', k); },
     maps: MC.maps, sound, roam: MC.ROAM, mode: store.get('mode', 'race'), crumbs: count,
@@ -167,8 +168,10 @@
       case 'grab': audio.play('mount'); buzz(8); break;
       case 'lift': press = null; look = null; ui.pad(null); ui.foot(false); cam.calm = 2.2; if (!roam) ui.toast('Up you get!'); break;
       case 'mount': puff(st, 6, 1.2); break;
+      case 'thud': audio.play('land', ev.impact); puff(ev, 6, 1.8); buzz(8); break;
+      case 'stun': audio.play('dizzy'); puff(st, 14, 2.4); buzz([30, 50, 40]); break;
       case 'fall': buzz(40); break;
-      case 'respawn': ui.toast('Try again!'); cam.ready = false; for (let i = 0; i < 14; i++) spark(st.x, st.y + 1, st.z, 3, ['#ffffff', '#fff2a8'], 1); break;
+      case 'respawn': if (roam && !afoot()) ui.foot(false); ui.toast('Try again!'); cam.ready = false; for (let i = 0; i < 14; i++) spark(st.x, st.y + 1, st.z, 3, ['#ffffff', '#fff2a8'], 1); break;
       case 'rescue': for (let i = 0; i < 8; i++) spark(st.x, st.y + 1, st.z, 2, ['#ffffff', '#c8f4ff'], 1); break;
       case 'crumb': grab(ev); break;
       case 'bounce': puff(st, 10, 2.2); buzz(14); break;
@@ -193,14 +196,14 @@
     if (!roam) return; crumbMesh = crumbMesh || R.mesh(crumbGeom()); const e = cam.eye;
     for (let i = 0; i < roam.crumbs.length; i++) {
       const c = roam.crumbs[i]; if (sim.collected.has(c.id)) continue; const dx = c.x - e[0], dy = c.y - e[1], dz = c.z - e[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 > 14000 || (dx * R.fwd[0] + dy * R.fwd[1] + dz * R.fwd[2] < -2)) continue;
-      const y = c.y + Math.sin(t * 2.2 + i) * 0.14; R.draw(crumbMesh, M.mul(M.t(c.x, y, c.z), M.ry(t * 1.6 + i), M.rz(0.25)), CRUMB); R.sprite(c.x, y, c.z, 1.15 + 0.12 * Math.sin(t * 3 + i), '#ffe88a', 0.34, 0);
+      const y = c.y + Math.sin(t * 2.2 + i) * 0.14; R.draw(crumbMesh, M.mul(M.t(c.x, y, c.z), M.ry(t * 1.6 + i), M.rz(0.25)), CRUMB); if (d2 < 1600) R.light(c.x, y, c.z, 7, '#ffd45a', 1.3 + 0.2 * Math.sin(t * 3 + i)); R.sprite(c.x, y, c.z, 1.15 + 0.12 * Math.sin(t * 3 + i), '#ffe88a', 0.34, 0);
       const tw = (t * 0.7 + i * 0.37) % 1; if (d2 < 3000 && tw < 0.35) R.sprite(c.x + Math.sin(i * 7 + Math.floor(t * 0.7 + i * 0.37) * 3) * 0.6, y + 0.35, c.z, 0.24 * Math.sin((tw / 0.35) * Math.PI), '#ffffff', 1, 1, t);
     }
   }
   // on foot: a bobbing ring over the wheel he left, and a glint at the foot of every ladder and rope nearby
   function markers(st) {
     if (!roam || !afoot()) return; const r = st.rest, b = Math.sin(t * 4) * 0.15;
-    if (r) { const d = Math.hypot(r.cx - st.x, r.y - st.y, r.cz - st.z); const e = Math.hypot(r.cx - cam.eye[0], r.y + 2 - cam.eye[1], r.cz - cam.eye[2]); if (d > 5 && e > 9) { const k = clamp(d / 22, 1, 4); R.sprite(r.cx, r.y + 1.7 + k * 0.5 + b, r.cz, 0.5 * k, '#ffd23f', 0.95, 2); R.sprite(r.cx, r.y + 1.7 + k * 0.5 + b, r.cz, 0.24 * k, '#ff7a35', 0.95, 3); } }
+    if (r && !r.fall) { const d = Math.hypot(r.cx - st.x, r.y - st.y, r.cz - st.z); const e = Math.hypot(r.cx - cam.eye[0], r.y + 2 - cam.eye[1], r.cz - cam.eye[2]); if (d > 5 && e > 9) { const k = clamp(d / 22, 1, 4); R.sprite(r.cx, r.y + 1.7 + k * 0.5 + b, r.cz, 0.5 * k, '#ffd23f', 0.95, 2); R.sprite(r.cx, r.y + 1.7 + k * 0.5 + b, r.cz, 0.24 * k, '#ff7a35', 0.95, 3); } }
     for (const c of roam.climbs || []) { const d = Math.hypot(c.x - st.x, c.y0 - st.y, c.z - st.z); if (d < 45 && d > 1.2) R.sprite(c.x, c.y0 + 2.4 + b, c.z, 0.34 + 0.05 * Math.sin(t * 6), '#8ff0ff', 0.9 * clamp((45 - d) / 15, 0, 1), 1, t); }
   }
   function whereami(st) { const a = roam.areas.find((q) => st.x >= q.min[0] && st.x <= q.max[0] && st.y >= q.min[1] && st.y <= q.max[1] && st.z >= q.min[2] && st.z <= q.max[2]); if (a && a.id !== here && !st.air) { here = a.id; ui.place(a.name); } }
@@ -275,7 +278,7 @@
     if (!cam.ready) { cam.h = st.h; cam.y = st.y; cam.x = st.x; cam.z = st.z; cam.ready = true; cam.dy = cam.side = cam.pitch = 0; cam.zoom = 1; cam.lift = cam.close = 0; cam.foot = afoot() ? 1 : 0; cam.hold = cam.calm = 0; cam.near = 0.2; cam.tiltOk = false; }
     if (!falling) { cam.x = st.x; cam.z = st.z; cam.hold = Math.max(0, cam.hold - dt); cam.calm = Math.max(0, cam.calm - dt); { const q = Math.atan2(Math.sin(st.h - cam.h), Math.cos(st.h - cam.h)); if (st.phase === 'walk') { if (!cam.hold) cam.h += Math.sin(q) * 1.9 * clamp(st.speed / 7, 0, 1) * dt; } else cam.h += q * (1 - Math.exp(-(st.phase === 'climb' ? 4 : /lift|mount/.test(st.phase) || cam.calm > 0 ? lerp(16, 2.6, clamp(cam.calm / 1, 0, 1)) : 16) * dt)); } cam.y = damp(cam.y, st.y, Math.abs(st.y - cam.y) > 4 ? 16 : st.air ? 10 : 14, dt); }
     cam.side = damp(cam.side, /tip|dizzy|lift/.test(st.phase) ? st.tipDir : 0, 5, dt);
-    const foot = afoot(); cam.foot = damp(cam.foot, foot ? 1 : 0, 4, dt); const hd = lerp(2.3, 1.25, cam.foot), near = lerp(1, 0.68, cam.foot); // on foot he is small: closer and lower
+    const down = !!(st.rest && st.rest.fall && st.air), foot = afoot() && !down; cam.foot = damp(cam.foot, foot ? 1 : 0, 4, dt); cam.plunge = damp(cam.plunge || 0, down ? 1 : 0, down ? 7 : 3, dt); const hd = lerp(2.3, 1.25, cam.foot), near = lerp(1, 0.68, cam.foot) * (1 + 0.3 * cam.plunge); // on foot he is small: closer and lower
     const s = Math.sin(cam.h), c = Math.cos(cam.h), slope = st.air ? clamp(st.vy * 0.03, -0.5, 0.4) : -((st.nx || 0) * s - (st.nz || 0) * c) / Math.max(0.35, st.ny ?? 1); // rise per unit forward
     cam.pitch = damp(cam.pitch, clamp(Math.atan(slope) * 0.55, -0.6, 0.6), 4, dt);
     const back = near * lerp(7.4, 8.1, tall) * VIEWS[view][0] + Math.abs(cam.side) * 0.7 + clamp(Math.abs(st.speed) - 12, 0, 8) * 0.12, up = near * lerp(3.6, 4.4, tall) * VIEWS[view][1], off = cam.side * 0.75 * tall, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), hx = st.x, hy = cam.y + hd, hz = st.z;
@@ -292,6 +295,7 @@
     cam.tilt = cam.tiltOk ? damp(cam.tilt, tilt, 12, dt) : tilt; cam.tiltOk = true; cam.close = damp(cam.close, 1 - k, 6, dt);
     let at = [eye[0] + s * Math.cos(cam.tilt) * 10, eye[1] - Math.sin(cam.tilt) * 10, eye[2] - c * Math.cos(cam.tilt) * 10];
     if (falling && st.mouse) { cam.dy = damp(cam.dy, 1, 3, dt); const q = clamp(cam.dy, 0, 1) * 0.55; at = [lerp(at[0], st.mouse.x, q), lerp(at[1], st.mouse.y, q), lerp(at[2], st.mouse.z, q)]; }
+    if (cam.plunge > 0.01 && st.rest) { const q = cam.plunge * 0.6, w = st.rest, y = Math.max(st.y - 7, lerp(st.y + 0.8, w.y + 0.8, 0.5)); at = [lerp(at[0], lerp(st.x, w.cx, 0.4), q), lerp(at[1], y, q), lerp(at[2], lerp(st.z, w.cz, 0.4), q)]; } // both of them on the way down
     cam.eye = eye; cam.at = at; cam.fov = fov + 0.06 * clamp(Math.abs(st.speed) / 14, 0, 1.4) + 0.3 * cam.close;
   }
 
@@ -305,12 +309,13 @@
   }
 
   // ---------- frame ----------
-  let last = 0, slow = 0, frames = 0;
+  function setGfx(k) { MC.quality = { high: 2, medium: 1, low: 0 }[k] ?? 2; R.setQuality(MC.quality); slow = frames = strain = 0; }
+  let last = 0, slow = 0, frames = 0, strain = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000; last = now; tick(clamp(raw, 0, 0.05));
     // quietly lower the resolution on phones that cannot keep up
-    if (mode === 'race' && raw < 0.2) { frames++; if (raw > 0.0215) slow++; if (frames >= 90) { if (slow > 45) { if ((MC.worldDetail ?? 1) >= R.scale && (MC.worldDetail ?? 1) > 0.55) MC.worldDetail = (MC.worldDetail ?? 1) - 0.15; else if (R.scale > 0.55) R.scale = Math.max(0.55, R.scale - 0.15); } frames = slow = 0; } }
+    if (mode === 'race' && raw < 0.2) { frames++; if (raw > 0.0215) slow++; if (frames >= 90) { if (slow <= 45) strain = 0; else if (++strain > 1) { if (R.q > 1 && R.scale <= 0.85 && !store.get('gfxSet', false)) { store.set('gfx', 'medium'); setGfx('medium'); ui.gfx('medium'); R.scale = 1; } else if (R.scale > 0.85) R.scale = 0.8; else if (R.q === 1 && R.scale <= 0.7 && !store.get('gfxSet', false)) { store.set('gfx', 'low'); setGfx('low'); ui.gfx('low'); R.scale = 1; } else if ((MC.worldDetail ?? 1) >= R.scale && (MC.worldDetail ?? 1) > 0.55) MC.worldDetail = (MC.worldDetail ?? 1) - 0.15; else if (R.scale > 0.55) R.scale = Math.max(0.55, R.scale - 0.15); } frames = slow = 0; } }
   }
   function tick(dt) {
     t += dt;
@@ -330,7 +335,7 @@
   }
   function draw(dt) {
     const st = sim.st; if (dt > 0 || !cam.ready) camera(dt); if (MC.test?.nodraw) { actor.draw(R, st, t, dt, { menu: false, speedMax: 12, flash: 0 }); R.queue.length = R.sprites.length = 0; return; }
-    R.begin({ eye: cam.eye, at: cam.at, fov: cam.fov, near: roam && mode !== 'menu' && mode !== 'custom' ? cam.near : 0.2, focus: [st.x + Math.sin(cam.h) * 9, st.y, st.z - Math.cos(cam.h) * 9], shadowSize: roam ? 46 : 34 }, roam?.ambient ? roam.ambient(st) || world.env : world.env);
+    R.begin({ eye: cam.eye, at: cam.at, fov: cam.fov, near: roam && mode !== 'menu' && mode !== 'custom' ? cam.near : mode === 'menu' || mode === 'custom' ? 0.2 : 0.45, far: roam ? 420 : 1000, focus: [st.x + Math.sin(cam.h) * 9, st.y, st.z - Math.cos(cam.h) * 9], shadowSize: roam ? 46 : 34 }, roam?.ambient ? roam.ambient(st) || world.env : world.env);
     world.draw(R, t, st); crumbs(st); markers(st);
     const blink = st.invuln > 0 ? (Math.sin(st.invuln * Math.PI * (st.invuln < 1.2 ? 9 : 6)) > 0 ? 0.8 : 0) : 0;
     actor.draw(R, st, t, dt, { menu: mode === 'menu' || mode === 'custom', speedMax: 12, flash: blink });

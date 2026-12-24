@@ -23,6 +23,7 @@
     fallMax: 45,            // fastest fall
     jumpUp: 14,             // fastest take-off when a jump and a ramp add up
     hard: 32,               // landing harder than this makes him dizzy
+    far: 14,                // and so does falling further than this
     bounce: 21, bounceUp: 24.5,
     boost: 45,              // m/s^2 on a boost strip
     ballR: 0.48, ballA: 0.3, midY: 1.7, midR: 0.42, headY: 2.56, headLow: 1.96, headR: 0.42,
@@ -249,10 +250,24 @@
       if (kindOf(onKind) === 'bounce' && !quiet) { bounce(impact); return; }
       vx -= vn * g0.nx; vy -= vn * g0.ny; vz -= vn * g0.nz; Nx = g0.nx; Ny = g0.ny; Nz = g0.nz; frame();
       st.speed = clamp(vx * tx + vy * ty + vz * tz, -Q.fast, Q.fast); slip = clamp(vx * rx + vy * ry + vz * rz, -9, 9);
+      const far = peak - Y > Q.far; peak = Y; cap = 1e9; doom = false;
       st.air = false; st.vy = 0; st.airT = 0; jumped = false; loose = 0; st.landT = 0; if (flew > 0.07) emit('land', { impact });
-      if (impact > Q.hard && Ny > 0.85 && st.invuln <= 0 && st.phase === 'ride') { if (Math.abs(st.lean) > 0.05) st.tipDir = st.lean < 0 ? -1 : 1; topple(); }
+      if ((far ? Ny > 0.6 : impact > Q.hard && Ny > 0.85) && st.invuln <= 0 && st.phase === 'ride') { if (Math.abs(st.lean) > 0.05) st.tipDir = st.lean < 0 ? -1 : 1; topple(); }
+    }
+    // How far has he come down? A bounce or a rising wind is meant to carry him, so its height does not count.
+    let peak = 0, cap = 1e9, doom = false, look = 0, under = 0, thrown = false; st.flail = 0; st.tumble = 0;
+    function fallen(dt) {
+      if (!st.air || hopT || st.phase === 'climb') { peak = Y; cap = 1e9; doom = thrown = false; }
+      else {
+        if (inDraft && st.phase !== 'walk') { peak = Y - 8; cap = peak; } else peak = Math.max(peak, Math.min(Y, cap));
+        if (st.vy > -3 && !thrown) doom = false; else if (++look % 6 === 0) { const g = col.ground(px, pz, Y + 0.3, 200); doom = !!g && peak - g.y > Q.far && kindOf(g.kind) !== 'bounce'; under = g ? g.y : Y; }
+      }
+      if (st.phase === 'ride' && doom && peak - Y > 1.5 && Y - under > 5) split();
+      st.tumble = doom ? clamp((peak - Y) / Math.max(1, peak - under), 0, 1) : 0; // how much of the fall is behind him
+      st.flail = doom && (thrown || peak - Y > 1.5) ? Math.min(1, st.flail + dt * 6) : Math.max(0, st.flail - dt * 7);
     }
     function bounce(impact) {
+      peak = Y; cap = Y + 3;
       const inp = sim.input, big = (inp.hold && inp.up) || st.charge > 0.3, power = big ? Q.bounceUp : Q.bounce;
       if (!st.air) { const vx = tx * st.speed + rx * slip, vz = tz * st.speed + rz * slip; depart(vx, 0, vz, false); }
       const s = Math.sin(st.h), c = Math.cos(st.h), ax = g0.nx * 4, az = g0.nz * 4; st.speed += ax * s - az * c; slip += ax * c + az * s;
@@ -365,6 +380,41 @@
     }
     function topple() { st.tip = 1; st.charging = false; st.charge = 0; setPhase('tip', T.tTip); emit('tip'); }
 
+    // Too far to fall: he comes off his wheel. He tumbles down on his own and the wheel beside him, each lands where it lands.
+    function split() {
+      const d = st.tipDir || 1, c = Math.cos(st.h), s = Math.sin(st.h), vx = s * st.speed + c * slip, vz = -c * st.speed + s * slip, h = Math.max(1, Y - under); thrown = true;
+      st.rest = { x: px + 0.35 * d * c, y: Y, z: pz + 0.35 * d * s, h: st.h, d, roll: st.roll, cx: px, cz: pz, tilt: 0, sink: 0, fall: { t: 0, T: (Math.sqrt(4 + 46 * h) - 2) / 23, vx: vx * 0.68 - c * d * 0.7, vy: Math.max(st.vy, -2), vz: vz * 0.68 - s * d * 0.7, spin: st.speed + 5, a: 0, s: -1, hops: 0, arc: 0 } };
+      Y += 2 * R; runX = vx * 0.68 + c * d * 0.9; runZ = vz * 0.68 + s * d * 0.9; st.vy = 3; st.speed = slip = spin = off = lift = 0; st.lean = st.tip = 0; st.charge = 0; st.charging = false; Nx = Nz = 0; Ny = 1; leaving = false; st.can = null; st.falls++; safeX = px; safeZ = pz; safeY = under;
+      setPhase('walk'); emit('fall'); emit('foot');
+    }
+    let shoveX = 0, shoveZ = 0; const offWall = (dx, dy, dz, dist, ny) => { if (Math.abs(ny) > 0.7) return; const l = Math.hypot(dx, dz) || 1, p = 0.8 - dist; if (p > 0) { shoveX += (dx / l) * p; shoveZ += (dz / l) * p; } };
+    function wheelFalls(dt) {
+      const r = st.rest, f = r.fall, c = Math.cos(r.h), s = Math.sin(r.h); f.t += dt;
+      if (f.arc) { // it had come down out of his reach: one last hop brings it over to him
+        const k = (f.arc = Math.min(1, f.arc + dt / 0.6)); r.cx = lerp(f.x0, f.x1, k); r.cz = lerp(f.z0, f.z1, k); r.y = lerp(f.y0, f.y1, k) + f.up * 4 * k * (1 - k); if (k >= 1) { r.fall = null; emit('thud', { impact: 2, x: r.cx, y: r.y, z: r.cz }); }
+      } else {
+        const old = r.y; f.vy = Math.max(-46, f.vy - 23 * dt); r.y += f.vy * dt; r.cx += f.vx * dt; r.cz += f.vz * dt; shoveX = shoveZ = 0; col.near(r.cx, r.y + R, r.cz, 0.8, offWall); if (shoveX || shoveZ) { r.cx += shoveX; r.cz += shoveZ; f.vx *= 0.5; f.vz *= 0.5; }
+        const g = col.ground(r.cx, r.cz, old + 0.45, 220);
+        if (g && r.y <= g.y) {
+          r.y = g.y; const hit = -f.vy; f.vx *= 0.55; f.vz *= 0.55; f.spin *= 0.4; if (f.s < 0) { f.s = 0; f.a0 = f.a; f.a1 = Math.PI / 2 + Math.PI * 2 * Math.ceil((f.a - Math.PI / 2) / (Math.PI * 2)); emit('thud', { impact: 5, x: r.cx, y: r.y, z: r.cz }); }
+          if (g.ny < 0.8) { f.vx += g.nx * 40 * dt; f.vz += g.nz * 40 * dt; f.vy = 0; } else if (hit > 6 && f.hops < 2) { f.vy = Math.min(6.5, hit * 0.28); f.hops++; } else { f.vy = 0; f.vx = f.vz = 0; f.lay = true; }
+        }
+        if (f.s < 0) f.a = (Math.PI * 2 + 0.9) * Math.min(1, f.t / f.T); else { f.s = Math.min(1, f.s + dt * 2.4); const k = f.s * f.s * (3 - 2 * f.s); f.a = lerp(f.a0, f.a1, k); r.sink = k; }
+        r.roll += (f.spin * dt) / R; r.tilt = f.a * r.d; if (r.y < killY || f.t > 7) { r.y = Y; f.lay = true; f.s = 1; r.lost = true; }
+        if (f.lay && f.s >= 1) { r.fall = null; r.tilt = null; r.check = true; }
+      }
+      r.x = r.cx + 0.35 * r.d * c; r.z = r.cz + 0.35 * r.d * s; if (!r.fall) { r.tilt = null; }
+    }
+    // Once both have come down: can he walk to it?
+    function fetch() {
+      const r = st.rest; if (!r || r.fall || !r.check || st.air) return; r.check = false; const g0 = col.ground(r.cx, r.cz, r.y + 0.5, 2), good = !r.lost && g0 && g0.ny > 0.85 && kindOf(g0.kind) !== 'bounce' && Math.abs(r.y - Y) < 1.2 && Math.hypot(r.cx - px, r.cz - pz) < 13; if (good) return;
+      for (const q of [2.2, 3, 4, 1.7]) for (let i = 0; i < 12; i++) {
+        const a = st.h + i * 2.4, x = px + Math.sin(a) * q, z = pz - Math.cos(a) * q, g = col.ground(x, z, Y + 0.6, 1.4); if (!g || g.ny < 0.9 || kindOf(g.kind) === 'bounce') continue; const y = g.y; shoveX = shoveZ = 0; col.near(x, y + 0.95, z, 0.8, offWall); if (shoveX || shoveZ || col.ceiling(x, z, y + 0.4) < y + 3) continue;
+        r.lost = false; r.fall = { t: 0, arc: 0.001, x0: r.cx, y0: r.y, z0: r.cz, x1: x, y1: y, z1: z, up: 1.6 + Math.abs(y - r.y) * 0.25 }; return;
+      }
+      if (st.phase === 'walk') { st.rest = null; comeBack(0); } else r.check = true; // nowhere to put it: back to where he last rode
+    }
+
     // Toppled: slides to a stop, sits dizzy, lifts the wheel, hops on. He never leaves his ledge meanwhile.
     function toppled(dt) {
       st.lean += ((st.phase === 'tip' ? st.tipDir * T.leanMax : 0) - st.lean) * ease(st.phase === 'tip' ? 10 : 6, dt);
@@ -420,23 +470,23 @@
       else if (Y < c.y0) { Y = c.y0; if (v < 0) { st.climb = null; setPhase('walk'); } }
     }
     function footGround(top) { // the floor under him, or the wheel lying on it
-      const g = col.ground(px, pz, top, 200), r = st.rest; let y = g ? g.y : -1e9, ny = g ? g.ny : 1, nx = g ? g.nx : 0, nz = g ? g.nz : 0, k = g ? g.kind : 'default';
+      const g = col.ground(px, pz, top, 200), r = st.rest && !st.rest.fall ? st.rest : null; let y = g ? g.y : -1e9, ny = g ? g.ny : 1, nx = g ? g.nx : 0, nz = g ? g.nz : 0, k = g ? g.kind : 'default';
       if (r && Math.hypot(px - r.cx, pz - r.cz) < 0.8 && r.y + 0.72 <= top && r.y + 0.72 > y) { y = r.y + 0.72; ny = 1; nx = nz = 0; k = 'default'; } return { y, nx, ny, nz, kind: k };
     }
     let pushX = 0, pushZ = 0, bonk = false; const onWall = (dx, dy, dz, dist, ny) => { if (dy > 0.72) return; if (dy < -0.72) { bonk = true; return; } if (ny > 0.62 && dy > 0) return; const l = Math.hypot(dx, dz) || 1, p = (F.body - dist) / Math.max(0.35, l); const x = (dx / l) * p, z = (dz / l) * p; if (Math.abs(x) > Math.abs(pushX)) pushX = x; if (Math.abs(z) > Math.abs(pushZ)) pushZ = z; };
     function walk(dt) {
       if (hopT) { hopping(dt); st.can = null; return; }
       const inp = sim.input; let mx = clamp(finite(inp.mx), -1, 1), my = clamp(finite(inp.my), -1, 1), m = Math.min(1, Math.hypot(mx, my)); if (m < 0.12) m = 0;
-      const a = finite(inp.cam) + Math.atan2(mx, my), tx1 = Math.sin(a) * F.run * m, tz1 = -Math.cos(a) * F.run * m, k = (st.air ? F.airAccel : F.accel) * dt, ex = tx1 - runX, ez = tz1 - runZ, el = Math.hypot(ex, ez); if (el > k && el > 0) { runX += (ex / el) * k; runZ += (ez / el) * k; } else { runX = tx1; runZ = tz1; }
+      const a = finite(inp.cam) + Math.atan2(mx, my), tx1 = Math.sin(a) * F.run * m, tz1 = -Math.cos(a) * F.run * m, k = (st.air ? (doom ? 3 : F.airAccel) : F.accel) * dt, ex = tx1 - runX, ez = tz1 - runZ, el = Math.hypot(ex, ez); if (el > k && el > 0) { runX += (ex / el) * k; runZ += (ez / el) * k; } else { runX = tx1; runZ = tz1; }
       if (m) st.h = wrap(st.h + wrap(a - st.h) * ease(14, dt));
       jumpWish = Math.max(0, jumpWish - dt); if (jumpWish > 0 && (!st.air || st.airT < 0.1)) { jumpWish = 0; st.vy = F.jump; st.air = true; st.airT = 1; emit('jump', { power: 0.15 }); }
-      for (const q of drafts) if (px > q.min[0] && px < q.max[0] && Y > q.min[1] && Y < q.max[1] && pz > q.min[2] && pz < q.max[2]) { st.vy = Math.min(q.speed * 0.7, st.vy + 60 * dt); st.air = true; st.airT = 1; }
+      for (const q of drafts) if (px > q.min[0] && px < q.max[0] && Y > q.min[1] && Y < q.max[1] && pz > q.min[2] && pz < q.max[2]) { st.vy = Math.min(q.speed * 0.7, st.vy + 60 * dt); st.air = true; st.airT = 1; peak = Y - 8; cap = peak; }
       const old = Y; px += runX * dt; pz += runZ * dt; if (st.air) { st.vy = Math.max(-42, st.vy - F.gravity * dt); Y += st.vy * dt; st.airT += dt; }
-      const r = st.rest; if (r && Y < r.y + 0.6 && Y > r.y - 1.4) { const dx = px - r.cx, dz = pz - r.cz, l = Math.hypot(dx, dz) || 1; if (l < 1.15) { px += (dx / l) * (1.15 - l); pz += (dz / l) * (1.15 - l); } }
+      const r = st.rest && !st.rest.fall ? st.rest : null; if (r && Y < r.y + 0.6 && Y > r.y - 1.4) { const dx = px - r.cx, dz = pz - r.cz, l = Math.hypot(dx, dz) || 1; if (l < 1.15) { px += (dx / l) * (1.15 - l); pz += (dz / l) * (1.15 - l); } }
       for (let i = 0; i < 2; i++) { pushX = pushZ = 0; bonk = false; col.near(px, Y + 0.84, pz, F.body, onWall); col.near(px, Y + 1.15, pz, F.body, onWall); if (bonk && st.vy > 0) st.vy = 0; if (!pushX && !pushZ) break; px += pushX; pz += pushZ; const l = Math.hypot(pushX, pushZ), nx = pushX / l, nz = pushZ / l, into = runX * nx + runZ * nz; if (into < 0) { runX -= nx * into; runZ -= nz * into; } }
       if (st.vy > 0 && col.ceiling(px, pz, Y + 0.4) < Y + F.tall) st.vy = 0;
       const g = footGround(Math.max(old, Y) + F.step), steep = g.ny < 0.6;
-      if (st.air) { if (st.vy <= 0 && Y <= g.y + 0.02) { const hit = -st.vy; Y = g.y; if (g.kind === 'bounce' && hit > 2) { st.vy = F.bounce; emit('bounce', { power: 0.4, impact: hit }); } else { st.air = false; st.vy = 0; st.landT = 0; if (hit > 5) emit('land', { impact: Math.min(6, hit * 0.3) }); } } }
+      if (st.air) { if (st.vy <= 0 && Y <= g.y + 0.02) { const hit = -st.vy; Y = g.y; if (g.kind === 'bounce' && hit > 2) { st.vy = F.bounce; peak = Y; cap = Y + 3; emit('bounce', { power: 0.4, impact: hit }); } else if (peak - Y > Q.far) { st.air = false; st.vy = runX = runZ = st.speed = 0; st.landT = 0; st.can = null; peak = Y; cap = 1e9; doom = false; setPhase('stun', 1.5); emit('land', { impact: 6 }); emit('stun'); return; } else { st.air = false; st.vy = 0; st.landT = 0; if (hit > 5) emit('land', { impact: Math.min(6, hit * 0.3) }); } } }
       else if (Y - g.y < 0.4 && !steep) { Y = lerp(Y, g.y, ease(40, dt)); if (g.y > Y) Y = Math.max(Y, g.y - 0.25); }
       else if (steep && Y - g.y < 0.4) { Y = g.y; px += g.nx * 6 * dt; pz += g.nz * 6 * dt; }
       else { st.air = true; st.airT = 0; st.vy = 0; }
@@ -467,7 +517,7 @@
       for (let k = 0; k < drafts.length; k++) { const u = drafts[k]; if (px > u.min[0] - 1 && px < u.max[0] + 1 && pz > u.min[2] - 1 && pz < u.max[2] + 1 && Y > u.min[1] - 1 && Y < u.max[1]) return; }
       const o = (safeN % SAFE) * 4; safe[o] = px; safe[o + 1] = Y; safe[o + 2] = pz; safe[o + 3] = st.h; safeN++;
     }
-    function put(x, y, z, h) {
+    function put(x, y, z, h) { peak = y; cap = 1e9; doom = false; st.flail = 0;
       const g = col.ground(x, z, y + 0.6, 6); px = x; pz = z; Y = g ? g.y : y; Nx = 0; Ny = 1; Nz = 0; if (g && g.ny > 0.8) { Nx = g.nx; Ny = g.ny; Nz = g.nz; } onKind = 'default';
       st.h = wrap(h); st.nx = Nx; st.ny = Ny; st.nz = Nz; st.speed = slip = spin = loose = off = lift = 0; st.vy = 0; st.lean = 0; st.crouch = 0; st.air = false; st.airT = 0; st.landT = 10; st.tip = 0; st.charge = 0; st.charging = false;
       jumped = wobbled = duck = inDraft = false; blockT = backT = 0; wideX = px; wideZ = pz; wideT = 0; wallT = bounceT = 9; frame(); stuckX = px; stuckY = Y; stuckZ = pz; stuckT = 0; seen = 0; backs = 0;
@@ -505,14 +555,15 @@
     function step(dt) {
       if (!(dt > 0)) return; st.phaseT += dt; if (st.phase === 'ready') return;
       st.time += dt; st.landT += dt; if (st.invuln > 0) st.invuln = Math.max(0, st.invuln - dt);
-      if (st.phase === 'ride') ride(dt); else if (st.phase === 'walk') walk(dt); else if (st.phase === 'climb') climb(dt); else if (st.phase === 'fall') falling(dt); else toppled(dt);
+      if (st.phase === 'ride') ride(dt); else if (st.phase === 'walk') walk(dt); else if (st.phase === 'stun') { if (st.phaseT >= st.phaseLen) setPhase('walk'); } else if (st.phase === 'climb') climb(dt); else if (st.phase === 'fall') falling(dt); else toppled(dt);
+      if (st.rest) { if (st.rest.fall) wheelFalls(dt); else if (st.rest.check) fetch(); }
       if (st.phase === 'ride' && Y < killY) startFall();
       if (st.phase === 'ride') st.can = !st.air && Math.abs(st.speed) < 2.5 && Ny > 0.85 && !st.charging ? 'hop' : null; else if (st.phase !== 'walk' && st.phase !== 'climb') st.can = null;
       const low = duck && !st.air, down = st.charging || low; st.crouch += ((down ? 1 : 0) - st.crouch) * ease(low ? 30 : down ? 9 : 12, dt);
       // the smoothed normal: for drawing, and for the axis his body stands along
       const k = ease(st.air ? 6 : 12.5, dt); let x = st.nx + ((st.air ? 0 : Nx) - st.nx) * k, y = st.ny + ((st.air ? 1 : Ny) - st.ny) * k, z = st.nz + ((st.air ? 0 : Nz) - st.nz) * k; const l = 1 / Math.sqrt(x * x + y * y + z * z); st.nx = x * l; st.ny = y * l; st.nz = z * l;
       st.x = px; st.y = Y + off; st.z = pz;
-      if (st.phase !== 'fall') { gather(); const m = st.mouse, w = st.wheel; m.x = w.x = px; m.z = w.z = pz; m.y = st.y + 2 * R; w.y = st.y + R; m.vx = m.vy = m.vz = m.spin = w.vx = w.vy = w.vz = w.spin = 0; }
+      if (st.phase !== 'fall') { fallen(dt); gather(); const m = st.mouse, w = st.wheel; m.x = w.x = px; m.z = w.z = pz; m.y = st.y + 2 * R; w.y = st.y + R; m.vx = m.vy = m.vz = m.spin = w.vx = w.vy = w.vz = w.spin = 0; }
     }
     function go() { if (st.phase !== 'ready') return; setPhase('ride'); emit('go'); }
     function sync() { st.x = px; st.y = Y; st.z = pz; Object.assign(st.mouse, { x: px, y: Y + 2 * R, z: pz }); Object.assign(st.wheel, { x: px, y: Y + R, z: pz }); }

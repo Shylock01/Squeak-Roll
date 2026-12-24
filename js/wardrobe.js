@@ -144,13 +144,13 @@
   ];
   const cheese = (o) => () => MC.cheeseWheelGeom(o);
   // half: half its thickness; top: the shape of its rolling surface (left out for the cheeses, which share one)
-  const metal = { gloss: 0.75, shine: 45, rim: 0.45 };
+  const metal = { gloss: 0.75, shine: 45, rim: 0.45, metal: 0.92, mat: MC.MAT ? MC.MAT.STEEL : 0 };
   MC.WHEELS = [
-    { id: 'cheddar', name: 'Cheddar', geom: cheese() },
-    { id: 'swiss', name: 'Swiss', geom: cheese({ face: '#ffec94', rind: '#f7d468', hole: ['#eec04e', '#d79a2c'], tread: ['#eebf4c', '#d3942a'], big: 1.28, dots: false, plain: true }) },
-    { id: 'gouda', name: 'Red wax Gouda', geom: cheese({ face: '#ffd267', rind: '#d9263a', hole: ['#f3b84a', '#e3a035'], small: 0.55, tread: null, spots: ['#f25a64', '#b5162c'], dots: '#ffe9b0' }) },
-    { id: 'blue', name: 'Blue cheese', geom: cheese({ face: '#fdf6e2', rind: '#ece2c8', hole: null, tread: null, spots: ['#5a86ad', '#7fa9b8'], faceSpots: true, dots: false, plain: true }) },
-    { id: 'brie', name: 'Brie', geom: cheese({ face: '#ffeeb0', rind: '#fffaf0', hole: null, tread: null, spots: ['#efdfbd', '#f3e6cb'], dots: false }) },
-    { id: 'cap', name: 'Bottle cap', geom: bottleCap, half: 0.24, look: metal, top: capTop }, { id: 'skate', name: 'Skateboard wheel', geom: skateWheel, top: skateTop }, { id: 'quarter', name: 'Quarter', geom: quarter, half: 0.2, look: metal, top: coinTop },
+    { id: 'cheddar', name: 'Cheddar', look: { mat: MC.MAT ? MC.MAT.CHEDDAR : 0 }, geom: cheese() },
+    { id: 'swiss', name: 'Swiss', look: { mat: MC.MAT ? MC.MAT.SWISS : 0 }, geom: cheese({ face: '#ffec94', rind: '#f7d468', hole: ['#eec04e', '#d79a2c'], tread: ['#eebf4c', '#d3942a'], big: 1.28, dots: false, plain: true }) },
+    { id: 'gouda', name: 'Red wax Gouda', look: { mat: MC.MAT ? MC.MAT.WAX : 0 }, geom: cheese({ face: '#ffd267', rind: '#d9263a', hole: ['#f3b84a', '#e3a035'], small: 0.55, tread: null, spots: ['#f25a64', '#b5162c'], dots: '#ffe9b0' }) },
+    { id: 'blue', name: 'Blue cheese', look: { mat: MC.MAT ? MC.MAT.BLUE : 0 }, geom: cheese({ face: '#fdf6e2', rind: '#ece2c8', hole: null, tread: null, spots: ['#5a86ad', '#7fa9b8'], faceSpots: true, dots: false, plain: true }) },
+    { id: 'brie', name: 'Brie', look: { mat: MC.MAT ? MC.MAT.BRIE : 0 }, geom: cheese({ face: '#ffeeb0', rind: '#fffaf0', hole: null, tread: null, spots: ['#efdfbd', '#f3e6cb'], dots: false }) },
+    { id: 'cap', name: 'Bottle cap', geom: bottleCap, half: 0.24, look: { ...metal, metal: 0.25, mat: MC.MAT ? MC.MAT.TIN : 0 }, top: capTop }, { id: 'skate', name: 'Skateboard wheel', geom: skateWheel, look: { mat: MC.MAT ? MC.MAT.MATTE : 0 }, top: skateTop }, { id: 'quarter', name: 'Quarter', geom: quarter, half: 0.2, look: { ...metal, mat: MC.MAT ? MC.MAT.COIN : 0 }, top: coinTop },
   ];
 })();

@@ -1,5 +1,5 @@
 // Keeps a copy of the game so that it opens without a connection. Fresh files are fetched first; the copy is the fallback.
-const NAME = 'squeak-roll-2', FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'js/audio.js', 'js/course.js', 'js/gfx.js', 'js/kit.js', 'js/main.js', 'js/maps.js', 'js/mouse.js', 'js/props.js', 'js/props2.js', 'js/roam.js', 'js/roamsim.js', 'js/sim.js', 'js/ui.js', 'js/version.js', 'js/wardrobe.js', 'js/world.js'];
+const NAME = 'squeak-roll-3', FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'js/audio.js', 'js/course.js', 'js/gfx.js', 'js/kit.js', 'js/main.js', 'js/maps.js', 'js/mats.js', 'js/mouse.js', 'js/props.js', 'js/props2.js', 'js/roam.js', 'js/roamsim.js', 'js/sim.js', 'js/ui.js', 'js/version.js', 'js/wardrobe.js', 'js/world.js'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('squeak-roll-') && n !== NAME).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

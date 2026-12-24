@@ -8,7 +8,7 @@
   const hex = (c, glow = 0) => { const q = MC.col(c); return [q[0], q[1], q[2], glow || q[3] || 0]; };
   const cache = new Map(), P2 = (MC.props2 = {});
   // props are made once per set of options
-  const def = (name, f) => { P2[name] = (o = {}) => { const k = name + JSON.stringify(o); let p = cache.get(k); if (!p) { cache.set(k, (p = f(o))); p.name = name; } return p; }; };
+  const def = (name, f) => { P2[name] = (o = {}) => { const k = name + JSON.stringify(o); let p = cache.get(k); if (!p) { cache.set(k, (p = MC.dress ? MC.dress(name, f(o)) : f(o))); p.name = name; } return p; }; };
 
   // ---------- small building tools ----------
   const sc = (x, y, z, sx, sy, sz, ry = 0) => M.mul(M.t(x, y, z), M.ry(ry), M.s(sx, sy, sz));

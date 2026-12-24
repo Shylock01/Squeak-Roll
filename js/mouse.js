@@ -53,12 +53,14 @@
   };
 
   // ---------- body parts ----------
+  // fur that lies flat: where long hair would hide something
+  const furry = (c) => (MC.as ? MC.as('FUR', c) : c), trim = (g, at) => { if (MC.MAT) for (let i = 0; i < g.p.length; i += 9) if (at((g.p[i] + g.p[i + 3] + g.p[i + 6]) / 3, (g.p[i + 1] + g.p[i + 4] + g.p[i + 7]) / 3, (g.p[i + 2] + g.p[i + 5] + g.p[i + 8]) / 3)) for (let k = 0; k < 3; k++) if (g.c[(i / 3 + k) * 4 + 3] === -MC.MAT.FUR) g.c[(i / 3 + k) * 4 + 3] = -MC.MAT.FURS; return g; };
   // torso: origin at his bottom, neck at y = 0.50
   function torsoGeom(acc) {
     const pr = []; // pear outline, top to bottom
     for (let i = 0; i <= 20; i++) { const a = (i / 20) * PI, y = 0.29 + 0.29 * cos(a), w = 0.235 - 0.062 * cos(a) - 0.02 * cos(2 * a); pr.push([max(0.0001, sin(a) * w * 1.13), y]); }
     const g = G.xf(G.lathe(pr, (x, y) => MC.mix(C.fur, C.furDark, smooth((0.16 - y) / 0.2) * 0.45), 28), M.s(1, 1, 0.94));
-    G.into(g, ball(0.205, 0.215, 0.12, C.cream, 0, 0.255, -0.168, 22, 14));
+    if (acc.cape) trim(g, (x, y, z) => z > -0.06); G.into(g, ball(0.205, 0.215, 0.12, furry(C.cream), 0, 0.255, -0.168, 22, 14));
     if (acc.cape) { G.into(g, G.xf(G.torus(0.17, 0.034, C.cape, 28, 10), M.mul(M.t(0, 0.475, 0), M.rx(-0.1), M.s(1.08, 1, 1.05)))); G.into(g, ball(0.04, 0.04, 0.022, '#ffd23f', 0, 0.45, -0.205, 14, 8)); }
     if (!acc.scarf) return g;
     // scarf: a chunky ring with a knot at the back
@@ -71,7 +73,7 @@
   const EYE_Y = 0.235, EYE_Z = -0.222, EYE_X = 0.128, eyeAt = (sd) => M.mul(M.t(sd * EYE_X, 0, EYE_Z), M.ry(-sd * 0.42), M.rx(0.1));
   const pair = (g) => mirror(G.xf(g, eyeAt(1)));
   function headGeom(tuft) {
-    const g = ball(0.3, 0.255, 0.27, C.fur, 0, 0.21, 0, 28, 18);
+    const g = trim(ball(0.3, 0.255, 0.27, C.fur, 0, 0.21, 0, 44, 30), (x, y, z) => z < 0 && (hypot((abs(x) - 0.128) / 0.11, (y - 0.235) / 0.13) < 1 || hypot((abs(x) - 0.216) / 0.09, (y - 0.12) / 0.07) < 1 || hypot(x / 0.18, (y - 0.125) / 0.13) < 1));
     G.into(g, ball(0.165, 0.115, 0.135, C.cream, 0, 0.125, -0.215, 22, 14)); // muzzle
     G.into(g, mirror(ball(0.075, 0.062, 0.05, C.cream, 0.066, 0.13, -0.322, 14, 10)));
     G.into(g, ball(0.048, 0.038, 0.036, C.nose, 0, 0.185, -0.363, 14, 10));
@@ -88,8 +90,7 @@
   }
   // ear: origin at its root, dish facing forward
   function earGeom() {
-    const back = (x, y, z) => { const r = hypot(x, y); return z > 0 ? MC.mix(C.pink, C.fur, smooth((r - 0.45) / 0.36)) : C.fur; };
-    const g = ball(0.205, 0.205, 0.055, back, 0, 0.155, 0, 26, 14);
+    const g = trim(ball(0.205, 0.205, 0.055, C.fur, 0, 0.155, 0, 26, 14), (x, y, z) => z < 0.012 && hypot(x, y - 0.155) < 0.19);
     G.into(g, ball(0.158, 0.158, 0.03, (x, y) => MC.mix(C.pinkDeep, C.pink, smooth(hypot(x, y))), 0, 0.152, -0.036, 22, 8));
     return g;
   }
@@ -108,7 +109,7 @@
 
   // ---------- soft limbs ----------
   const TUBES = [ // rings, sides, colour(t)
-    { k: 'armL', n: 9, s: 10, c: () => C.fur }, { k: 'armR', n: 9, s: 10, c: () => C.fur },
+    { k: 'armL', n: 14, s: 14, c: () => C.fur, cap: 5 }, { k: 'armR', n: 14, s: 14, c: () => C.fur, cap: 5 },
     { k: 'legL', n: 8, s: 10, c: () => C.furDark }, { k: 'legR', n: 8, s: 10, c: () => C.furDark },
     { k: 'tail', n: 34, s: 9, c: (t) => MC.mix(C.pinkDeep, C.pink, min(1, t * 3)) },
     { k: 'sc1', n: 12, s: 8, c: (t) => (t > 0.8 ? C.scarfTip : C.scarf) }, { k: 'sc2', n: 12, s: 8, c: (t) => (t > 0.8 ? C.scarfTip : C.scarfDark) },
@@ -117,23 +118,23 @@
   function makeSoft(R) {
     const g = G.empty(); let v = 0; const tubes = {};
     for (const q of TUBES) {
-      tubes[q.k] = { n: q.n, s: q.s, at: v, pts: new Float32Array(q.n * 3), w: new Float32Array(q.n), th: new Float32Array(q.n) };
-      for (let j = 0; j < q.n - 1; j++) for (let i = 0; i < q.s; i++) for (const r of [j, j, j + 1, j, j + 1, j + 1]) { const c = MC.col(q.c((j + 0.5) / (q.n - 1) + (r - j - 0.5) * 0.0001)); g.p.push(0, 0, 0); g.n.push(0, 1, 0); g.c.push(c[0], c[1], c[2], 0); v++; }
+      tubes[q.k] = { n: q.n, s: q.s, at: v, pts: new Float32Array(q.n * 3), w: new Float32Array(q.n), th: new Float32Array(q.n), tilt: new Float32Array(q.n), cap: q.cap || 0 };
+      for (let j = 0; j < q.n - 1; j++) for (let i = 0; i < q.s; i++) for (const r of [j, j, j + 1, j, j + 1, j + 1]) { const c = MC.col(q.c((j + 0.5) / (q.n - 1) + (r - j - 0.5) * 0.0001)); g.p.push(0, 0, 0); g.n.push(0, 1, 0); g.c.push(c[0], c[1], c[2], c[3] || 0); v++; }
     }
-    const paint = () => { const a = new Uint8Array(v * 4); let i = 0; for (const q of TUBES) for (let j = 0; j < q.n - 1; j++) for (let e = 0; e < q.s; e++) for (const r of [j, j, j + 1, j, j + 1, j + 1]) { const c = MC.col(q.c((j + 0.5) / (q.n - 1) + (r - j - 0.5) * 0.0001)); for (let k = 0; k < 3; k++) a[i++] = Math.round(c[k] * 255); a[i++] = 0; }
+    const paint = () => { const a = new Uint8Array(v * 4); let i = 0; for (const q of TUBES) for (let j = 0; j < q.n - 1; j++) for (let e = 0; e < q.s; e++) for (const r of [j, j, j + 1, j, j + 1, j + 1]) { const c = MC.col(q.c((j + 0.5) / (q.n - 1) + (r - j - 0.5) * 0.0001)); for (let k = 0; k < 3; k++) a[i++] = Math.round(c[k] * 255); a[i++] = MC.enc4 ? MC.enc4(c[3] || 0) : 0; }
       const gl = R.gl; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bufs[2]); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); P.fill(0); }; // also forgets tubes that are no longer worn
-    const mesh = R.mesh(g); mesh.ctr = [0, 0.4, 0]; mesh.rad = 2.2;
+    const mesh = R.mesh(g, null, null, true); mesh.ctr = [0, 0.4, 0]; mesh.rad = 2.2;
     const P = new Float32Array(v * 3), Nn = new Float32Array(v * 3), rp = new Float32Array(12 * 40 * 3), rn = new Float32Array(12 * 40 * 3);
     const bend = (tb, rx, ry, rz, wrap = 0) => { // wrap curls the wide edges towards the body
       // rx,ry,rz: which way the wide side faces
-      const { n, s, pts, w, th } = tb; let ax = rx, ay = ry, az = rz;
+      const { n, s, pts, w, th, tilt } = tb; let ax = rx, ay = ry, az = rz;
       for (let j = 0; j < n; j++) {
         const a = max(0, j - 1) * 3, b = min(n - 1, j + 1) * 3; let dx = pts[b] - pts[a], dy = pts[b + 1] - pts[a + 1], dz = pts[b + 2] - pts[a + 2], l = hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
         let k = ax * dx + ay * dy + az * dz; ax -= k * dx; ay -= k * dy; az -= k * dz; l = hypot(ax, ay, az); if (l < 1e-4) { ax = dy; ay = -dx; az = 0; l = hypot(ax, ay) || 1; } ax /= l; ay /= l; az /= l;
         const bx = dy * az - dz * ay, by = dz * ax - dx * az, bz = dx * ay - dy * ax, W = w[j], H = th[j];
         for (let i = 0; i <= s; i++) { const q = (i / s) * T, c = cos(q), e = sin(q), o = (j * (s + 1) + i) * 3; let nx = c * H, ny = e * W; let m = hypot(nx, ny) || 1; nx /= m; ny /= m; const off = e * H - wrap * c * c * W; if (wrap) { nx = c * abs(c) ** 8 + Math.sign(ny) * 2 * wrap * c; m = hypot(nx, ny) || 1; nx /= m; ny /= m; }
           rp[o] = pts[j * 3] + ax * c * W + bx * off; rp[o + 1] = pts[j * 3 + 1] + ay * c * W + by * off; rp[o + 2] = pts[j * 3 + 2] + az * c * W + bz * off;
-          rn[o] = ax * nx + bx * ny; rn[o + 1] = ay * nx + by * ny; rn[o + 2] = az * nx + bz * ny; }
+          const u = tilt[j], f = u ? sqrt(1 - u * u) : 1; rn[o] = (ax * nx + bx * ny) * f - dx * u; rn[o + 1] = (ay * nx + by * ny) * f - dy * u; rn[o + 2] = (az * nx + bz * ny) * f - dz * u; }
       }
       let o = tb.at * 3;
       for (let j = 0; j < n - 1; j++) for (let i = 0; i < s; i++) { const a = j * (s + 1) + i, d = a + s + 1; for (let k = 0; k < 6; k++) { const q = (k === 0 || k === 3 ? a : k === 1 ? a + 1 : k === 5 ? d : d + 1) * 3; P[o] = rp[q]; Nn[o++] = rn[q]; P[o] = rp[q + 1]; Nn[o++] = rn[q + 1]; P[o] = rp[q + 2]; Nn[o++] = rn[q + 2]; } }
@@ -168,7 +169,7 @@
   const wheelTop = (z) => sqrt(max(0, RAD * RAD - z * z)) - RAD; // height of the tread below the summit
   const cheeseTop = (x) => { const e = max(0, abs(x) - FLAT); return R_EDGE + sqrt(max(0, EDGE * EDGE - e * e)); }, R_EDGE = RAD - EDGE;
   const wheelLift = (a) => EDGE - EDGE * abs(cos(a)) + (HW - EDGE) * abs(sin(a)); // keeps a tilted wheel resting on the ground
-  const ARM = 0.8; // arm length: 1 is long, smaller is stubbier
+  const ARM = 0.7; // arm length: 1 is long, smaller is stubbier
   const SIT_X = 1.16, KICK = -1.2, PUSH_YAW = PI / 2, SIT_YAW = 2.45;
 
   MC.createMouse = function (R0, look0) {
@@ -176,19 +177,19 @@
     let acc, wh, whirl = 0;
     const A = { ...parts(R0) }, soft = makeSoft(R0), tb = soft.tubes, opt = {};
     const O = (k, o) => (opt[k] = o);
-    O('wheel', { gloss: 0.45, shine: 50, rim: 0.3 }); O('fur', { gloss: 0.12, shine: 18, rim: 0.55 }); O('skin', { gloss: 0.3, shine: 40, rim: 0.4 });
+    O('wheel', { gloss: 0.45, shine: 50, rim: 0.3 }); O('fur', { gloss: 0.12, shine: 18, rim: 0.55, fur: MC.MAT ? { mat: MC.MAT.FUR, len: 0.011, n: 5 } : null }); O('skin', { gloss: 0.3, shine: 40, rim: 0.4 });
     O('eye', { gloss: 0.9, shine: 90, rim: 0.1, cast: false }); O('star', { gloss: 0.4, shine: 30, rim: 0.3 }); O('bubble', { gloss: 1, shine: 120, rim: 1, alpha: 0.24, cast: false, noShadow: true });
     // change hair colour, accessory or wheel: { fur, acc, wheel }
     function setLook(n) {
       const was = { ...look, on: !!A.torso }; Object.assign(look, n);
       const f = pick(MC.FURS, look.fur), swap = (k, g) => { if (A[k]) R0.free(A[k]); A[k] = g ? R0.mesh(g) : null; };
-      acc = pick(MC.ACCESSORIES, look.acc); wh = pick(MC.WHEELS, look.wheel); C.fur = f.fur; C.furDark = f.dark;
+      acc = pick(MC.ACCESSORIES, look.acc); wh = pick(MC.WHEELS, look.wheel); C.fur = MC.as ? MC.as('FUR', f.fur) : f.fur; C.furDark = MC.as ? MC.as('FUR', f.dark) : f.dark;
       if (!was.on || was.fur !== look.fur || was.acc !== look.acc) { swap('torso', torsoGeom(acc)); swap('head', headGeom(acc.tuft)); soft.paint(); }
       if (!was.on || was.fur !== look.fur) { swap('ear', earGeom()); swap('hand', handGeom()); }
       if (!was.on || was.acc !== look.acc) { swap('hat', acc.geom && acc.geom()); swap('spin', acc.spin && acc.spin()); }
-      A.wheel = wheels[wh.id] || (wheels[wh.id] = R0.mesh(wh.geom())); O('wheel', { gloss: 0.45, shine: 50, rim: 0.3, ...wh.look }); s.lg.fresh = s.rg.fresh = true;
+      A.wheel = wheels[wh.id] || (wheels[wh.id] = R0.mesh(wh.geom())); O('wheel', { gloss: 0.45, shine: 50, rim: 0.3, mat: MC.MAT ? MC.MAT.CHEESE : 0, ...wh.look }); s.lg.fresh = s.rg.fresh = true;
     }
-    O('hat', { gloss: 0.18, shine: 24, rim: 0.4 });
+    O('hat', { gloss: 0.18, shine: 24, rim: 0.4, mat: MC.MAT ? MC.MAT.FELT : 0 });
     const palm = { L: [1, 0, 0], R: [1, 0, 0] }; let P = { ...REST }, F = { ...REST }, prev = null, lastX = 0, lastZ = 0, mid = null, count = 0, tris = 0;
     // smoothed state
     const s = { sp: 0, lean: 0, leanV: 0, crouch: 0, tip: 0, air: 0, vy: 0, sway: 0, swayV: 0, wind: 0, land: 9, joy: 0, blink: 2, look: 0, lookT: 0, lookP: 0, earV: 0, ear: 0, h: 0, turn: 0, acc: 0, bub: 0, wave: 0, fdx: 0, fdy: 0, fdz: 0, wdx: 0, wdy: 0, wdz: 0, camYaw: 0, diz: 0, lg: { y: 0, p: 0, t: 0, fresh: true }, rg: { y: 0, p: 0, t: 0, fresh: true } };
@@ -299,7 +300,8 @@
       mixIn(p, { lhy: 0.8, rhy: 0.8, lhx: -0.38, rhx: 0.38, lfy: -0.0, rfy: 0.02, lfz: 0.08, rfz: -0.06, lfp: -0.6, rfp: -0.3, mouth: 0.6, hp: 0.1 }, a); p.ear = 0.5 * cos(v * PI) * a;
     }
     // ---- on foot: running, jumping, looking about, climbing ----
-    function wheelLies(p, st) { const d = (st.rest ? st.rest.d : st.tipDir) || 1; p.wa = (d * PI) / 2; p.wx = d * KICK; }
+    function wheelLies(p, st) { const d = (st.rest ? st.rest.d : st.tipDir) || 1; p.wa = (d * PI) / 2; p.wx = d * KICK;
+      if (st.rest && st.rest.tilt != null) { const a = st.rest.tilt; p.wa = a; p.wx = -0.35 * d - RAD * sin(a); p.wy = (RAD - RAD * cos(a) - wheelLift(a)) * (1 - st.rest.sink); } } // still tumbling through the air
     function walkPose(p, st, t) {
       wheelLies(p, st); p.my = 0; const v = clamp(s.sp / 7.6, 0, 1.1), w = st.step || 0, idle = 1 - smooth(v * 4), a = s.air, g = 1 - a, reach = 0.1 + 0.16 * v;
       for (const [c, o] of [['l', 0], ['r', PI]]) { const q = sin(w + o), lift = max(0, cos(w + o)); p[c + 'fz'] = 0.02 + q * reach * (1 - idle) * g; p[c + 'fy'] = 0.045 + lift * (0.05 + 0.13 * v) * (1 - idle) * g; p[c + 'fp'] = (-q * 0.5 - lift * 0.5) * v * g; p[c + 'fx'] = (c === 'l' ? -1 : 1) * 0.12; }
@@ -308,6 +310,16 @@
       p.hy = s.look * idle; p.hp = -0.05 - 0.14 * v + s.lookP * idle;
       if (a > 0.001) { const vy = clamp(s.vy / 9, -1.2, 1.2); mixIn(p, { lhx: -0.4, rhx: 0.4, lhy: 0.7 - vy * 0.1, rhy: 0.7 - vy * 0.1, lhz: -0.05, rhz: -0.05, lfy: 0.06, rfy: 0.14, lfz: 0.12, rfz: -0.12, lfp: -0.7, rfp: -0.2, tp: 0.12 + vy * 0.1, hp: vy * 0.15 }, a); p.sy += vy * 0.1 * a; p.ear += vy * 0.5 * a; }
       const ls = s.land < 0.3 ? sin((s.land / 0.3) * PI) * 0.6 : 0; p.sy -= ls * 0.3; p.by -= ls * 0.04;
+    }
+    // tumbling from high up: arms and legs go everywhere. e: how much; lift: how far he comes off the wheel
+    function flail(p, st, t, e, lift) {
+      const W = t * 21; mixIn(p, { lhx: -0.4 + 0.1 * cos(W), lhy: 0.64 + 0.24 * sin(W), lhz: -0.04 + 0.16 * cos(W), rhx: 0.4 - 0.1 * cos(W + 2.2), rhy: 0.64 + 0.24 * sin(W + 2.2), rhz: -0.04 + 0.16 * cos(W + 2.2), lfx: -0.19, rfx: 0.19, lfy: 0.02, rfy: 0.02, lfz: 0.17 * sin(W * 0.8), rfz: -0.17 * sin(W * 0.8), lfp: -0.3 + 0.5 * sin(W * 0.8), rfp: -0.3 - 0.5 * sin(W * 0.8), lft: 0, rft: 0, hp: -0.12, hr: 0.12 * sin(W * 0.5), hy: 0.15 * sin(W * 0.33), mouth: 1.15, sy: 1.05, tail: 0.6 }, e);
+      p.my += lift * e; p.tum += (0.34 * sin(t * 6) + 0.2 + PI * 2 * smooth((st.tumble || 0) * 1.08)) * e; p.my += 0.35 * sin(PI * smooth(st.tumble || 0)) * e * (lift ? 0 : 1); p.roll += 0.32 * sin(t * 4.3) * e; p.ear = lerp(p.ear, -0.4, e); if (e > 0.4) p.wide = 1;
+    }
+    // flat on his behind, seeing stars, then up again
+    function stunPose(p, st, u, t, T0) {
+      wheelLies(p, st); mixIn(p, SIT, 1 - smooth((u - 0.85) / 0.15)); p.my = 0; const k = smooth(T0 / 0.3) * (1 - smooth((u - 0.85) / 0.15)), w = T0 * 5.2, hit = T0 < 0.36 ? sin((T0 / 0.36) * PI) : 0;
+      p.sy = 1 - 0.42 * hit; p.by -= 0.03 * hit; p.hr = 0.26 * sin(w) * k; p.hp = 0.2 * cos(w) * k; p.tr = 0.1 * sin(w - 0.6) * k; p.mouth = lerp(0.9, 0.35, smooth(T0 / 0.4)) * k; p.ear = 0.2 * cos(w - 1) * k - 0.5 * hit; p.ears = 0.12 * k;
     }
     function climbPose(p, st, t) {
       wheelLies(p, st); p.my = 0; const w = st.step || 0, q = sin(w), k = cos(w);
@@ -327,9 +339,14 @@
 
     // ---- turn the pose into parts ----
     function limb(tube, a, h, len, r0, r1, bx, by, bz) { // root a -> tip h, slack bows towards b
-      const dx = h[0] - a[0], dy = h[1] - a[1], dz = h[2] - a[2], d = hypot(dx, dy, dz), sag = sqrt(max(0, len * len - d * d)) * 0.62, n = tube.n;
+      const dx = h[0] - a[0], dy = h[1] - a[1], dz = h[2] - a[2], d = hypot(dx, dy, dz), n = tube.n; let sag = sqrt(max(0, len * len - d * d)) * 0.62;
+      if (tube.cap && len < 0.45) { const q = (bx * dx + by * dy + bz * dz) / (d * d || 1); bx -= q * dx; by -= q * dy; bz -= q * dz; const m = hypot(bx, by, bz) || 1; bx /= m; by /= m; bz /= m; sag = min(sag, d * 0.4); } // a soft elbow, never a fold
       const cx = a[0] + dx * 0.5 + bx * sag, cy = a[1] + dy * 0.5 + by * sag, cz = a[2] + dz * 0.5 + bz * sag, thin = clamp(sqrt(len / max(d, 0.05)), 0.82, 1.12);
-      for (let i = 0; i < n; i++) { const t = i / (n - 1), p = (1 - t) * (1 - t), q = 2 * t * (1 - t), r = t * t; tube.pts[i * 3] = a[0] * p + cx * q + h[0] * r; tube.pts[i * 3 + 1] = a[1] * p + cy * q + h[1] * r; tube.pts[i * 3 + 2] = a[2] * p + cz * q + h[2] * r; tube.w[i] = tube.th[i] = lerp(r0, r1, t) * thin; }
+      const cap = tube.cap; for (let i = cap; i < n; i++) { const t = (i - cap) / (n - 1 - cap), p = (1 - t) * (1 - t), q = 2 * t * (1 - t), r = t * t; tube.pts[i * 3] = a[0] * p + cx * q + h[0] * r; tube.pts[i * 3 + 1] = a[1] * p + cy * q + h[1] * r; tube.pts[i * 3 + 2] = a[2] * p + cz * q + h[2] * r; tube.w[i] = tube.th[i] = lerp(r0, r1, t) * thin; }
+      if (cap) { // the root closes in a round dome: his shoulder
+        const u = V.norm([cx - a[0], cy - a[1], cz - a[2]]), R0 = tube.w[cap];
+        for (let i = 0; i < cap; i++) { const q = (1 - i / cap) * PI / 2, e = sin(q) * 0.999; for (let k = 0; k < 3; k++) tube.pts[i * 3 + k] = a[k] - u[k] * R0 * e; tube.w[i] = tube.th[i] = max(0.001, R0 * cos(q)); tube.tilt[i] = e; }
+      }
       return V.norm([h[0] - cx, h[1] - cy, h[2] - cz]);
     }
     // matrix at h with +Y along d and -Z roughly along the reference f
@@ -344,7 +361,7 @@
       for (const k in opt) opt[k].flash = ex.flash || 0;
       // wheel
       const fat = 1 + (1 - p.wsq) * 0.5;
-      const away = st.rest && (phase === 'walk' || phase === 'climb') ? st.rest : null, WR = away ? M.mul(M.t(away.x, away.y, away.z), M.ry(-away.h)) : FR; // on foot the wheel stays where it fell
+      const away = st.rest && (phase === 'walk' || phase === 'climb' || phase === 'stun') ? st.rest : null, WR = away ? M.mul(M.t(away.x, away.y, away.z), M.ry(-away.h)) : FR; // on foot the wheel stays where it fell
       put(A.wheel, M.mul(WR, M.t(p.wx, p.wy + (phase === 'fall' ? 0 : wheelLift(p.wa)) + 0.002 + 0.01 * abs(sin(p.wa)), p.wz), M.rz(-p.wa), M.s(fat, p.wsq, fat), M.t(0, RAD, 0), M.rz(-p.wt * 0.35), M.rx(-((away ? away.roll : st.roll) % T) - p.wt)), opt.wheel);
       // mouse root
       const MR = M.mul(FR, M.t(p.mx, p.my, p.mz), M.ry(p.yaw), M.rz(-p.roll), M.t(0, 0.5, 0), M.rx(-p.tum), M.t(0, -0.5, 0)); mid = M.pt(MR, 0, 0.5, 0);
@@ -363,11 +380,11 @@
       // arms and legs
       const lhand = [p.lhx, p.lhy, p.lhz], rhand = [p.rhx, p.rhy, p.rhz], grab = smooth(s.crouch) * (phase === 'ride' || phase === 'finish' || phase === 'ready' ? 1 : 0);
       for (const [k, sd, h] of [['L', -1, lhand], ['R', 1, rhand]]) {
-        const a = M.pt(TM, sd * 0.165, 0.395, -0.015), gk = smooth((grab - 0.05) / 0.7), dn = [sd * lerp(0.25, 1, gk), lerp(-0.8, 0.75, gk), lerp(0.45, 0, gk)];
+        const up = smooth(((sd < 0 ? p.lhy : p.rhy) - p.by - 0.38) / 0.22) * (1 - grab), a = M.pt(TM, sd * lerp(0.158, 0.118, up), lerp(0.39, 0.36, up), -0.015), gk = smooth((grab - 0.05) / 0.7), dn = [sd * lerp(0.25, 1, gk), lerp(-0.8, 0.75, gk), lerp(0.45, 0, gk)];
         // stubby arms: every pose is drawn in towards the shoulder, except where his paws must reach the wheel
         const reach = lerp(phase === 'lift' ? 1 : ARM, 1, grab); for (let i = 0; i < 3; i++) h[i] = a[i] + (h[i] - a[i]) * reach;
         { const hx = h[0] - nk[0], hy = h[1] - (nk[1] + p.hdy + 0.21), hz = h[2] - (nk[2] - p.hdz), d = hypot(hx / 0.385, hy / 0.33, hz / 0.35); if (d < 1 && grab < 0.5) { const q = min(1.5, 1 / max(0.3, d)); h[0] = nk[0] + hx * q; h[2] = nk[2] - p.hdz + hz * q; } } // and never inside his head
-        const e = limb(tb['arm' + k], a, h, lerp(phase === 'lift' ? 0.4 : 0.31, 0.6, grab), 0.09, 0.067, dn[0], dn[1], dn[2]); soft.bend(tb['arm' + k], 0, 0, 1);
+        const e = limb(tb['arm' + k], a, h, lerp(phase === 'lift' ? 0.4 : 0.26, 0.6, grab), lerp(0.092, 0.098, up), 0.066, dn[0], dn[1], dn[2]); soft.bend(tb['arm' + k], 0, 0, 1);
         put(A.hand, M.mul(MR, along(h, e, [-sd * gk, 0.25 * (1 - gk), gk - 1], palm[k], 1 - Math.exp(-16 * dt)), M.s(sd, 1, 1)), opt.skin);
         const c = k === 'L' ? 'l' : 'r', f = [p[c + 'fx'], p[c + 'fy'], p[c + 'fz']], hp = M.pt(TM, sd * 0.135, 0.13, -0.02);
         limb(tb['leg' + k], hp, f, 0.2 + 0.28 * grab, 0.105, 0.052, sd * (0.4 + grab), 0.5 * grab, -0.8 * (1 - grab)); soft.bend(tb['leg' + k], 1, 0, 0);
@@ -380,7 +397,7 @@
     }
     // a long tail that rises behind him and curls into a hook that reads from behind
     function tailShape(TM, p, t, phase) {
-      const b = M.pt(TM, 0, 0.12, 0.2), q = tb.tail, n = q.n, L = 0.05, ground = phase === 'tip' || phase === 'dizzy' || phase === 'lift' || phase === 'fall';
+      const b = M.pt(TM, 0, 0.12, 0.2), q = tb.tail, n = q.n, L = 0.05, ground = phase === 'stun' || phase === 'tip' || phase === 'dizzy' || phase === 'lift' || phase === 'fall';
       let x = b[0], y = b[1], z = b[2]; const sw = s.sway, up = p.tail, fl = clamp(s.vy / 8, -1, 1) * s.air, lie = smooth(s.crouch);
       for (let i = 0; i < n; i++) {
         const u = i / (n - 1); q.pts[i * 3] = x; q.pts[i * 3 + 1] = ground ? max(y, 0.035 - (phase === 'fall' ? 9 : 0)) : y; q.pts[i * 3 + 2] = z; q.w[i] = q.th[i] = u > 0.96 ? 0.012 : lerp(0.04, 0.021, u);
@@ -418,11 +435,13 @@
 
     // ---- per frame ----
     function draw(R, st, t, dt, ex) {
-      ex = ex || {}; HW = wh.half || HALF; let ph = ex.menu ? 'ready' : st.phase; const T0 = st.phaseT || 0, len = st.phaseLen > 0 ? st.phaseLen : { tip: 0.8, dizzy: 1, lift: 1.1, mount: 0.6 }[ph] || 1, u = clamp(T0 / len, 0, 1);
+      ex = ex || {}; HW = wh.half || HALF; let ph = ex.menu ? 'ready' : st.phase; const T0 = st.phaseT || 0, len = st.phaseLen > 0 ? st.phaseLen : { tip: 0.8, dizzy: 1, stun: 1.5, lift: 1.1, mount: 0.6 }[ph] || 1, u = clamp(T0 / len, 0, 1);
       const jump = prev && hypot(st.x - lastX, st.z - lastZ) > 3, cut = !prev || jump || (prev === 'fall' && ph !== 'fall') || (ex.menu && prev !== 'ready');
       if (cut) { Object.assign(s, { sp: st.speed || 0, lean: st.lean || 0, crouch: st.crouch || 0, tip: st.tip || 0, air: st.air ? 1 : 0, vy: 0, sway: 0, swayV: 0, land: 9, ear: 0, earV: 0, acc: 0, h: st.h, joy: 0, bub: 0 }); s.age = 9; }
       if (ph !== prev) {
         Object.assign(F, P); s.age = cut ? 9 : 0;
+        if (abs(F.tum) > 3) F.tum = Math.atan2(sin(F.tum), cos(F.tum)); // a whole turn is no turn
+        if (ph === 'walk' && prev === 'ride') { F.mx = F.mz = F.wy = 0; F.my = 0.2; F.wx = -0.35 * ((st.rest && st.rest.d) || 1); F.wa = 0; } // off his wheel in mid-air
         if (ph === 'walk' && (prev === 'tip' || prev === 'dizzy')) F.mx = F.my = F.mz = F.yaw = 0; // his own feet are the origin from here on
         if (ph === 'lift' && prev === 'walk') { const c = cos(st.h), q = sin(st.h), x = lastX - st.x, z = lastZ - st.z, d = st.tipDir || 1; F.mx = x * c + z * q; F.mz = -x * q + z * c; F.my = 0; let y = st.h - s.h; y = Math.atan2(sin(y), cos(y)); const go = d * SIT_YAW; F.yaw = go + Math.atan2(sin(y - go), cos(y - go)); s.fromFoot = 1; } else if (ph !== 'lift') s.fromFoot = 0;
         if (prev === 'mount' && ph === 'ride') s.land = 0.02;
@@ -449,17 +468,18 @@
       const lk = t % 6.4; s.look = damp(s.look, ex.menu ? 0 : lk < 2 ? 0 : lk < 3.4 ? 0.85 : lk < 4.2 ? 0 : lk < 5.5 ? -0.75 : 0, 6, dt); s.lookP = damp(s.lookP, lk > 2 && lk < 3.4 ? 0.12 : 0, 6, dt); s.twitch = lk > 4.3 && lk < 4.6 ? lk - 4.3 : 0;
       const wv = t % 6; s.wave = damp(s.wave, ex.menu && wv > 1.2 && wv < 3.4 ? 1 : 0, 9, dt);
       if ((ex.menu || s.joy > 0.1) && R.cam) { const e = R.cam.eye, a = Math.atan2(e[0] - st.x, -(e[2] - st.z)) - st.h, q = Math.atan2(sin(a), cos(a)); s.camYaw = damp(s.camYaw, clamp(-q, -0.95, 0.95), 5, dt); } else s.camYaw = damp(s.camYaw, 0, 5, dt);
-      s.diz = ph === 'dizzy' ? 1 : 0; s.dizT = T0; s.dizU = u;
+      s.diz = ph === 'dizzy' || ph === 'stun' ? 1 : 0; s.dizT = T0; s.dizU = u;
 
       const p = P0; Object.assign(p, REST); let mixT = 0.16;
       if (ph === 'tip') { tipPose(p, st, u, t); mixT = 0; if (T0 < 0.12) blendLimbs(p, T0 / 0.12); }
       else if (ph === 'dizzy') dizzyPose(p, st, u, t, T0);
       else if (ph === 'lift') { liftPose(p, st, u, t); if (s.fromFoot) mixT = 0.28; }
       else if (ph === 'mount') mountPose(p, st, u, t);
-      else if (ph === 'walk') { walkPose(p, st, t); mixT = 0.2; }
+      else if (ph === 'walk') { walkPose(p, st, t); if (st.flail > 0) flail(p, st, t, smooth(st.flail), 0); mixT = 0.2; }
+      else if (ph === 'stun') { stunPose(p, st, u, t, T0); mixT = 0.08; }
       else if (ph === 'climb') climbPose(p, st, t);
       else if (ph === 'fall') { fallPose(p, st, t, T0); mixT = 0; if (s.age < 0.15) blendLimbs(p, s.age / 0.15); }
-      else { if (ph === 'rescue') { p.roll = 0.05 * sin(t * 1.7); } ridePose(p, st, t, dt, ex); if (ph === 'rescue') mixIn(p, { lhx: -0.44, rhx: 0.44, lhy: 0.6 + 0.04 * sin(t * 2.2), rhy: 0.6 - 0.04 * sin(t * 2.2), hp: -0.08 }, 0.8); }
+      else { if (ph === 'rescue') { p.roll = 0.05 * sin(t * 1.7); } ridePose(p, st, t, dt, ex); if (st.flail > 0) flail(p, st, t, smooth(st.flail), 0.42); if (ph === 'rescue') mixIn(p, { lhx: -0.44, rhx: 0.44, lhy: 0.6 + 0.04 * sin(t * 2.2), rhy: 0.6 - 0.04 * sin(t * 2.2), hp: -0.08 }, 0.8); }
       if (mixT && s.age < mixT) { const k = smooth(s.age / mixT); for (const n of KEYS) if (n !== 'wide') p[n] = lerp(F[n], p[n], k); }
       Object.assign(P, p); build(R, st, P, t, dt, ex, ph);
     }

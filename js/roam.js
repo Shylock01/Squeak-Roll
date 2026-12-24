@@ -22,19 +22,21 @@
   MC.createRoam = function (R) {
     const collider = new MC.Collider(3), B = new MC.Builder({ collider, chunk: 1e6 }), P = MC.props || {}, rnd = MC.rng(7);
     const crumbs = [], crumbWish = [], updrafts = [], lamps = [], bridges = [], shade = new MC.Buf(3000), sunny = new MC.Buf(600), beams = new MC.Buf(200), glassy = new MC.Buf(600), stats = {};
+    const piles = [];
     let layer = "m", trainPath = null, wallLight = [];
 
     // ================= tools =================
     const cell = (x, z) => `${MC.clamp(floor((x + 120) / 80), 0, 2)}${MC.clamp(floor((z + 95) / 63.4), 0, 2)}`;
     // every piece goes to a mesh named "<layer>:<cell of the room>"
     function add(fin, g, m, o = {}) {
-      if (!g || !g.p.length) return; const p = g.p, i = 3 * floor(p.length / 6), q = m ? M.pt(m, p[i], p[i + 1], p[i + 2]) : [p[i], p[i + 1], p[i + 2]], l0 = o.layer || layer, l = l0 === 'm' && o.cast === false ? 'sh' : l0; if (fin === 'metal' && (l === 's' || l === 'u')) fin = 'gloss';
+      if (!g || !g.p.length) return; const mt = o.mat ?? (fin === 'matte' ? 'WOOD' : 0); if (mt && MC.tagGeom) mt === 'WOOD' || mt === 'WOODV' ? MC.tagWood(g, mt === 'WOODV') : MC.tagGeom(g, MC.MAT[mt]); const p = g.p, i = 3 * floor(p.length / 6), q = m ? M.pt(m, p[i], p[i + 1], p[i + 2]) : [p[i], p[i + 1], p[i + 2]], l0 = o.layer || layer, l = l0 === 'm' && o.cast === false ? 'sh' : l0; if (fin === 'metal' && (l === 's' || l === 'u')) fin = 'gloss';
       B.add(fin, g, m, { ...o, cast: o.cast ?? !'shuwd'.includes(l), group: `${l}:${l === 'sh' || l === 'd' ? 'a' : l === 'u' ? (q[0] > 40 ? 'e' : q[2] > 20 ? 's' : 'v') : l === 'w' ? 'n' : l === 'h' ? (q[0] > 20 ? 'e' : 'w') : cell(q[0], q[2])}` });
     }
     // a shared prop: placed by matrix. o.solid false = only decoration; o.hit = own collision shape
     function prop(name, opts, m, o = {}) {
       const p = P[name] && P[name](opts || {}); if (!p) return; let n = 0;
-      for (const f of ['matte', 'gloss', 'metal', 'glass']) if (p[f]) { add(f, p[f], m, { ...o, solid: p.col === undefined && !p.free && o.solid !== false && !o.hit, kind: o.kind || p.kind }); n += p[f].p.length / 9; }
+      for (const f of ['matte', 'gloss', 'metal', 'glass']) if (p[f]) { add(f, p[f], m, { mat: f === 'matte' ? 'MATTE' : 0, ...o, solid: p.col === undefined && !p.free && o.solid !== false && !o.hit, kind: o.kind || p.kind }); n += p[f].p.length / 9; }
+      if (MC.PILE && MC.PILE[name] && p.matte) { let g = p.matte; if (opts && opts.pattern === 'none') { const s = G.empty(); for (let i = 0; i < g.p.length; i += 9) if (abs(g.n[i + 1]) < 0.75 && g.p[i + 1] < 0.7) for (let v = i / 3; v < i / 3 + 3; v++) { s.p.push(g.p[v * 3], g.p[v * 3 + 1], g.p[v * 3 + 2]); s.n.push(g.n[v * 3], g.n[v * 3 + 1], g.n[v * 3 + 2]); s.c.push(g.c[v * 4], g.c[v * 4 + 1], g.c[v * 4 + 2], g.c[v * 4 + 3]); } g = s; } piles.push([G.xf(g, m), MC.PILE[name]]); }
       if (o.hit) collider.add(o.hit, m, o.kind || p.kind); else if (p.col && o.solid !== false) collider.add(p.col, m, o.kind || p.kind); const s = stats[name] || (stats[name] = [0, 0]); s[0]++; s[1] += n;
     }
     function Q(g, a, b, c, d, color, face) { // quad lit from the side that `face` points to
@@ -69,13 +71,13 @@
       f(x0, z0, x1, z1);
     };
     const patch = (ax, az, bx, bz, y, color, o = {}) => o.m ? patch1(ax, az, bx, bz, y, color, o) : around(ax, az, bx, bz, y, (p, q, u, v) => patch1(p, q, u, v, y, color, o));
-    const patch1 = (x0, z0, x1, z1, y, color, o = {}) => add('matte', Q(G.empty(), [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], color, [0, 1, 0]), o.m || null, { solid: false, cast: false, ...o });
+    const patch1 = (x0, z0, x1, z1, y, color, o = {}) => add('matte', Q(G.empty(), [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], color, [0, 1, 0]), o.m || null, { solid: false, cast: false, mat: 'FELT', ...o });
     // a flat rectangle in space cut into cells, with rectangular holes. o, u, v: corner and unit vectors
-    function panel(o, u, v, U, W, face, color, { holes = [], step = 12, stepV = step, solid = true, fin = 'matte', cast } = {}) {
+    function panel(o, u, v, U, W, face, color, { holes = [], step = 12, stepV = step, solid = true, fin = 'matte', cast, mat = 'WALL' } = {}) {
       const cuts = (L, s, k) => { const c = new Set([0, L]); for (let i = 1; i * s < L - 0.01; i++) c.add(i * s); for (const h of holes) for (const q of [h[k], h[k + 2]]) if (q > 0 && q < L) c.add(q); return [...c].sort((a, b) => a - b); };
       const A = cuts(U, step, 0), D = cuts(W, stepV, 1), g = G.empty(), p = (a, b) => [o[0] + u[0] * a + v[0] * b, o[1] + u[1] * a + v[1] * b, o[2] + u[2] * a + v[2] * b];
       for (let i = 0; i < A.length - 1; i++) for (let j = 0; j < D.length - 1; j++) { const a = (A[i] + A[i + 1]) / 2, b = (D[j] + D[j + 1]) / 2; if (holes.some((h) => a > h[0] && a < h[2] && b > h[1] && b < h[3])) continue; Q(g, p(A[i], D[j]), p(A[i + 1], D[j]), p(A[i + 1], D[j + 1]), p(A[i], D[j + 1]), typeof color === 'function' ? color(a, b, i, j) : color, face); }
-      add(fin, g, null, { solid, cast });
+      add(fin, g, null, { solid, cast, mat });
     }
     // smooth path through points [x,y,z,width?]: frames about `step` apart. bank: lean into bends
     function path(pts, step = 2.5, bank = 0, closed = false) {
@@ -127,7 +129,7 @@
     const OCT = {}; function bulb(p, color, r = 0.35, halo = 1) { const k = color; const g = OCT[k] || (OCT[k] = G.sphere(1, glow(color, 0.85), 6, 4)); add('matte', g, M.mul(M.t(p[0], p[1], p[2]), M.s(r, r * 1.3, r)), { solid: false, cast: false }); if (halo) lamps.push({ x: p[0], y: p[1], z: p[2], r: r * 3.4 * halo, c: MC.col(color), a: 0.5, tw: lamps.length * 1.7 }); }
     function lights(a, b, sag = 4, n = 10, colors = CANDY, wire = '#5b6aa8') { const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push([MC.lerp(a[0], b[0], t), MC.lerp(a[1], b[1], t) - sag * 4 * t * (1 - t), MC.lerp(a[2], b[2], t)]); } add('matte', G.tube(pts, 0.07, wire, 3), null, { solid: false, cast: false }); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; bulb([MC.lerp(a[0], b[0], t), MC.lerp(a[1], b[1], t) - sag * 4 * t * (1 - t) - 0.45, MC.lerp(a[2], b[2], t)], colors[i % colors.length], 0.36); } }
     const lamp = (x, y, z, r, color = '#ffd873', a = 0.35) => lamps.push({ x, y, z, r, c: MC.col(color), a, tw: 0, still: 1 });
-    function bunting(a, b, sag = 6, n = 14, s = 3.4) { const g = G.empty(), pt = (t) => [MC.lerp(a[0], b[0], t), MC.lerp(a[1], b[1], t) - sag * 4 * t * (1 - t), MC.lerp(a[2], b[2], t)], pts = []; for (let i = 0; i <= 12; i++) pts.push(pt(i / 12)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = pt(t - 0.42 / n), q = pt(t + 0.42 / n), m = pt(t); G.into(g, G.tri(p, [m[0], m[1] - s, m[2]], q, CANDY[(i * 3) % 8])); } add('matte', g, null, { solid: false, cast: false, layer: 'h' }); add('matte', G.tube(pts, 0.08, C.white, 3), null, { solid: false, cast: false, layer: 'h' }); }
+    function bunting(a, b, sag = 6, n = 14, s = 3.4) { const g = G.empty(), pt = (t) => [MC.lerp(a[0], b[0], t), MC.lerp(a[1], b[1], t) - sag * 4 * t * (1 - t), MC.lerp(a[2], b[2], t)], pts = []; for (let i = 0; i <= 12; i++) pts.push(pt(i / 12)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, p = pt(t - 0.42 / n), q = pt(t + 0.42 / n), m = pt(t); G.into(g, G.tri(p, [m[0], m[1] - s, m[2]], q, CANDY[(i * 3) % 8])); } add('matte', g, null, { solid: false, cast: false, layer: 'h', mat: 'FABRIC' }); add('matte', G.tube(pts, 0.08, C.white, 3), null, { solid: false, cast: false, layer: 'h' }); }
     // board from a to b (points on its top face): ramps and bridges. colors: one, or two to alternate
     function plank(a, b, w, color, o = {}) {
       const d = V.sub(b, a), L = V.len(d), T = V.norm(d), r = V.norm([-T[2], 0, T[0]]), u = V.norm(V.cross(r, T)), t = o.t ?? 0.3, cs = Array.isArray(color) && typeof color[0] !== 'number' ? color : [color], n = cs.length > 1 ? max(2, Math.round(L / (o.seg || 2.2))) : max(1, Math.ceil(L / 12)), g = G.empty(), p = (l, x, y) => [0, 1, 2].map((k) => a[k] + T[k] * l + r[k] * x + u[k] * y), h = w / 2, side = o.side || darker(cs[0], 0.15);
@@ -141,7 +143,7 @@
     function hill(x0, z0, x1, z1, nx, nz, h, color, o = {}) {
       const X = (u) => MC.lerp(x0, x1, u), Z = (v) => MC.lerp(z0, z1, v), e = 0.05, g = G.grid(nx, nz, (u, v) => { const x = X(u), z = Z(v), y = h(x, z), a = h(x + e, z) - h(x - e, z), b = h(x, z + e) - h(x, z - e); return [[x, y, z], V.norm([-a, 2 * e, -b])]; }, typeof color === 'function' ? '#ffffff' : color);
       if (typeof color === 'function') { g.c.length = 0; for (let i = 0; i < g.p.length; i += 18) { let x = 0, y = 0, z = 0; for (let k = 0; k < 18; k += 3) { x += g.p[i + k] / 6; y += g.p[i + k + 1] / 6; z += g.p[i + k + 2] / 6; } const c = MC.col(color(x, z, y)); for (let k = 0; k < 6; k++) g.c.push(c[0], c[1], c[2], c[3] || 0); } }
-      add(o.fin || 'matte', g, null, o); return g;
+      add(o.fin || 'matte', g, null, { mat: 'FABRIC', ...o }); return g;
     }
     // soft contact shadow under something big
     const DARK = [0.24, 0.1, 0.3, 1];
@@ -152,7 +154,7 @@
     // coloured masking tape on the floor: points [x,z]...
     function tape(pts, w, color, o = {}) { const g = G.empty(); for (let i = 0; i < pts.length - 1; i++) { const [a, b] = pts[i], [c, d] = pts[i + 1], l = hypot(c - a, d - b), nx = (-(d - b) / l) * w / 2, nz = ((c - a) / l) * w / 2, e = o.dash || l, m = max(1, floor(l / (e * (o.dash ? 1.8 : 1)))); for (let k = 0; k < m; k++) { const t0 = o.dash ? k / m : 0, t1 = o.dash ? t0 + 0.55 / m : 1, x0 = MC.lerp(a, c, t0), z0 = MC.lerp(b, d, t0), x1 = MC.lerp(a, c, t1), z1 = MC.lerp(b, d, t1); Q(g, [x0 - nx, 0.06, z0 - nz], [x0 + nx, 0.06, z0 + nz], [x1 + nx, 0.06, z1 + nz], [x1 - nx, 0.06, z1 - nz], color, [0, 1, 0]); } } add('matte', g, null, { solid: false, cast: false }); }
     // boost strip along heading h
-    function boost(x, y, z, h, l = 9, w = 4.4) { const m = at(x, y, z, -h), base = G.xf(bev(w + 0.8, 0.28, l, 0.1, '#5a48c8'), M.t(0, 0.14, 0)); add('gloss', base, m, { solid: false }); for (const q of [-0.36, -0.18, 0, 0.18, 0.36]) add('gloss', G.xf(G.box(w - 0.9, 0.1, l * 0.075, glow('#7dffcf', 0.9)), M.t(0, 0.29, q * l)), m, { solid: false }); for (const s of [-1, 1]) add('gloss', G.xf(G.box(0.3, 0.12, l, glow(C.yellow, 0.8)), M.t(s * (w / 2 + 0.1), 0.3, 0)), m, { solid: false }); const c = G.empty(), a = w / 2 + 0.4, b = l / 2; Q(c, [-a, 0.3, b], [a, 0.3, b], [a, 0.3, -b], [-a, 0.3, -b], C.white, [0, 1, 0]); Q(c, [-a, 0, b + 1], [a, 0, b + 1], [a, 0.3, b], [-a, 0.3, b], C.white, [0, 1, 0]); collider.add(c, m, { type: 'boost' }); }
+    function boost(x, y, z, h, l = 9, w = 4.4) { const m = at(x, y, z, -h), base = G.xf(bev(w + 0.8, 0.28, l, 0.1, '#5a48c8'), M.t(0, 0.14, 0)); add('gloss', base, m, { solid: false }); for (const q of [-0.36, -0.18, 0, 0.18, 0.36]) add('gloss', G.xf(G.box(w - 0.9, 0.1, l * 0.075, glow('#7dffcf', 0.9)), M.t(0, 0.29, q * l)), m, { solid: false }); for (const s of [-1, 1]) add('gloss', G.xf(G.box(0.3, 0.12, l, glow(C.yellow, 0.8)), M.t(s * (w / 2 + 0.1), 0.3, 0)), m, { solid: false }); const c = G.empty(), a = w / 2 + 0.4, b = l / 2; Q(c, [-a, 0.3, b], [a, 0.3, b], [a, 0.3, -b], [-a, 0.3, -b], C.white, [0, 1, 0]); Q(c, [-a, 0, b + 1], [a, 0, b + 1], [a, 0.3, b], [-a, 0.3, b], C.white, [0, 1, 0]); collider.add(c, m, { type: 'boost' }); lamps.push({ x, y: y + 1.6, z, r: 4, reach: 11, power: 1.6, c: MC.col('#5fffc8'), a: 0, tw: x }); }
 
     const quads = (y, x0, z0, x1, z1, c, face = [0, 1, 0]) => Q(G.empty(), [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, face);
     // a little creature: egg body, big ears, dot eyes
@@ -168,23 +170,27 @@
       for (let i = 0; i < 40; i++) { // boards, each its own shade
         const x0 = -RX + i * 6, cut = [-RZ, RZ]; for (let z = -RZ - 20 + ((i * 17) % 38); z < RZ; z += 38) if (z > -RZ) cut.push(z); const h = holes.filter((q) => q.x0 <= x0 && q.x1 > x0); for (const q of h) cut.push(q.z0, q.z1); cut.sort((a, b) => a - b); const g = G.empty();
         for (let k = 0; k < cut.length - 1; k++) { const a = cut[k], b = cut[k + 1], m = (a + b) / 2; if (b - a < 0.05 || h.some((q) => m > q.z0 && m < q.z1)) continue; G.into(g, quads(0, x0 + 0.07, a + 0.07, x0 + 5.93, b - 0.07, cs[(i * 7 + k * 3) % 5])); }
-        add('gloss', g, null, { solid: false });
+        add('gloss', g, null, { solid: false, mat: 'FLOOR' });
+        { const nails = G.empty(); for (let k = 0; k < cut.length; k++) for (const s of [-0.7, 0.7]) for (const x of [1.1, 4.9]) { const z = cut[k] + s; if (z < -RZ + 0.5 || z > RZ - 0.5 || h.some((q) => z > q.z0 - 0.3 && z < q.z1 + 0.3)) continue; G.into(nails, G.xf(G.disc(0.13, '#c08a3e', 8), M.t(x0 + x, 0.012, z))); } if (nails.p.length) add('gloss', nails, null, { solid: false, cast: false, mat: 'STEEL' }); }
       }
       const X = [], Z = []; for (let i = 0; i <= 20; i++) X.push(-RX + i * 12); for (let i = 0; i <= 16; i++) Z.push(-RZ + (i * 190) / 16); for (const h of holes) { X.push(h.x0, h.x1); Z.push(h.z0, h.z1); } X.sort((a, b) => a - b); Z.sort((a, b) => a - b);
       for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Z.length - 1; j++) { const a = (X[i] + X[i + 1]) / 2, b = (Z[j] + Z[j + 1]) / 2; if (X[i + 1] - X[i] < 0.01 || Z[j + 1] - Z[j] < 0.01 || holes.some((h) => a > h.x0 && a < h.x1 && b > h.z0 && b < h.z1)) continue; G.into(col, quads(0, X[i], Z[j], X[i + 1], Z[j + 1], C.white)); }
       collider.add(col);
       // walls: striped wainscot below, sky blue with painted clouds above
-      const low = (a, b, i) => glow(i % 2 ? '#fff0c9' : '#ffe2a6', 0.4), up = (a, b, i) => glow(floor(a / 12) % 2 ? '#8edcf4' : '#a2e6f9', 0.42);
+      const low = (a, b, i) => (i % 2 ? '#fff0c9' : '#ffe2a6'), up = (a, b, i) => (floor(a / 12) % 2 ? '#8edcf4' : '#a2e6f9');
       const walls = [[[-RX, 0, -RZ], [1, 0, 0], 240, [0, 0, 1], [[138, 0, 144, 6], [54, 29, 61, 36], [167, 48, 175, 56]]], [[RX, 0, -RZ], [0, 0, 1], 190, [-1, 0, 0], []], [[-RX, 0, -RZ], [0, 0, 1], 190, [1, 0, 0], [[55, 31, 115, 77]]], [[-RX, 0, RZ], [1, 0, 0], 240, [0, 0, -1], [[106, 0, 138, 80]]]];
       for (const [o, u, L, face, hs] of walls) {
-        panel(o, u, [0, 1, 0], L, 26, face, low, { step: 6, stepV: 13, holes: hs.filter((h) => h[1] < 26) });
+        panel(o, u, [0, 1, 0], L, 26, face, low, { mat: 'PAINTV', step: 6, stepV: 13, holes: hs.filter((h) => h[1] < 26) });
         panel([o[0], 26, o[2]], u, [0, 1, 0], L, HI - 26, face, up, { step: 12, stepV: 14, holes: hs.map((h) => [h[0], h[1] - 26, h[2], h[3] - 26]) });
         const bar = (a, b, y0, y1, d, c) => { const p = (s, q) => o[0] * abs(u[2]) * 1 + (abs(u[0]) ? o[0] + s : 0) + face[0] * q, r = (s, q) => o[2] * abs(u[0]) + (abs(u[2]) ? o[2] + s : 0) + face[2] * q; box(min(p(a, 0), p(b, d)), y0, min(r(a, 0), r(b, d)), max(p(a, 0), p(b, d)), y1, max(r(a, 0), r(b, d)), c, { r: 0.2, fin: 'gloss' }); };
         const cutBar = (y0, y1, d, c) => { let s = 0; for (const h of [...hs.filter((q) => q[1] < y1 && q[3] > y0)].sort((a, b) => a[0] - b[0])) { bar(s, h[0] - (h[2] - h[0] > 20 ? 3 : 1), y0, y1, d, c); s = h[2] + (h[2] - h[0] > 20 ? 3 : 1); } bar(s, L, y0, y1, d, c); };
+        // raised panels along the lower wall
+        const trimBar = (a, b, y0, y1, d, c) => { const m = (a + b) / 2, w = b - a, x = abs(u[0]) ? o[0] + m : o[0] + face[0] * d / 2, z = abs(u[2]) ? o[2] + m : o[2] + face[2] * d / 2; add('gloss', bev(abs(u[0]) ? w : d, y1 - y0, abs(u[2]) ? w : d, 0.12, c), M.t(x, (y0 + y1) / 2, z), { solid: false, cast: false, mat: 'PAINT' }); };
+        for (let s = 4; s + 26 < L; s += 30) { if (hs.some((h) => h[1] < 24 && s + 27 > h[0] - 3 && s - 1 < h[2] + 3)) continue; for (const [a, b, y0, y1] of [[s, s + 26, 21, 22], [s, s + 26, 7.4, 8.4], [s, s + 1, 8.4, 21], [s + 25, s + 26, 8.4, 21]]) trimBar(a, b, y0, y1, 0.42, '#fff8e8'); }
         cutBar(0, 4, 0.7, '#ffffff'); cutBar(4, 4.7, 0.45, '#ffffff'); cutBar(25.4, 27, 0.9, '#ff8fb8'); cutBar(92, 96, 1.6, '#ffffff');
         const n = floor(L / 40); for (let i = 0; i < n; i++) { const s = 18 + i * 40 + ((i * 13) % 9), y = 66 + ((i * 11) % 16), k = 4 + ((i * 7) % 3); if (hs.some((h) => s > h[0] - 14 && s < h[2] + 14 && y < h[3] + 8)) continue; for (const [dx, dy, r] of [[-1.3, 0, 0.75], [0, 0.35, 1.1], [1.25, 0, 0.8], [0.4, -0.25, 0.9]]) add('matte', G.disc(k * r, glow('#e6f8fe', 0.5), 16), M.mul(M.t(o[0] + u[0] * (s + dx * k) + face[0] * (0.1 + dy * 0.1), y + dy * k, o[2] + u[2] * (s + dx * k) + face[2] * (0.1 + dy * 0.1)), face[2] ? M.rx((face[2] * PI) / 2) : M.rz((-face[0] * PI) / 2)), { solid: false }); }
       }
-      panel([-RX, HI, -RZ], [1, 0, 0], [0, 0, 1], 240, 190, [0, -1, 0], glow('#fbf4ff', 0.5), { step: 40 });
+      panel([-RX, HI, -RZ], [1, 0, 0], [0, 0, 1], 240, 190, [0, -1, 0], '#fbf4ff', { step: 40 });
       for (let i = 0; i < 26; i++) add('matte', G.xf(G.extrude(G.star(1.8 + (i % 3) * 0.7, 0.85 + (i % 3) * 0.3), 0.2, glow('#fff3a0', 0.7)), M.rx(PI / 2)), at(-108 + rnd() * 216, HI - 0.2, -84 + rnd() * 168, rnd() * 6), { solid: false });
 
       // the big window, and a sunny day outside
@@ -250,9 +256,16 @@
 
     // ================= RUG ISLAND =================
     (function rug() {
-      prop('rug', { w: 44, l: 42, color: '#ff8ac0' }, at(-34, 0, 9)); shadowBox(-56.5, -12.5, -11.5, 30.5, 0.03, 0.6); for (const [r, c] of [[17, '#ffd1e6'], [14, C.yellow], [11, '#ff8ac0'], [8, '#ffd1e6']]) add('matte', G.disc(r, c, 32), M.t(-34, 0.31 + (17 - r) * 0.012, 9), { solid: false, cast: false });
-      shadowDisc(-24, 2, 11, 0.34); prop('beanBag', { r: 12, color: C.violet }, at(-24, 0.2, 2)); K('rug', -24, 2, 14, 7);
-      shadowBox(-47, -4, -34, 10, 0.34); prop('teddy', { h: 19 }, at(-39.5, 0.3, 3, PI / 2, 1));
+      prop('rug', { w: 44, l: 42, color: '#ff8ac0', pattern: 'none' }, at(-34, 0, 9)); shadowBox(-56.5, -12.5, -11.5, 30.5, 0.03, 0.6);
+      { // the pattern is one surface, so no colour pokes through another: rings in the middle, a pale frame round the edge
+        const g = G.empty(), P0 = '#ff8ac0', P1 = '#ffd1e6', up = [0, 1, 0], q4 = (a, b, c, d, k) => { for (const p of [a, b, c, a, c, d]) G.vert(g, [p[0], 0, p[1]], up, k); }, N = 56, hx = 18, hz = 17.2, ca = atan2(hz, hx), A = [ca, PI - ca, PI + ca, PI * 2 - ca]; for (let n = 0; n < N; n++) A.push((n / N) * PI * 2); A.sort((a, b) => a - b);
+        const cir = (r) => (a) => [cos(a) * r, sin(a) * r], rim = (a) => { const f = min(hx / max(1e-6, abs(cos(a))), hz / max(1e-6, abs(sin(a)))); return [cos(a) * f, sin(a) * f]; }, B = [[cir(0), cir(8), P1], [cir(8), cir(11), P0], [cir(11), cir(14), C.yellow], [cir(14), cir(16.6), P1], [cir(16.6), rim, P0]];
+        for (const [f0, f1, k] of B) for (let n = 0; n < A.length; n++) { const a = A[n], b = n + 1 < A.length ? A[n + 1] : A[0] + PI * 2; q4(f0(a), f1(a), f1(b), f0(b), k); }
+        for (const [x0, z0, x1, z1, k] of [[hx, hz, 19.4, 18.4, P1], [19.4, 18.4, 21.4, 20.4, P0]]) for (const e of [1, -1]) { q4([-x0, e * z0], [x0, e * z0], [x1, e * z1], [-x1, e * z1], k); q4([e * x0, -z0], [e * x0, z0], [e * x1, z1], [e * x1, -z1], k); }
+        const m = M.t(-34, 0.35, 9); add('matte', g, m, { solid: false, cast: false, mat: 'CARPET' }); if (MC.PILE) piles.push([G.xf(g, m), MC.PILE.rug]);
+      }
+      shadowDisc(-24, 2, 11, 0.4); prop('beanBag', { r: 12, color: C.violet }, at(-24, 0.2, 2)); K('rug', -24, 2, 14, 7);
+      shadowBox(-47, -4, -34, 10, 0.4); prop('teddy', { h: 19 }, at(-39.5, 0.3, 3, PI / 2, 1));
       K('rug', -42, -9, 3);  K('rug', -24, 21, 6);
     })();
 
@@ -262,7 +275,7 @@
       shadowBox(77.5, 17, 119.5, 94.5); prop('bed', { blanket: '#7fb4ff' }, at(98.5, 0, 55.5));
       // the quilt pours down to the floor: the long slope
       const pal = ['#ff9ec4', '#ffe08a', '#8fe3c8', '#9bc7ff', '#c9a8ff', '#ffb489', '#fff3dc', '#ff8f9e'], z0 = 19, z1 = 47, pc = (x, z) => pal[(floor((x - 30) / 6) * 3 + floor((z - z0) / 5.6) * 5 + 80) % 8];
-      hill(30, z0, 90, z1, 40, 20, quiltH, (x, z) => pc(x, z));
+      hill(30, z0, 90, z1, 40, 20, quiltH, (x, z) => pc(x, z), { mat: 'QUILT' });
       const st = G.empty(); for (let i = 1; i < 10; i++) for (let j = 0; j < 14; j++) { const x = 30 + i * 6, a = z0 + 0.5 + j * 2, b = a + 1.1; Q(st, [x - 0.1, quiltH(x, a) + 0.06, a], [x + 0.1, quiltH(x, a) + 0.06, a], [x + 0.1, quiltH(x, b) + 0.06, b], [x - 0.1, quiltH(x, b) + 0.06, b], C.white, [0, 1, 0]); } for (let j = 1; j < 5; j++) for (let i = 0; i < 29; i++) { const z = z0 + j * 5.6, a = 30.5 + i * 2, b = a + 1.1; Q(st, [a, quiltH(a, z) + 0.06, z - 0.1], [a, quiltH(a, z) + 0.06, z + 0.1], [b, quiltH(b, z) + 0.06, z + 0.1], [b, quiltH(b, z) + 0.06, z - 0.1], C.white, [0, 1, 0]); } add('matte', st, null, { solid: false, cast: false });
       for (const [z, s] of [[z0, -1], [z1, 1]]) { const g = G.empty(), n = 32; for (let i = 0; i < n; i++) { const x = (k) => 30 + (k * 48) / n, w = (k) => z + s * (0.35 + 0.35 * sin(x(k) * 1.5)), a = x(i), b = x(i + 1), lo = a > 56 && b < 73 ? 8.4 : 0, c = pc((a + b) / 2, z - s * 2); if (quiltH(b, z) < 0.1) continue; Q(g, [a, lo, w(i)], [b, lo, w(i + 1)], [b, quiltH(b, z), z], [a, quiltH(a, z), z], darker(c, 0.08 + 0.1 * (i % 2)), [0, 0, s]); } add('matte', g); }
       shadowBox(31, 18.4, 78, 47.6); shadowBox(58, 20, 78, 46, 0.05);
@@ -445,15 +458,15 @@
 
     // ================= LAUNDRY HILLS =================
     (function laundry() {
-      const blobs = [[31, 70], [37, 64], [45, 68], [40, 76], [31, 80], [48, 78], [36, 71], [44, 84], [28, 74]], hh = (x, z) => { const d = min(1, hypot((x - 38) / 16.5, (z - 74) / 14)), q = 1 - d * d; return 6.6 * q * q + 0.35 * q * (sin(x * 0.9 + z * 0.5) + sin(z * 1.1 - x * 0.4)) - (d >= 1 ? 0.1 : 0.02); }, cs = [C.sky, C.pink, C.yellow, C.lime, C.violet, C.orange, C.white, C.teal, C.red];
-      shadowDisc(38, 74, 13.5); hill(21, 59.5, 55, 88.5, 26, 22, hh, (x, z) => { let b = 0, bd = 1e9; blobs.forEach(([u, v], i) => { const d = hypot(x - u, z - v) + 1.4 * sin(x * 0.8 + i) + sin(z * 0.9); if (d < bd) { bd = d; b = i; } }); const s = b === 0 || b === 4 ? floor((x + z) / 1.9) & 1 : b === 2 || b === 7 ? floor(z / 1.8) & 1 : 0; return s ? lighter(cs[b], 0.55) : cs[b]; });
-      prop('sock', { color: C.red }, at(33, hh(33, 66) + 0.1, 66, 0.4, 1, -0.4)); prop('cap', { color: C.blue }, at(38, hh(38, 74) - 0.5, 74, 2.6)); K('laundry', 38, 74, 13, 1.8); shadowBox(22, 83, 33, 95); prop('sneaker', { color: C.red }, at(24.5, 0, 88.3, 0.05, 1.1)); prop('sneaker', { color: C.red }, at(29.4, 0, 88.3, -0.08, 1.1)); K('laundry', 17, 68, 8); 
+      const blobs = [[31, 70], [37, 64], [45, 68], [40, 76], [31, 80], [48, 78], [36, 71], [44, 84], [28, 74]], hh = (x, z) => { const d = min(1, hypot((x - 38) / 16.5, (z - 74) / 14)), q = 1 - d * d; const y = 6.6 * q * q + 0.35 * q * (sin(x * 0.9 + z * 0.5) + sin(z * 1.1 - x * 0.4)) - (d >= 1 ? 0.1 : 0.02); return y > 4.9 ? 4.9 + (y - 4.9) * 0.15 : y; }, cs = [C.sky, C.pink, C.yellow, C.lime, C.violet, C.orange, C.white, C.teal, C.red];
+      shadowDisc(38, 74, 13.5); hill(21, 59.5, 55, 88.5, 26, 22, hh, (x, z) => { let b = 0, bd = 1e9; blobs.forEach(([u, v], i) => { const d = hypot(x - u, z - v) + 1.4 * sin(x * 0.8 + i) + sin(z * 0.9); if (d < bd) { bd = d; b = i; } }); const s = b === 0 || b === 4 ? floor((x + z) / 1.9) & 1 : b === 2 || b === 7 ? floor(z / 1.8) & 1 : 0; return s ? lighter(cs[b], 0.55) : cs[b]; }, { mat: 'FABRIC' });
+      prop('sock', { color: C.red }, at(33, hh(33, 66) + 0.1, 66, 0.4, 1, -0.4)); prop('cap', { color: C.blue, tall: 2 }, at(38, 4.75, 74, 2.6)); K('laundry', 38, 74, 13, 1.8); shadowBox(22, 83, 33, 95); prop('sneaker', { color: C.red }, at(24.5, 0, 88.3, 0.05, 1.1)); prop('sneaker', { color: C.red }, at(29.4, 0, 88.3, -0.08, 1.1)); K('laundry', 17, 68, 8); 
       shadowBox(42, 86, 54.6, 95); prop('backpack', { color: C.teal }, at(48, 0, 90)); K('laundry', 35.5, 91, 3);
     })();
 
     // ================= THE HALLWAY =================
     (function hall() {
-      box(-10, 0, 100, 26, 0.25, 122, '#8a5cff', { r: 0.1 }); for (let i = 0; i < 4; i++) patch(-8 + i * 2, 102 + i * 2, 24 - i * 2, 120 - i * 2, 0.26 + i * 0.01, [C.yellow, '#8a5cff', C.pink, '#8a5cff'][i]);
+      box(-10, 0, 100, 26, 0.25, 122, '#8a5cff', { r: 0.1 }); for (let i = 0; i < 4; i++) patch(-8 + i * 2, 102 + i * 2, 24 - i * 2, 120 - i * 2, 0.29 + i * 0.035, [C.yellow, '#8a5cff', C.pink, '#8a5cff'][i]);
       cyl(18, 0.8, 114, 6.6, 2.6, '#f4f7ff', { fin: 'gloss', seg: 26, top: 6.3 }); cyl(18, 0.3, 114, 6.8, 0.9, '#5a48c8', { fin: 'gloss', seg: 26 }); add('gloss', G.disc(2, C.teal, 18), M.t(18, 3.44, 114), { solid: false }); add('gloss', G.disc(0.6, glow('#7dffcf', 0.9), 10), M.t(18, 3.47, 109.8), { solid: false }); wedge(9.6, 0, 105.1, -2.386, 7, 11, 3.4, C.teal); K('hall', 18, 114, 8, 2.2); 
       lights([-22, 40, 129], [34, 40, 129], 3, 12); box(-24, 0, 130, 36, 5, 131, C.white, { fin: 'gloss' }); box(-24, 16, 130, 36, 17.6, 131, C.pink, { fin: 'gloss' });
       prop('sneaker', { color: C.yellow }, at(31.5, 0, 126, 0.1, 1.15)); prop('sneaker', { color: C.yellow }, at(26, 0, 126.6, -0.1, 1.15)); prop('ball', { kind: 'soccer' }, at(31.4, 0, 99.8)); lamp(6, 60, 112, 30, '#ffd873', 0.25);
@@ -664,9 +677,9 @@
     ].map(([id, name, a, b]) => ({ id, name, min: a, max: b }));
 
     // ---------- looks ----------
-    const DAY = { sun: SUN, sunColor: [0.44, 0.37, 0.22], ambientSky: [0.66, 0.65, 0.72], ambientGround: [0.74, 0.66, 0.66], fog: [0.87, 0.95, 1, 0], fogNear: 90, fogFar: 460, skyTop: [0.2, 0.62, 1, 0], skyMid: [0.74, 0.92, 1, 0], skyBottom: [0.5, 0.82, 0.6, 0] };
-    const COSY = { sunColor: [0.05, 0.04, 0.04], ambientSky: [1.12, 0.97, 0.94], ambientGround: [0.86, 0.7, 0.98], fog: [0.9, 0.72, 0.86, 0], fogNear: 45, fogFar: 520, skyTop: [1, 0.93, 0.78, 0], skyMid: [1, 0.9, 0.74, 0], skyBottom: [0.98, 0.8, 0.72, 0] };
-    const DEN = { sunColor: [0.3, 0.24, 0.14], ambientSky: [0.7, 0.62, 0.86], ambientGround: [0.62, 0.52, 0.8], fog: [0.62, 0.55, 0.8, 0], fogNear: 40, fogFar: 330 };
+    const DAY = { sun: SUN, dapple: 0.26, sunGain: 1.6, ambientGain: 0.9, reflectTop: [0.86, 0.93, 1, 0], sunColor: [0.44, 0.37, 0.22], ambientSky: [0.66, 0.65, 0.72], ambientGround: [0.74, 0.66, 0.66], fog: [0.87, 0.95, 1, 0], fogNear: 130, fogFar: 1100, skyTop: [0.2, 0.62, 1, 0], skyMid: [0.74, 0.92, 1, 0], skyBottom: [0.5, 0.82, 0.6, 0] };
+    const COSY = { dapple: 0, ambientGain: 0.62, reflectTop: [0.9, 0.7, 0.6, 0], sunColor: [0.05, 0.04, 0.04], ambientSky: [1.12, 0.97, 0.94], ambientGround: [0.86, 0.7, 0.98], fog: [0.9, 0.72, 0.86, 0], fogNear: 45, fogFar: 520, skyTop: [1, 0.93, 0.78, 0], skyMid: [1, 0.9, 0.74, 0], skyBottom: [0.98, 0.8, 0.72, 0] };
+    const DEN = { dapple: 0, ambientGain: 0.62, sunColor: [0.3, 0.24, 0.14], ambientSky: [0.7, 0.62, 0.86], ambientGround: [0.62, 0.52, 0.8], fog: [0.62, 0.55, 0.8, 0], fogNear: 40, fogFar: 330 };
     const env = { ...DAY }, seen = { cosy: 0, den: 0, last: null };
     const isUnder = (st) => max(MC.smooth((-1.5 - st.y) / 9), MC.smooth((-94.6 - st.z) / 3)), isDen = (st) => (st.y < 9 && st.y > -2.2 && st.z > 19 && st.z < 95 && st.x > 54 && st.x < 120 && quiltTop(st) ? 1 : 0);
     function quiltTop(st) { return st.x > 77 || (st.z < 47 && st.y < quiltH(st.x, st.z) - 1.5); }
@@ -674,14 +687,15 @@
       const a = isUnder(st), b = isDen(st), far = !seen.last || hypot(st.x - seen.last[0], st.y - seen.last[1], st.z - seen.last[2]) > 12, k = far ? 1 : 0.06; seen.last = [st.x, st.y, st.z]; seen.cosy += (a - seen.cosy) * k; seen.den += (b - seen.den) * k;
       for (const q in DAY) { if (q === 'sun') continue; const d = DAY[q], m = seen.cosy, n = seen.den * (1 - seen.cosy); if (typeof d === 'number') { env[q] = MC.lerp(MC.lerp(d, DEN[q] ?? d, n), COSY[q] ?? d, m); continue; } env[q] = d.map((v, i) => MC.lerp(MC.lerp(v, DEN[q] ? DEN[q][i] : v, n), COSY[q] ? COSY[q][i] : v, m)); } return env;
     }
-    const built = B.finish(R), mShade = R.mesh(shade), mSunny = R.mesh(sunny), mBeams = R.mesh(beams), mGlass = R.mesh(glassy);
-    const FLAT = { alpha: 0.1, cast: false, noShadow: true, gloss: 0, rim: 0 }, LIGHT = { alpha: 0.2, cast: false, noShadow: true, gloss: 0, rim: 0 }, BEAM = { alpha: 0.05, cast: false, noShadow: true, gloss: 0, rim: 0 }, SHEET = { cast: false, gloss: 0.05, rim: 0.05 };
+    const built = B.finish(R), mShade = R.mesh(shade), mSunny = R.mesh(sunny), mBeams = R.mesh(beams), mGlass = R.mesh(glassy), mPiles = R.light ? piles.map(([g, [mt, len, n]]) => ({ mesh: R.mesh(g), o: { gloss: 0.05, rim: 0.1, cast: false, fur: { only: true, mat: MC.MAT[mt], len, n } } })) : [];
+    const FLAT = { alpha: 0.1, cast: false, noShadow: true, gloss: 0, rim: 0 }, LIGHT = { alpha: 0.09, cast: false, noShadow: true, gloss: 0, rim: 0 }, BEAM = { alpha: 0.016, cast: false, noShadow: true, gloss: 0, rim: 0 }, SHEET = { cast: false, gloss: 0.05, rim: 0.05 };
     const HOLES = [[-51, -32], [36, 52], [99, 58]];
     function draw(r, t, st) {
       const e = r.cam ? r.cam.eye : [st.x, st.y + 3, st.z], below = st.y < -2.2, wall = st.z < -94.2, atHole = HOLES.some(([x, z]) => hypot(st.x - x, st.z - z) < 34), low = below || (st.y < 6 && atHole), nearWall = wall || (st.z < -66 && st.x > -90 && st.x < 80) || (below && st.x > 0 && st.x < 60 && st.z < -40);
-      built.draw(r, (q) => { const l = q.name[0]; if (l === 'd') return false; if (q.name.startsWith('sh')) return below && !atHole && !nearWall; if (l === 'u') return !low; if (l === 'w') return !nearWall; if (below || (wall && st.x < 46)) return l === 'h' || (!atHole && !(wall && l === 'm')) || l === 's'; if (l === 's') { const c = q.mesh.ctr; return hypot(c[0] - e[0], c[2] - e[2]) > 95; } return false; });
+      built.draw(r, (q) => { const l = q.name[0]; if (l === 'd') return false; if (q.name.startsWith('sh')) return below && !atHole && !nearWall; if (l === 'u') return !low; if (l === 'w') return !nearWall; if (below || (wall && st.x < 46)) return l === 'h' || (!atHole && !(wall && l === 'm')) || l === 's'; if (l === 's') { const c = q.mesh.ctr; const d = hypot(c[0] - e[0], c[2] - e[2]); return d > 105 ? true : d > 80 ? (105 - d) / 25 : false; } return false; });
       const dt = MC.clamp(t - (anim.last ?? t), 0, 0.1); anim.last = t; const sees = !below && !(wall && st.x < 46);
       if (sees) {
+        if (r.q > 1) for (const q of mPiles) { const c = q.mesh.ctr; const f = MC.clamp((q.mesh.rad + 26 - hypot(c[0] - e[0], c[1] - e[1], c[2] - e[2])) / 12, 0, 1); if (f > 0) { r.fade = f; r.draw(q.mesh, null, q.o); r.fade = 1; } }
         r.draw(mShade, null, FLAT); r.draw(mSunny, null, LIGHT); r.draw(mBeams, null, BEAM); r.draw(mGlass, null, { alpha: 0.12, cast: false, noShadow: true, gloss: 0.5, rim: 0.4 });
         const c = anim.cat, br = sin(t * 1.5); r.draw(c.mesh, M.mul(M.t(...c.at), M.s(1 + br * 0.006, 1 + br * 0.022, 1)), NS); if (hypot(e[0] + 109, e[2] + 13) < 60) for (let i = 0; i < 3; i++) { const k = (t * 0.28 + i / 3) % 1; r.sprite(-103 + k * 3, 21 + k * 7, -26 - k * 2, 0.35 + k * 0.5, '#ffffff', 0.85 * sin(k * PI), 2, 0); }
         r.draw(anim.fan.mesh, M.mul(M.t(...anim.fan.at), M.ry(t * 9)), NS); r.draw(anim.mobile.mesh, M.mul(M.t(...anim.mobile.at), M.ry(t * 0.25)), { ...NS, cast: false });
@@ -692,14 +706,15 @@
         const bx = MC.clamp(st.x, -112, -52), bz = MC.clamp(st.z, -50, 12); if (hypot(bx - st.x, bz - st.z) < 45) for (let i = 0; i < 26; i++) { const x = bx + ((i * 37.7 + t * (0.5 + (i % 3) * 0.3)) % 40) - 20, z = bz + ((i * 23.3 + t * 0.4) % 44) - 22, y = 2 + ((i * 13.1 + t * 0.7 + sin(t + i)) % 24); if (x < -118) continue; r.sprite(x, y, z, 0.13 + (i % 3) * 0.05, '#fff6c8', 0.5 + 0.4 * sin(t * 2 + i * 1.7), 0); }
       }
       if (pictures) r.draw(pictures, null, SHEET);
+      if (r.light) for (const q of lamps) { if ((q.y < -1.5) !== below && !atHole) continue; const d = hypot(q.x - st.x, q.y - st.y, q.z - st.z), rg = q.reach || (q.still ? 8 + q.r * 2.6 : 9); if (d < rg + 22) r.light(q.x, q.y, q.z, rg, q.c, q.power || (q.still ? 1.5 : 1.1), (q.still ? 0.95 + 0.05 * sin(t * 2.6 + q.x) : 0.8 + 0.25 * sin(t * 2.3 + q.tw))); }
       // glowing halos of lamps nearby
-      for (const q of lamps) { if ((q.y < -1.5) !== below && !atHole) continue; if (q.z < -95.4 !== wall && !nearWall) continue; const d = hypot(q.x - e[0], q.y - e[1], q.z - e[2]); if (d > (q.r > 9 ? 200 : 75) || d < q.r * 0.6) continue; const f = q.r > 9 ? 1 : MC.clamp((75 - d) / 20, 0, 1); r.sprite(q.x, q.y, q.z, q.r, q.c, q.a * f * (q.still ? 0.94 + 0.06 * sin(t * 2 + q.x) : 0.72 + 0.28 * sin(t * 2.3 + q.tw)), 0); }
+      for (const q of lamps) { if (!q.a || ((q.y < -1.5) !== below && !atHole)) continue; if (q.z < -95.4 !== wall && !nearWall) continue; const d = hypot(q.x - e[0], q.y - e[1], q.z - e[2]); if (d > (q.r > 9 ? 200 : 75) || d < q.r * 0.6) continue; const f = q.r > 9 ? 1 : MC.clamp((75 - d) / 20, 0, 1); r.sprite(q.x, q.y, q.z, q.r, q.c, q.a * f * (q.still ? 0.94 + 0.06 * sin(t * 2 + q.x) : 0.72 + 0.28 * sin(t * 2.3 + q.tw)), 0); }
       // rising air
       for (const u of updrafts) { const cx = (u.min[0] + u.max[0]) / 2, cz = (u.min[2] + u.max[2]) / 2, d = hypot(cx - e[0], cz - e[2]); if (d > 90 || (u.min[1] < -2 && !low && !nearWall)) continue; const h = u.max[1] - u.min[1], w = (u.max[0] - u.min[0]) * 0.42; for (let i = 0; i < 16; i++) { const k = (i / 16 + (t * u.speed * 0.5) / h) % 1, a = i * 2.4 + k * 5, y = u.min[1] + k * h; r.sprite(cx + cos(a) * w, y, cz + sin(a) * w, 0.2 + 0.25 * sin(k * PI), u.color, 0.75 * sin(k * PI), i % 3 ? 0 : 2); } for (let i = 0; i < 4; i++) { const k = (i / 4 + (t * u.speed * 0.32) / h) % 1; r.sprite(cx, u.min[1] + k * h, cz, w * (0.9 + 0.2 * k), u.color, 0.13 * sin(k * PI), 2); } }
     }
     return {
       name: MC.ROAM.name, env, collider, spawn: { x: -3, y: 0, z: 66, h: 0 }, crumbs, areas, updrafts, climbs, killY: YU - 12, ambient, draw,
-      dispose(r) { built.free(r); for (const m of [mShade, mSunny, mBeams, mGlass, pictures, anim.cat.mesh, anim.fan.mesh, anim.mobile.mesh, ...anim.train.cars]) if (m) r.free(m); },
+      dispose(r) { built.free(r); for (const m of [...mPiles.map((q) => q.mesh), mShade, mSunny, mBeams, mGlass, pictures, anim.cat.mesh, anim.fan.mesh, anim.mobile.mesh, ...anim.train.cars]) if (m) r.free(m); },
       info: { tris: built.tris, calls: built.calls, list: built.list, stats, bridges },
     };
   };

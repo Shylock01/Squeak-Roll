@@ -284,10 +284,13 @@
     function setSide(k) { side = k; root.classList.toggle('lefty', k === 'left'); sideBtns.forEach((b, i) => { const on = (i === 0) === (k === 'left'); b.setAttribute('aria-checked', on); b.setAttribute('aria-selected', on); }); }
     const viewBtns = [['close', 'Close'], ['normal', 'Normal'], ['far', 'Far']].map(([k, name]) => { const b = shield(el('button', '', name)); b.type = 'button'; b.k = k; b.setAttribute('role', 'radio'); b.addEventListener('click', () => { setView(k); call('onView', k); }); return b; });
     function setView(k) { if (!viewBtns.some((b) => b.k === k)) k = 'normal'; for (const b of viewBtns) { b.setAttribute('aria-checked', b.k === k); b.setAttribute('aria-selected', b.k === k); } } setView(opts.view);
+    const gfxBtns = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([k, name]) => { const b = shield(el('button', '', name)); b.type = 'button'; b.k = k; b.setAttribute('role', 'radio'); b.addEventListener('click', () => { setGfx(k); call('onGfx', k); }); return b; });
+    function setGfx(k) { if (!gfxBtns.some((b) => b.k === k)) k = 'high'; for (const b of gfxBtns) { b.setAttribute('aria-checked', b.k === k); b.setAttribute('aria-selected', b.k === k); } } setGfx(opts.gfx);
+    const gfxRow = el('div', 'tabs sides views', gfxBtns); gfxRow.setAttribute('role', 'radiogroup'); gfxRow.setAttribute('aria-label', 'Graphics'); const gfxOpt = el('div', '', [el('h3', '', 'Graphics'), gfxRow]);
     const viewRow = el('div', 'tabs sides views', viewBtns); viewRow.setAttribute('role', 'radiogroup'); viewRow.setAttribute('aria-label', 'Camera distance');
     const viewOpt = el('div', '', [el('h3', '', 'Free Roam camera'), viewRow]);
     const sideRow = el('div', 'tabs sides', sideBtns), setDone = btn('big green', label('Done'), () => openSet(false)); sideRow.setAttribute('role', 'radiogroup'); sideRow.setAttribute('aria-label', 'Thumbstick side');
-    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('div', 'opts', [viewOpt, el('div', '', [el('h3', '', 'Thumbstick side'), sideRow, el('p', '', 'When you hold your phone sideways')])]), setDone]));
+    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('div', 'opts', [gfxOpt, viewOpt, el('div', '', [el('h3', '', 'Thumbstick side'), sideRow, el('p', '', 'When you hold your phone sideways')])]), setDone]));
     dialog(setEl, 'Settings'); setEl.hidden = true; setSide(side);
     function openSet(on) { viewOpt.hidden = !roaming; // races have one fixed view
       setEl.hidden = !on; pauseEl.hidden = on; if (on) attend(setEl.firstChild, setDone); else attend(pauseEl.firstChild, resumeBtn); }
@@ -369,6 +372,7 @@
         if (!meterOn) { meterOn = true; meterEl.classList.add('on'); }
       },
       // on foot or riding, and what the action button would do now
+      gfx: setGfx,
       foot(on) { overlay.classList.toggle('afoot', on); jumpBtn.hidden = !on; },
       act(k) { if (k === can) return; can = k; actBtn.hidden = !ACTS[k]; if (ACTS[k]) { actTxt.textContent = ACTS[k]; actBtn.classList.toggle('quiet', k === 'hop'); } },
       // the thumbstick: where it is on screen, and where its knob sits (px from the middle), or null when let go
