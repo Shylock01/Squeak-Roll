@@ -131,6 +131,11 @@ svg { display: block; overflow: visible; }
 .way .run svg { width: 25px; height: 25px; margin-left: -12px; will-change: transform; }
 .way .flag { position: absolute; right: -16px; bottom: 0; width: 24px; height: 28px; }
 .roaming .clock, .roaming .way { display: none; }
+.pad { position: absolute; left: 50%; top: 84%; width: 132px; height: 132px; margin: -66px 0 0 -66px; border: 4px solid rgba(255, 255, 255, .62); border-radius: 50%; background: rgba(74, 31, 72, .2); transition: background .15s, border-color .15s; }
+.pad svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .62; }
+.pad .knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255, 247, 223, .5); box-shadow: 0 0 0 3px rgba(74, 31, 72, .28); will-change: transform; }
+.pad.on { border-color: rgba(255, 255, 255, .9); background: rgba(74, 31, 72, .28); } .pad.on .knob { background: rgba(255, 210, 63, .78); }
+.pad.back .knob { background: rgba(239, 67, 54, .78); }
 .meter { position: absolute; left: 0; top: 0; width: 58px; height: 58px; margin: -29px 0 0 -29px; opacity: 0; transition: opacity .12s; will-change: transform, opacity; }
 .meter.on { opacity: 1; }
 .meter .fill { stroke-dasharray: 100; stroke-dashoffset: 100; }
@@ -211,6 +216,7 @@ svg { display: block; overflow: visible; }
 
 /* ---------- phone on its side: title left, controls right, middle clear ---------- */
 @media (orientation: landscape) and (max-height: 560px) {
+  .pad { left: auto; right: calc(var(--sr) + 34px); top: auto; bottom: calc(var(--sb) + 26px); margin: 0; }
   .modes { width: calc(100% - 92px); margin-bottom: 2px; padding: 4px; border-radius: 19px; } .modes button { min-height: 34px; font-size: 16px; border-radius: 15px; } .roamcard { width: calc(100% - 92px); margin: 6px auto 14px; } .place { top: calc(var(--st) + 62px); font-size: 22px; } .tally { font-size: 25px; }
   .pause .finds { margin-top: 4px; font-size: 22px; }
   .logo { width: min(36vw, 72vh); margin-top: 0; }

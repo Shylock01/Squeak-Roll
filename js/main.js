@@ -34,20 +34,22 @@
   function reset() {
     here = '';
     if (roam) { sim = MC.createRoamSim(roam); for (const c of roam.crumbs) if (found.has(c.id)) sim.collected.add(c.id); } else sim = MC.createSim(course);
-    dots.length = 0; acc = 0; cam.ready = false; press = null; ui?.meter(null);
+    dots.length = 0; acc = 0; cam.ready = false; press = null; ui?.meter(null); ui?.pad(null);
   }
 
-  // ---------- touch: press anywhere, drag sideways to lean, slide up to crouch and charge ----------
+  // ---------- touch: a thumbstick. Press the circle to roll, sideways to lean, up to crouch and charge, down to reverse ----------
   let orbit = null; // turning the mouse round on the customize screen
   let press = null; // { id, x0, y0, x, y, up }
   const reach = () => clamp(Math.min(innerWidth, innerHeight) * 0.27, 80, 150); // drag length for lean = 1
   const UP_ON = 34, UP_OFF = 20; // px of upward slide that starts and ends the crouch
+  const BACK_ON = 26, BACK_OFF = 14; // px of downward slide that starts and ends reversing
   function down(e) {
     if (mode === 'custom') { orbit = { id: e.pointerId, x: e.clientX }; return; }
     if (mode !== 'race' && mode !== 'count') return;
     if (press || (e.pointerType === 'mouse' && e.button)) return;
     e.preventDefault(); audio.unlock();
-    press = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, up: false };
+    const b = ui.padBox(); if (Math.hypot(e.clientX - b.x, e.clientY - b.y) > b.r + 20) return; // a little forgiving round the rim
+    press = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, up: false, back: 0, r: b.r }; knob();
     try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
   }
   function move(e) {
@@ -56,13 +58,17 @@
     press.x = e.clientX; press.y = e.clientY;
     const lim = reach() * 1.25, dx = press.x - press.x0;
     if (Math.abs(dx) > lim) press.x0 = press.x - Math.sign(dx) * lim; // the anchor follows, so turning back is quick
-    if (press.y > press.y0) press.y0 = press.y; // sliding down never costs extra travel later
     const rise = press.y0 - press.y;
     if (!press.up && rise > UP_ON) press.up = true; else if (press.up && rise < UP_OFF) press.up = false;
     if (press.up && rise > 120) press.y0 = press.y + 120;
+    // reversing needs a clear downward slide, so a thumb that swings low while leaning does not set it off
+    const drop = -rise; if (!press.back ? drop > BACK_ON && drop > Math.abs(press.x - press.x0) * 0.7 : drop > BACK_OFF) press.back = clamp((drop - BACK_OFF) / 40, 0.35, 1); else press.back = 0;
+    if (drop > 80) press.y0 = press.y - 80;
+    knob();
   }
-  const lift = (e) => { if (orbit && e.pointerId === orbit.id) orbit = null; if (press && e.pointerId === press.id) press = null; };
-  const cancel = (e) => { orbit = null; if (press && e.pointerId === press.id) { press.up = false; writeInput(); sim.step(STEP); press = null; } }; // a system gesture must not fire a jump
+  function knob() { if (!press) return ui.pad(null); if (press.back) backed = true; let x = press.x - press.x0, y = press.y - press.y0; const l = Math.hypot(x, y), m = press.r - 14; if (l > m) { x *= m / l; y *= m / l; } ui.pad({ x, y, back: press.back > 0 }); }
+  const lift = (e) => { if (orbit && e.pointerId === orbit.id) orbit = null; if (press && e.pointerId === press.id) { press = null; knob(); } };
+  const cancel = (e) => { orbit = null; if (press && e.pointerId === press.id) { press.up = false; writeInput(); sim.step(STEP); press = null; knob(); } }; // a system gesture must not fire a jump
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', lift);
@@ -71,7 +77,7 @@
   addEventListener('contextmenu', (e) => e.preventDefault());
   // keyboard, for playing on a computer: arrows to lean, Up or W to roll, Space to charge
   const keys = new Set(); let kLean = 0, kUp = false;
-  addEventListener('keydown', (e) => { if (mode !== 'race' && mode !== 'count') return; if (/^(Arrow|Space|Key[WAD])/.test(e.code)) { keys.add(e.code); e.preventDefault(); } if (e.code === 'Escape' && mode === 'race') pause(); });
+  addEventListener('keydown', (e) => { if (mode !== 'race' && mode !== 'count') return; if (/^(Arrow|Space|Key[WASD])/.test(e.code)) { keys.add(e.code); e.preventDefault(); } if (e.code === 'Escape' && mode === 'race') pause(); });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
 
@@ -79,11 +85,11 @@
     const inp = sim.input; if (MC.test?.pilot) return MC.test.pilot(sim);
     if (press) {
       let v = (press.x - press.x0) / reach(); const dead = 0.05; v = Math.abs(v) < dead ? 0 : v - Math.sign(v) * dead;
-      inp.hold = true; inp.lean = clamp(v, -1.25, 1.25); inp.up = press.up; return;
+      inp.hold = true; inp.lean = clamp(v, -1.25, 1.25); inp.up = press.up; inp.back = press.back; return;
     }
-    const L = keys.has('ArrowLeft') || keys.has('KeyA'), Rt = keys.has('ArrowRight') || keys.has('KeyD'), up = keys.has('Space');
+    const L = keys.has('ArrowLeft') || keys.has('KeyA'), Rt = keys.has('ArrowRight') || keys.has('KeyD'), up = keys.has('Space'), rev = !up && (keys.has('ArrowDown') || keys.has('KeyS'));
     kLean = damp(kLean, (Rt ? 0.72 : 0) - (L ? 0.72 : 0), 9, STEP);
-    inp.hold = !(kUp && !up) && (up || keys.has('ArrowUp') || keys.has('KeyW')); kUp = up; inp.up = up; // letting go of Space jumps even with Up held inp.lean = inp.hold || L || Rt ? kLean : 0;
+    inp.hold = !(kUp && !up) && (up || rev || keys.has('ArrowUp') || keys.has('KeyW')); kUp = up; inp.up = up; inp.back = rev ? 1 : 0; // letting go of Space jumps even with Up held inp.lean = inp.hold || L || Rt ? kLean : 0;
   }
 
   // ---------- race flow ----------
@@ -116,7 +122,7 @@
   }
   const jobs = [];
   function snapNext() { if (jobs.length) { const j = jobs.shift(); try { snap(...j); } catch (e) { console.warn(e); jobs.length = 0; } } else if (studio) { studio.r.gl.getExtension('WEBGL_lose_context')?.loseContext(); studio = null; } }
-  function pause() { if (mode !== 'race' && mode !== 'count') return; pausedFrom = mode; go('pause'); press = null; keys.clear(); ui.meter(null); audio.roll(0, false); ui.screen('pause'); }
+  function pause() { if (mode !== 'race' && mode !== 'count') return; pausedFrom = mode; go('pause'); press = null; ui.pad(null); keys.clear(); ui.meter(null); audio.roll(0, false); ui.screen('pause'); }
   let pausedFrom = 'race';
   let wanted = null; // map picked in the carousel, loaded on the next frame
   function resume() { if (mode !== 'pause') return; if (pausedFrom === 'count') { countN = 4; go('count'); ui.screen('count'); } else { go('race'); ui.screen('race'); } }
@@ -140,7 +146,7 @@
     switch (ev.type) {
       case 'jump': puff(st, 8, 1.6); jumped++; buzz(12); break;
       case 'land': puff(st, 4 + Math.round(6 * clamp((ev.impact || 0) / 8, 0, 1)), 2); buzz(8); break;
-      case 'bump': puff(st, 5, 1.2); buzz(15); break;
+      case 'bump': puff(st, 5, 1.2); buzz(15); if (roam && !backed && bumps++ < 2) ui.toast('Slide down to reverse'); break;
       case 'tip': buzz([20, 60, 30]); break;
       case 'lift': ui.toast('Up you get!'); break;
       case 'mount': puff(st, 6, 1.2); break;
@@ -153,6 +159,7 @@
     }
   }
   // ---------- crumbs ----------
+  let backed = false, bumps = 0; // has he been shown, or found, reverse yet?
   let combo = 0, comboT = 0, crumbMesh = null;
   function grab(ev) {
     comboT = 2.5; found.add(ev.id); store.set('crumbs', [...found]); const c = roam.crumbs.find((q) => q.id === ev.id), n = count(), all = roam.crumbs.length; ui.tally(n, all, true); buzz(8);
@@ -282,7 +289,7 @@
     t += dt;
     if (wanted && mode === 'menu') { modeT = 0; const id = wanted; wanted = null; load(id); }
     if (mode !== 'pause') modeT += dt;
-    if (mode === 'count') { const n = 3 - Math.floor(modeT / 0.85); if (n < countN && n >= 0) { countN = n; ui.count(n); audio.play(n ? 'count' : 'go'); if (!n) { sim.go(); go('race'); ui.screen('race'); if (press) { press.x0 = press.x; press.y0 = press.y; press.up = false; } } } }
+    if (mode === 'count') { const n = 3 - Math.floor(modeT / 0.85); if (n < countN && n >= 0) { countN = n; ui.count(n); audio.play(n ? 'count' : 'go'); if (!n) { sim.go(); go('race'); ui.screen('race'); if (press) { press.x0 = press.x; press.y0 = press.y; press.up = false; press.back = 0; knob(); } } } }
     if (mode === 'custom' || studio) snapNext();
     const st = sim.st;
     if (mode !== 'pause' && mode !== 'menu' && mode !== 'custom') {

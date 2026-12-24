@@ -307,17 +307,18 @@
 
     // ---------- phases ----------
     function ride(dt) {
-      const inp = sim.input, hold = !!inp.hold, up = !!inp.up && hold, lean = clamp(finite(inp.lean), -1.25, 1.25), canJump = !st.air || (!jumped && st.airT < T.coyote);
+      const inp = sim.input, hold = !!inp.hold, back = hold ? clamp(finite(inp.back || 0), 0, 1) : 0, up = !!inp.up && hold && !back, lean = clamp(finite(inp.lean), -1.25, 1.25), canJump = !st.air || (!jumped && st.airT < T.coyote);
       if (st.charging && !hold && canJump && st.charge > T.chargeMin) jump();
       else if (up && canJump) { st.charging = true; if (!st.air) st.charge = Math.min(1, st.charge + dt / T.chargeTime); }
       else { st.charging = false; st.charge = Math.max(0, st.charge - T.chargeDrain * dt); }
       steer(dt, lean, hold);
 
       if (st.air) {
-        const creep = inDraft ? 5 : T.airCreep; if (hold && st.speed < creep) st.speed = Math.min(creep, st.speed + (inDraft ? 6 : 3) * dt); slip *= 1 - ease(0.6, dt);
+        const creep = inDraft ? 5 : T.airCreep; if (back) st.speed = Math.max(Math.min(st.speed, -2), st.speed - 4 * dt); else if (hold && st.speed < creep) st.speed = Math.min(creep, st.speed + (inDraft ? 6 : 3) * dt); slip *= 1 - ease(0.6, dt);
       } else {
         frame(); let v = st.speed; const pull = T.gravity * Q.slope, down = -ty * pull, steepUp = Math.max(0, ty), cap = T.vmax * (st.charging ? 1 - T.chargeBrake * st.charge : 1);
-        if (hold) {
+        if (back) v = (v > 0 ? Math.max(0, v - T.backBrake * dt) : v + (T.accel + Q.climbHelp * steepUp) * clamp((-T.backMax * back - v) / 2, -1, 1) * dt) + down * dt;
+        else if (hold) {
           if (st.charging && v > cap) v += (cap - v) * ease(T.chargeEase, dt);
           else if (v > cap) v -= 0.4 * clamp(v - cap, 0, 1) * dt;
           else {
@@ -345,8 +346,8 @@
         }
         if (Math.abs(slip) > 1.5) st.h = wrap(st.h + clamp(Math.atan2(slip, Math.abs(st.speed) + 1), -1, 1) * 2.5 * dt * (st.speed < 0 ? -1 : 1)); // landed sideways: the wheel turns the way he is going
         // nose against something and no room to turn: he backs up a little, like a three-point turn
-        if (hold && !up && wallT < 0.1 && Math.abs(v) < 0.6 && Math.abs(lean) > 0.25) { if (blockT <= 0) blockH = st.h; blockT += dt; if (Math.abs(wrap(st.h - blockH)) > 0.6) blockT = 0; else if (blockT > 0.9) { blockT = 0; backT = 0.9; backs++; } } else if (wallT > 0.3) blockT = 0;
-        if (backT > 0) { backT -= dt; if (hold) st.speed += (-2.4 - st.speed) * ease(9, dt); else backT = 0; }
+        if (hold && !up && !back && wallT < 0.1 && Math.abs(v) < 0.6 && Math.abs(lean) > 0.25) { if (blockT <= 0) blockH = st.h; blockT += dt; if (Math.abs(wrap(st.h - blockH)) > 0.6) blockT = 0; else if (blockT > 0.9) { blockT = 0; backT = 0.9; backs++; } } else if (wallT > 0.3) blockT = 0;
+        if (backT > 0) { backT -= dt; if (hold && !back) st.speed += (-2.4 - st.speed) * ease(9, dt); else backT = 0; }
         if (kindOf(onKind) === 'boost') {
           const d = onKind.dir; let go = 1; if (d) { const off = wrap(Math.atan2(d[0], -d[1]) - st.h); st.h = wrap(st.h + off * ease(5, dt)); go = Math.cos(off); }
           if (go > 0.3 || st.speed < Q.fast * go) st.speed = Math.min(Math.max(st.speed, Q.fast), st.speed + Q.boost * Math.max(0.3, go) * dt);

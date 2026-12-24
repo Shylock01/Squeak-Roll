@@ -222,7 +222,7 @@
 
     // ---- how to play ----
     const MOVES = [
-      ['hold', 'Hold to roll', 'Press and hold on the mouse. Let go and he coasts to a stop.'],
+      ['hold', 'Hold to roll', 'Press and hold the circle. Slide down to go backwards. Let go and he coasts.'],
       ['steer', 'Drag to lean', 'Slide left or right while holding. Lean too far for too long and he topples.'],
       ['jump', 'Slide up to jump', 'Hold to charge, let go to leap. More charge jumps higher, but slows him down.'],
     ];
@@ -260,9 +260,11 @@
     const COUNT = { 3: ['3', '#4fe0a2'], 2: ['2', '#ffd23f'], 1: ['1', '#ff9d3c'], 0: ['GO!', '#ef4336'] };
     let countT = 0;
     const toastEl = el('div', 'toast'); toastEl.setAttribute('role', 'status');
-    const HINTS = { hold: 'Hold to roll', steer: 'Drag left or right to lean', jump: 'Slide up, then let go to jump' };
+    const HINTS = { hold: 'Hold the circle to roll', steer: 'Drag left or right to lean', jump: 'Slide up, then let go to jump' };
     const hintEl = el('div', 'hint'); hintEl.setAttribute('role', 'status');
-    const overlay = el('div', 'screen', [meterEl, toastEl, hintEl]);
+    const knob = el('div', 'knob'), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    const padEl = el('div', 'pad', [svg('svg', { viewBox: '-64 -64 128 128', 'aria-hidden': 'true' }, [0, 90, 180, 270].map(chev)), knob]); padEl.hidden = true;
+    const overlay = el('div', 'screen', [padEl, meterEl, toastEl, hintEl]);
 
     // ---- pause ----
     const resumeBtn = btn('big green', label('Resume'), () => call('onResume'));
@@ -308,7 +310,7 @@
 
     const ui = {
       screen(name) {
-        const from = now; now = name; if (name === 'custom' && from === 'custom') return;
+        const from = now; now = name; padEl.hidden = name !== 'race' && name !== 'count'; if (name === 'custom' && from === 'custom') return;
         menuEl.hidden = name !== 'menu'; customEl.hidden = name !== 'custom'; hudEl.hidden = !(name === 'count' || name === 'race' || name === 'pause'); pauseEl.hidden = name !== 'pause'; resEl.hidden = name !== 'results';
         hudEl.inert = name === 'pause'; menuEl.inert = false; howEl.hidden = true;
         if (name !== 'race' && name !== 'count') { clearTimeout(countT); countEl.textContent = ''; ui.meter(null); toastEl.classList.remove('on'); }
@@ -346,6 +348,9 @@
         if (c >= 0.99 !== meterFull) { meterFull = c >= 0.99; meterEl.classList.toggle('full', meterFull); }
         if (!meterOn) { meterOn = true; meterEl.classList.add('on'); }
       },
+      // the thumbstick: where it is on screen, and where its knob sits (px from the middle), or null when let go
+      padBox() { const r = padEl.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; },
+      pad(k) { padEl.classList.toggle('on', !!k); padEl.classList.toggle('back', !!(k && k.back)); knob.style.transform = k ? `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px)` : ''; },
       setFull(on) { fullBtn.firstChild.firstChild.setAttribute('href', on ? '#i-unfull' : '#i-full'); fullBtn.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); },
       tally(got, of, hop) { tallyN.textContent = String(got); tallyOf.textContent = `/ ${of}`; if (hop) { tally.classList.remove('hop'); void tally.offsetWidth; tally.classList.add('hop'); } },
       place(name) { placeEl.textContent = name; placeEl.classList.remove('on'); void placeEl.offsetWidth; placeEl.classList.add('on'); },

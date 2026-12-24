@@ -207,7 +207,7 @@
 
     // ---- wheel-riding pose (ready, ride, finish, menu, rescue) ----
     function ridePose(p, st, t, dt, ex) {
-      const k = s.crouch, up = 1 - k, sp = clamp(s.sp / (ex.speedMax || 12), 0, 1.2), idle = (1 - smooth(s.sp / 1.2)) * up * (1 - s.air);
+      const k = s.crouch, up = 1 - k, sp = clamp(abs(s.sp) / (ex.speedMax || 12), 0, 1.2), rev = smooth((-s.sp - 0.6) / 2) * up * (1 - s.air), idle = (1 - smooth(abs(s.sp) / 1.2)) * up * (1 - s.air);
       const wob = clamp((s.tip - 0.35) / 0.65, 0, 1) * up, ph = st.roll * 1.45, mv = (1 - idle) * up * (1 - s.air), lean = s.lean;
       // feet paddle on the log
       const amp = 0.05 + 0.08 * min(1, sp * 1.6);
@@ -221,13 +221,14 @@
       const step = sin(ph * 2 + 0.6) * mv, br = sin(t * 2.6) * idle;
       p.by += step * 0.018 * (0.5 + sp) + br * 0.006; p.sy += step * 0.03 * (0.4 + sp) + br * 0.022;
       p.tr = sin(ph) * 0.07 * mv - lean * 0.3 + (s.lg.y - s.rg.y) * 1.1 * up; p.bx = sin(ph) * 0.018 * mv; p.ty = sin(ph) * 0.1 * mv;
-      p.tp = 0.05 + 0.16 * sp + clamp(s.acc * 0.03, -0.15, 0.15);
+      p.tp = 0.05 + 0.16 * sp * (1 - 2 * rev) + clamp(s.acc * 0.03, -0.15, 0.15);
       // arms out for balance, tilting against the lean
       const sway = sin(t * 3.1) * 0.02 + sin(t * 5.3) * 0.012, tilt = lean * 0.38;
       p.lhy = 0.5 + sway - tilt + step * 0.02 + sp * 0.05; p.rhy = 0.5 - sway + tilt - step * 0.02 + sp * 0.05;
       p.lhx = -0.455 - max(0, lean) * 0.03; p.rhx = 0.455 - min(0, lean) * 0.03; p.lhz = p.rhz = -0.02 + sp * 0.08; p.lhx += 0.42 * sin(p.tr); p.rhx += 0.42 * sin(p.tr);
       p.lhy -= idle * 0.06; p.rhy -= idle * 0.06;
-      p.hr = -p.tr * 0.7 - lean * 0.25; p.hy = -lean * 0.55 + s.look * idle; p.hp = -0.02 + s.lookP * idle - br * 0.03 + step * 0.02;
+      p.hr = -p.tr * 0.7 - lean * 0.25; p.hy = -lean * 0.55 + s.look * idle - rev * 0.95; p.ty -= rev * 0.28; // a glance over his shoulder when he backs up
+      p.hp = -0.02 + s.lookP * idle - br * 0.03 + step * 0.02;
       // the wheel and the mouse lean as one about the contact point
       let a = lean, roll = lean * 0.86;
       if (wob > 0) { const q = sin(t * 17) * 0.07 * wob; a += sin(t * 17 - 0.7) * 0.03 * wob; roll += q; p.hr -= q * 1.6; p.bx += q * 0.3; p.mouth = max(p.mouth, wob * 0.6); p.wide = max(p.wide, wob > 0.45 ? 1 : 0);

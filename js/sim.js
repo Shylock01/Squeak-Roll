@@ -32,6 +32,7 @@
     chargeTime: 1.1,     // s to a full charge
     chargeBrake: 0.9,    // at full charge the speed limit is vmax * (1 - this)
     chargeEase: 6,       // how firmly the wheel is braked to that limit, 1/s
+    backMax: 6, backBrake: 18, // reverse: top speed, and how fast he brakes into it
     chargeMin: 0.04, chargeDrain: 5,
     jumpMin: 4.2, jumpMax: 11, // take-off speed upwards, m/s
     jumpForward: 1.8,    // a jump always moves forward at least this fast
@@ -227,7 +228,7 @@
 
     // ---------- phases ----------
     function ride(dt) {
-      const inp = sim.input, hold = !!inp.hold, up = !!inp.up && hold, lean = clamp(finite(inp.lean), -1.25, 1.25), safe = st.invuln > 0;
+      const inp = sim.input, hold = !!inp.hold, back = hold ? clamp(finite(inp.back || 0), 0, 1) : 0, up = !!inp.up && hold && !back, lean = clamp(finite(inp.lean), -1.25, 1.25), safe = st.invuln > 0;
       const canJump = !st.air || (!jumped && st.airT < T.coyote);
 
       // charge and jump
@@ -238,12 +239,15 @@
       steer(dt, lean, st.air ? T.yawAir : st.charging ? T.yawCharge : 1);
 
       // forward speed
-      if (st.air) { if (hold && st.speed < T.airCreep) st.speed = Math.min(T.airCreep, st.speed + 3 * dt); }
+      if (st.air) { if (back) st.speed = Math.max(Math.min(st.speed, -2), st.speed - 4 * dt); else if (hold && st.speed < T.airCreep) st.speed = Math.min(T.airCreep, st.speed + 3 * dt); }
       else {
         const slope = course.isSolid(st.s) ? course.at(st.s).slope * Math.cos(st.h - course.at(st.s).h) : 0;
         const cap = T.vmax * (st.charging ? 1 - T.chargeBrake * st.charge : 1);
         let v = st.speed;
-        if (hold) {
+        if (back) { // reverse: brake hard first, then roll backwards, still facing forward
+          v = v > 0 ? Math.max(0, v - T.backBrake * dt) : v + T.accel * clamp((-T.backMax * back - v) / 2, -1, 1) * dt;
+          v -= T.gravity * T.slope * slope * dt;
+        } else if (hold) {
           if (st.charging && v > cap) v += (cap - v) * ease(T.chargeEase, dt);
           else v += T.accel * (st.charging ? 0.6 : 1) * clamp((cap - v) / T.accelEase, -1, 1) * dt;
           v -= T.gravity * T.slope * slope * dt;
