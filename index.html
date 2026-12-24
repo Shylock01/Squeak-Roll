@@ -118,7 +118,7 @@ svg { display: block; overflow: visible; }
 .tally { display: none; align-items: center; gap: 8px; padding: 4px 18px 5px 10px; border-radius: 22px; background: var(--cream); box-shadow: 0 4px 0 var(--cream-edge), 0 7px 10px rgba(36, 32, 90, .2); font: 700 30px/1.15 var(--show); font-variant-numeric: tabular-nums; }
 .tally svg { width: 36px; height: 34px; } .tally.hop svg { animation: hop .35s var(--boing); } .tally small { font-size: 19px; color: var(--plum-soft); }
 @keyframes hop { 40% { transform: translateY(-7px) rotate(-14deg) scale(1.22); } }
-.roaming .clock, .roaming .way { display: none; } .roaming .tally { display: flex; }
+.roaming .clock, .roaming .way { display: none; } .hud:not(.roaming) .reset { display: none; } .hud .reset { right: auto; left: calc(var(--sl) + 10px); } .roaming .tally { display: flex; }
 .place { position: absolute; left: 50%; top: calc(var(--st) + 66px); width: max-content; max-width: calc(100% - 24px); font-size: 27px; color: var(--plum); text-align: center; transform: translateX(-50%); opacity: 0; }
 .place.on { animation: place 2.8s both; }
 @keyframes place { 0% { opacity: 0; transform: translate(-50%, -14px) scale(.85); } 10%, 78% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -8px); } }
@@ -311,6 +311,7 @@ svg { display: block; overflow: visible; }
     <symbol id="i-ask" viewBox="0 0 26 26"><path d="M8 9.500C8 2.500 18.500 2.500 18.500 9.500C18.500 13.500 13.200 13.500 13.200 17" fill="none" stroke="#4a1f48" stroke-width="4" stroke-linecap="round"/><circle cx="13.200" cy="22.300" r="2.500" fill="#4a1f48"/></symbol>
     <!-- jump: his wheel in mid-hop above the ground; drawn in currentColor -->
     <symbol id="i-jump" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M16 1A9 9 0 1 1 16 19A9 9 0 1 1 16 1ZM13 5.200A2.300 2.300 0 1 0 13 9.800A2.300 2.300 0 1 0 13 5.200ZM19.500 9.800A2.700 2.700 0 1 0 19.500 15.200A2.700 2.700 0 1 0 19.500 9.800Z"/><path d="M8.500 21.500L7.500 25M16 22V25M23.500 21.500L24.500 25" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/><path d="M5 30H27" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 26 26"><path d="M6 8.500A9 9 0 1 1 4.500 15" fill="none" stroke="#4a1f48" stroke-width="3.800" stroke-linecap="round"/><path d="M5 2.500V9.500H12" fill="none" stroke="#4a1f48" stroke-width="3.800" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-full" viewBox="0 0 26 26"><path d="M4 9.500V4H9.500M16.500 4H22V9.500M22 16.500V22H16.500M9.500 22H4V16.500" fill="none" stroke="#4a1f48" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-unfull" viewBox="0 0 26 26"><path d="M9.500 4V9.500H4M22 9.500H16.500V4M16.500 22V16.500H22M4 16.500H9.500V22" fill="none" stroke="#4a1f48" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-sound" viewBox="0 0 26 26"><path d="M3 10H7L13 5V21L7 16H3Z" fill="#4a1f48" stroke="#4a1f48" stroke-width="2.500" stroke-linejoin="round"/><path d="M17 9.500Q19.500 13 17 16.500M20.500 6.500Q25 13 20.500 19.500" fill="none" stroke="#4a1f48" stroke-width="2.700" stroke-linecap="round"/></symbol>

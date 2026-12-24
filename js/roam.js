@@ -240,7 +240,7 @@
     // ================= RUG ISLAND =================
     (function rug() {
       prop('rug', { w: 44, l: 42, color: '#ff8ac0' }, at(-34, 0, 9)); shadowBox(-56.5, -12.5, -11.5, 30.5, 0.03, 0.6); for (const [r, c] of [[17, '#ffd1e6'], [14, C.yellow], [11, '#ff8ac0'], [8, '#ffd1e6']]) add('matte', G.disc(r, c, 32), M.t(-34, 0.31 + (17 - r) * 0.012, 9), { solid: false, cast: false });
-      shadowDisc(-35, 2, 11, 0.34); prop('beanBag', { r: 12, color: C.violet }, at(-35, 0.3, 2)); K('rug', -35, 2, 14, 7);
+      shadowDisc(-35, 2, 11, 0.34); prop('beanBag', { r: 12, color: C.violet }, at(-35, 0.2, 2)); K('rug', -35, 2, 14, 7);
       shadowBox(-54, 13, -42, 27, 0.34); prop('teddy', { h: 19 }, at(-47, 0.3, 21, -0.75 + PI, 1)); prop('plate', { r: 5 }, at(-29, 0.35, 21)); prop('mug', { color: C.sky }, at(-22, 0.3, 24, 2)); prop('mug', { color: C.yellow }, at(-19.5, 0.3, 14, 0.4)); prop('spoon', {}, at(-24, 0.4, 16.5, 1.2)); cyl(-30, 0.9, 20, 1.5, 0.5, '#e0a050', { seg: 12 }); cyl(-27.4, 0.9, 22, 1.5, 0.5, '#e0a050', { seg: 12 }); cyl(-28.4, 1.35, 20.6, 1.5, 0.5, '#c98a3e', { seg: 12 });
       K('rug', -51.5, 25, 3);  prop('bookOpen', { color: C.teal, h: 2.6, w: 7, l: 9 }, at(-18, 0.3, 1, PI / 2)); K('rug', -18, 1, 6);
       for (const [x, y, z, c, ch] of [[-52, 0.3, -7, C.red, 'S'], [-48.6, 0.3, -7.6, C.yellow, 'Q'], [-45.2, 0.3, -8, C.green, 'E'], [-50.2, 3.5, -7.3, C.blue, 'K'], [-46.9, 3.5, -7.8, C.orange, 'A']]) prop('letterBlock', { s: 3.2, ch, color: c }, at(x, y, z, 0.12));

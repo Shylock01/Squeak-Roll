@@ -239,7 +239,8 @@
     const wheel = icon('i-cheese'), run = el('div', 'run', wheel), way = el('div', 'way', [icon('i-flag', 'flag'), run]);
     const pauseBtn = btn('round corner', icon('i-pause'), () => call('onPause')); pauseBtn.setAttribute('aria-label', 'Pause');
     const tallyN = el('span', '', '0'), tallyOf = el('small'), tally = el('div', 'tally', [icon('i-crumb'), tallyN, tallyOf]), placeEl = el('div', 'place puffy'); placeEl.setAttribute('role', 'status');
-    const hudEl = el('section', 'screen hud', [clock, way, tally, placeEl, pauseBtn]);
+    const resetBtn = btn('round corner ask reset', icon('i-reset'), () => call('onReset')); resetBtn.setAttribute('aria-label', 'Back to the start');
+    const hudEl = el('section', 'screen hud', [resetBtn, clock, way, tally, placeEl, pauseBtn]);
     function putTime(text) {
       if (text === shown) return;
       if (text.length !== cells.length) { while (cells.length < text.length) { const c = el('i', '', '0'); clock.prepend(c); cells.unshift(c); } while (cells.length > text.length) cells.shift().remove(); shown = ' '.repeat(text.length); }
