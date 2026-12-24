@@ -228,19 +228,20 @@
       cam.eye = [st.x - Math.sin(a) * r, st.y + 2.3, st.z + Math.cos(a) * r];
       cam.at = [st.x, st.y + (menu ? lerp(1.35, 1.62 + 0.3 * squat, tall) : lerp(0.9, -0.05, tall)), st.z]; cam.fov = fov * 0.86; cam.ready = false; return;
     }
-    if (roam) return roamCamera(st, dt, fov, tall);
+    const wide = fov + lerp(0.12, 0.1, tall); // the riding camera has a wider lens than the menus
+    if (roam) return roamCamera(st, dt, wide, tall);
     const falling = st.phase === 'fall';
     if (!cam.ready) { cam.h = st.h; cam.y = st.y; cam.x = st.x; cam.z = st.z; cam.ready = true; cam.dy = cam.side = 0; }
     cam.side = damp(cam.side, /tip|dizzy|lift/.test(st.phase) ? st.tipDir : 0, 5, dt); // toppled: shift a little so he stays in view
     if (!falling) { cam.x = st.x; cam.z = st.z; cam.h = st.h; cam.y = damp(cam.y, st.y, st.air ? 9 : 14, dt); }
-    const back = lerp(6.3, 7.0, tall) + Math.abs(cam.side) * 0.7, off = cam.side * 0.75 * tall, up = lerp(3.3, 4.05, tall), s = Math.sin(cam.h), c = Math.cos(cam.h);
+    const back = lerp(7.4, 8.1, tall) + Math.abs(cam.side) * 0.7, off = cam.side * 0.75 * tall, up = lerp(3.6, 4.4, tall), s = Math.sin(cam.h), c = Math.cos(cam.h);
     const eye = [cam.x - s * back + c * off, cam.y + up, cam.z + c * back + s * off];
     // tilt so that the mouse's middle (1.35 m up) lands in the lower third of the screen
-    const want = lerp(0.46, 0.52, tall), toMouse = Math.atan2(up - 1.35, back), tilt = toMouse - Math.atan(want * Math.tan(fov / 2));
+    const want = lerp(0.46, 0.52, tall), toMouse = Math.atan2(up - 1.35, back), tilt = toMouse - Math.atan(want * Math.tan(wide / 2));
     const look = [s * Math.cos(tilt), -Math.sin(tilt), -c * Math.cos(tilt)];
     let at = [eye[0] + look[0] * 10, eye[1] + look[1] * 10, eye[2] + look[2] * 10];
     if (falling && st.mouse) { cam.dy = damp(cam.dy, 1, 3, dt); const q = clamp(cam.dy, 0, 1) * 0.55; at = [lerp(at[0], st.mouse.x, q), lerp(at[1], st.mouse.y, q), lerp(at[2], st.mouse.z, q)]; }
-    cam.eye = eye; cam.at = at; cam.fov = fov + 0.05 * clamp(st.speed / 12, 0, 1);
+    cam.eye = eye; cam.at = at; cam.fov = wide + 0.05 * clamp(st.speed / 12, 0, 1);
   }
 
   // Free Roam: the same place behind him, but it tips with the ramps and never goes through a wall
@@ -252,7 +253,7 @@
     cam.side = damp(cam.side, /tip|dizzy|lift/.test(st.phase) ? st.tipDir : 0, 5, dt);
     const s = Math.sin(cam.h), c = Math.cos(cam.h), slope = st.air ? clamp(st.vy * 0.03, -0.5, 0.4) : -((st.nx || 0) * s - (st.nz || 0) * c) / Math.max(0.35, st.ny ?? 1); // rise per unit forward
     cam.pitch = damp(cam.pitch, clamp(Math.atan(slope) * 0.55, -0.6, 0.6), 4, dt);
-    const back = lerp(6.3, 7, tall) + Math.abs(cam.side) * 0.7 + clamp(Math.abs(st.speed) - 12, 0, 8) * 0.12, up = lerp(3.3, 4.05, tall), off = cam.side * 0.75 * tall, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), hx = st.x, hy = cam.y + 2.3, hz = st.z;
+    const back = lerp(7.4, 8.1, tall) + Math.abs(cam.side) * 0.7 + clamp(Math.abs(st.speed) - 12, 0, 8) * 0.12, up = lerp(3.6, 4.4, tall), off = cam.side * 0.75 * tall, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), hx = st.x, hy = cam.y + 2.3, hz = st.z;
     // Where he wants the camera: a distance and a height angle behind his head. If something is in the way, look for a
     // clearer angle, usually higher, over his head; only then come closer.
     const H = back * cp + (up - 2.3) * sp, V = (up - 2.3) * cp - back * sp, L = Math.hypot(H, V), el0 = Math.atan2(V, H);
