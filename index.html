@@ -41,7 +41,7 @@ svg { display: block; overflow: visible; }
 #loading p { margin: auto; font: 600 18px/1.3 var(--body); }
 #nogl { justify-content: center; gap: 22px; }
 #nogl p { max-width: 32ch; padding: 18px 22px; border-radius: 26px; background: var(--cream); box-shadow: 0 6px 0 var(--cream-edge); font-size: 17px; }
-.logo { width: min(80vw, 420px, 41vh); aspect-ratio: 628 / 406; flex: none; margin-top: min(18px, 2vh); }
+.logo { width: min(80vw, 420px, 41vh); aspect-ratio: 628 / 406; flex: none; margin-top: min(24px, 2.8vh); }
 
 /* ---------- candy buttons ---------- */
 .btn { --c: var(--cream); --e: var(--cream-edge); --d: 6px; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 48px; min-height: 52px; margin: 0 0 var(--d); padding: 8px 18px; border: 0; border-radius: 22px; background: var(--c); color: var(--plum); font: 700 20px/1.1 var(--show); cursor: pointer; pointer-events: auto; touch-action: manipulation; box-shadow: inset 0 -3px 0 rgba(74, 31, 72, .08), 0 var(--d) 0 var(--e), 0 calc(var(--d) + 5px) 10px rgba(36, 32, 90, .28); -webkit-user-select: none; user-select: none; }
@@ -62,8 +62,9 @@ svg { display: block; overflow: visible; }
 .btn:disabled { opacity: 0; pointer-events: none; }
 .corner { position: absolute; top: calc(var(--st) + 10px); right: calc(var(--sr) + 10px); }
 
-.ask { right: auto; left: calc(var(--sl) + 10px); }
-.full { top: calc(var(--st) + 52px + min(80vw, 420px, 41vh) * .646); }
+.menu .corner { width: 40px; height: 40px; --d: 4px; } .menu .corner::before { left: 8px; right: 8px; top: 3px; } .menu .corner svg { width: 20px; height: 20px; }
+.ask { right: auto; left: calc(var(--sl) + 10px); } .gear { right: auto; left: calc(var(--sl) + 60px); }
+.full { top: calc(var(--st) + 60px + min(80vw, 420px, 41vh) * .646); }
 
 /* ---------- customize ---------- */
 .custom { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--st) + 16px) calc(var(--sr) + 10px) calc(var(--sb) + 10px) calc(var(--sl) + 10px); }
@@ -115,12 +116,35 @@ svg { display: block; overflow: visible; }
 .roamcard { width: min(100% - 56px, 380px); margin: 8px auto 16px; transform: none; box-shadow: 0 0 0 4px var(--tomato), 0 8px 0 3px var(--tomato-edge), 0 14px 16px rgba(36, 32, 90, .26); pointer-events: auto; }
 .bar { flex: 1; height: 14px; border-radius: 8px; background: #ecd9ab; overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 8px; background: linear-gradient(#ffd94a, #ffb21e); }
 
+/* ---------- the map of a theme ---------- */
+.keys { display: flex; gap: 3px; } .keys svg { width: 20px; height: 28px; } .keys svg.no { opacity: .75; }
+.atlas { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(var(--st) + 12px) 0 calc(var(--sb) + 14px); }
+.athead, .atlas .dock { position: relative; z-index: 1; } .athead { display: flex; flex-direction: column; align-items: center; gap: 7px; } .athead h2 { font-size: 27px; color: var(--tomato); }
+.atkeys { display: flex; align-items: center; gap: 12px; padding: 4px 14px; border-radius: 18px; background: var(--cream); box-shadow: 0 4px 0 var(--cream-edge), 0 7px 10px rgba(36, 32, 90, .2); }
+.atlas .home { right: auto; left: calc(var(--sl) + 10px); width: 44px; height: 44px; --d: 4px; } .atlas .home svg { transform: scaleX(-1); width: 24px; height: 24px; }
+.marks { position: absolute; inset: 0; overflow: hidden; }
+.atmap { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; } .atmap:active { cursor: grabbing; }
+.atsheet { position: absolute; left: 0; top: 0; will-change: transform; } .atart, .atpaths { position: absolute; inset: 0; } .atmap svg { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.atnode { position: absolute; width: calc(112px * var(--z)); height: calc(112px * var(--z)); margin: calc(-62px * var(--z)) 0 0 calc(-50px * var(--z)); padding: 0; border: 0; background: none; cursor: pointer; touch-action: none; transform-origin: 45% 55%; transition: transform .2s var(--boing); -webkit-tap-highlight-color: transparent; }
+.atnode.sel { transform: scale(1.14); } .atnode.wait { transform: scale(.82); filter: grayscale(1); } .atnode.born { animation: born .6s var(--boing); } @keyframes born { 0% { transform: scale(.6); } 55% { transform: scale(1.4); } }
+.atnode.open::before { content: ''; position: absolute; left: 4%; top: 15%; width: 80%; height: 80%; border-radius: 50%; border: 5px solid #fff; opacity: 0; animation: ping 2s infinite; } @keyframes ping { 0% { transform: scale(.85); opacity: .9; } 70%, 100% { transform: scale(1.35); opacity: 0; } }
+.atpaths .pop { animation: pop .35s var(--boing); transform-box: fill-box; transform-origin: center; } @keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.6); } }
+.athere { position: absolute; left: 0; top: 0; width: calc(76px * var(--z)); height: calc(76px * var(--z)); margin: calc(-70px * var(--z)) 0 0 calc(-38px * var(--z)); transform-origin: 50% 90%; pointer-events: none; filter: drop-shadow(0 calc(5px * var(--z)) 0 rgba(74, 31, 72, .28)); }
+.atcard .time { white-space: nowrap; font-size: 15px; gap: 3px; } .atcard .wedges svg { width: 22px; } .atlas .dock { width: min(100% - 20px, 400px); } .card.atcard { display: block; width: 100%; min-height: 0; margin: 0; padding: 11px 12px 9px 14px; transform: none; opacity: 1; pointer-events: auto; box-shadow: 0 0 0 4px var(--key, var(--tomato)), 0 14px 16px rgba(36, 32, 90, .26); }
+.attop { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; } .btn.go { --d: 4px; min-width: 118px; min-height: 40px; padding: 4px 14px; border-radius: 16px; font-size: 21px; } .atcard .foot { align-items: center; margin-top: 7px; }
+.atcard p { margin-top: 3px; }
+.btn:disabled { --c: #cfc6d8; --e: #998eaa; }
+.hud.gone, .screen.gone { opacity: 0; transition: opacity .18s; } .gone * { pointer-events: none !important; }
+/* something is close behind him */ .danger { position: absolute; left: 0; right: 0; bottom: 0; height: 26%; opacity: 0; pointer-events: none; background: radial-gradient(75% 100% at 50% 100%, rgba(255, 50, 60, .75), rgba(255, 50, 60, 0) 100%); } .danger.near { animation: dang .4s infinite alternate; } @keyframes dang { to { filter: brightness(1.5); } }
+.won { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; padding: 8px 12px; border-radius: 16px; background: #d9f7e6; font: 600 17px/1.2 var(--body); } .won svg { width: 28px; height: 38px; }
+.roampick .roamcard { margin-inline: auto; }
+
 /* ---------- race ---------- */
 .tally { display: none; align-items: center; gap: 8px; padding: 4px 18px 5px 10px; border-radius: 22px; background: var(--cream); box-shadow: 0 4px 0 var(--cream-edge), 0 7px 10px rgba(36, 32, 90, .2); font: 700 30px/1.15 var(--show); font-variant-numeric: tabular-nums; }
 .tally svg { width: 36px; height: 34px; } .tally.hop svg { animation: hop .35s var(--boing); } .tally small { font-size: 19px; color: var(--plum-soft); }
 @keyframes hop { 40% { transform: translateY(-7px) rotate(-14deg) scale(1.22); } }
-.roaming .clock, .roaming .way { display: none; } .hud:not(.roaming) .reset { display: none; } .hud .reset { right: auto; left: calc(var(--sl) + 10px); } .roaming .tally { display: flex; }
-.place { position: absolute; left: 50%; top: calc(var(--st) + 66px); width: max-content; max-width: calc(100% - 24px); font-size: 27px; color: var(--plum); text-align: center; transform: translateX(-50%); opacity: 0; }
+.roaming .clock, .roaming .way { display: none; } .hud:not(.roaming) .reset { display: none; } .hud .reset { right: auto; left: calc(var(--sl) + 10px); } .roaming .tally { display: flex; } .hudkeys { display: none; margin-top: 11px; padding: 3px 11px; border-radius: 15px; background: var(--cream); box-shadow: 0 3px 0 var(--cream-edge), 0 5px 8px rgba(36, 32, 90, .18); } .roaming .hudkeys:not([hidden]) { display: block; } .hudkeys .keys { gap: 5px; } .hudkeys svg { width: 16px; height: 23px; }
+.place { position: absolute; left: 50%; top: calc(var(--st) + 100px); width: max-content; max-width: calc(100% - 24px); font-size: 27px; color: var(--plum); text-align: center; transform: translateX(-50%); opacity: 0; }
 .place.on { animation: place 2.8s both; }
 @keyframes place { 0% { opacity: 0; transform: translate(-50%, -14px) scale(.85); } 10%, 78% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -8px); } }
 .finds { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; font: 700 28px/1 var(--show); font-variant-numeric: tabular-nums; } .finds svg { width: 38px; height: 36px; }
@@ -132,15 +156,16 @@ svg { display: block; overflow: visible; }
 .way .run svg { width: 25px; height: 25px; margin-left: -12px; will-change: transform; }
 .way .flag { position: absolute; right: -16px; bottom: 0; width: 24px; height: 28px; }
 .roaming .clock, .roaming .way { display: none; }
-.pad { position: absolute; left: 50%; top: 84%; width: 132px; height: 132px; margin: -66px 0 0 -66px; border: 4px solid rgba(255, 255, 255, .62); border-radius: 50%; background: rgba(74, 31, 72, .2); transition: background .15s, border-color .15s; }
-.pad svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .62; }
+.pad { position: absolute; left: 50%; top: 84%; width: 132px; height: 132px; margin: -66px 0 0 -66px; }
+.pad .rim { fill: rgba(74, 31, 72, .32); stroke: #fff; stroke-width: 4; stroke-linejoin: round; transition: fill .15s; }
+.pad svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .62; overflow: visible; }
 .pad .knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255, 247, 223, .5); box-shadow: 0 0 0 3px rgba(74, 31, 72, .28); will-change: transform; }
 .pad .knob svg { position: static; opacity: .8; transition: transform .15s; } .pad.back .knob svg { transform: rotate(180deg); }
 .pad .walk { display: none; } .afoot .pad .walk { display: inline; } .afoot .pad .ride, .afoot .pad .knob svg { display: none; }
-.afoot .pad { left: calc(var(--sl) + 92px); }
-.handy { position: absolute; right: calc(var(--sr) + 14px); top: 84%; width: 84px; height: 190px; margin-top: -132px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 12px; }
+.lefty .handy { left: auto; right: calc(var(--sr) + 12px); }
+.handy { position: absolute; left: calc(var(--sl) + 12px); top: 84%; width: 84px; height: 190px; margin-top: -132px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 12px; }
 .handy .btn.round { flex: none; width: 78px; height: 78px; flex-direction: column; gap: 1px; margin: 0 0 6px; opacity: .93; touch-action: none; } .handy .btn svg { width: 32px; height: 32px; color: var(--plum); } .handy .act { margin-top: 0; order: 0; } .handy .cap { font-size: 14px; line-height: 1; white-space: nowrap; } .handy .quiet { opacity: .72; }
-.pad.on { border-color: rgba(255, 255, 255, .9); background: rgba(74, 31, 72, .28); } .pad.on .knob { background: rgba(255, 210, 63, .78); }
+.pad.on > svg { opacity: .85; } .pad.on .knob { background: rgba(255, 210, 63, .78); }
 .pad.back .knob { background: rgba(239, 67, 54, .78); }
 .meter { position: absolute; left: 0; top: 0; width: 58px; height: 58px; margin: -29px 0 0 -29px; opacity: 0; transition: opacity .12s; will-change: transform, opacity; }
 .meter.on { opacity: 1; }
@@ -227,15 +252,16 @@ svg { display: block; overflow: visible; }
 /* ---------- phone on its side: title left, controls right, middle clear ---------- */
 @media (orientation: landscape) and (max-height: 560px) {
   .pad { left: auto; right: calc(var(--sr) + 34px); top: auto; bottom: calc(var(--sb) + 26px); margin: 0; }
-  .lefty .pad { right: auto; left: calc(var(--sl) + 34px); } .afoot .pad { left: auto; } .lefty .afoot .pad { left: calc(var(--sl) + 34px); }
-  .handy { right: auto; left: calc(var(--sl) + 24px); top: auto; bottom: calc(var(--sb) + 16px); margin: 0; } .lefty .handy { left: auto; right: calc(var(--sr) + 24px); }
-  .modes { width: calc(100% - 92px); margin-bottom: 2px; padding: 4px; border-radius: 19px; } .modes button { min-height: 34px; font-size: 16px; border-radius: 15px; } .roamcard { width: calc(100% - 92px); margin: 6px auto 14px; } .place { top: calc(var(--st) + 62px); font-size: 22px; } .tally { font-size: 25px; }
+  .lefty .pad { right: auto; left: calc(var(--sl) + 34px); }
+  .handy { left: calc(var(--sl) + 24px); top: auto; bottom: calc(var(--sb) + 16px); margin: 0; } .lefty .handy { left: auto; right: calc(var(--sr) + 24px); }
+  .modes { width: calc(100% - 92px); margin-bottom: 2px; padding: 4px; border-radius: 19px; } .modes button { min-height: 34px; font-size: 16px; border-radius: 15px; } .roamcard { width: calc(100% - 92px); margin: 6px auto 14px; } .place { top: calc(var(--st) + 94px); font-size: 22px; } .tally { font-size: 25px; }
   .pause .finds { margin-top: 4px; font-size: 22px; }
   .logo { width: min(36vw, 72vh); margin-top: 0; }
   #loading { align-items: flex-start; padding-left: calc(var(--sl) + 16px); }
   .menu { flex-direction: row; align-items: flex-start; padding: calc(var(--st) + 12px) calc(var(--sr) + 10px) calc(var(--sb) + 10px) calc(var(--sl) + 16px); }
   .menu .dock { align-self: flex-end; width: min(46%, 380px); }
   .menu .rail { --w: calc(100% - 92px); padding-top: 6px; padding-bottom: 14px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 26px calc(100% - 26px), transparent); mask-image: linear-gradient(90deg, transparent, #000 26px calc(100% - 26px), transparent); }
+  .atlas .dock { align-self: flex-end; width: min(44%, 340px); margin-right: calc(var(--sr) + 8px); } .atlas .athead { align-self: flex-start; margin-left: calc(var(--sl) + 66px); align-items: flex-start; }
   .menu .arrow.prev { left: -6px; } .menu .arrow.next { right: -6px; }
   .acts { width: 100%; grid-template-columns: 2fr 3fr; } .acts .btn { min-height: 60px; font-size: 17px; } .acts .btn.big { font-size: 28px; }
   .card { min-height: 132px; grid-template-columns: 72px 1fr; column-gap: 10px; } .card .plan { width: 72px; height: 72px; } .card h3 { font-size: 18px; } .card p { font-size: 14px; }
@@ -243,7 +269,7 @@ svg { display: block; overflow: visible; }
   .count { padding-top: calc(var(--st) + 84px); } .count svg { width: 58vh; }
   .toast { top: calc(var(--st) + 42%); }
   .hint { top: calc(var(--st) + 76px); font-size: 16px; padding-right: 18px; } .hint svg { width: 58px; height: 48px; }
-  .ask { left: auto; right: calc(var(--sr) + 72px); } .full { top: calc(var(--st) + 10px); right: calc(var(--sr) + 134px); }
+  .ask { left: auto; right: calc(var(--sr) + 60px); } .gear { left: auto; right: calc(var(--sr) + 110px); } .full { top: calc(var(--st) + 10px); right: calc(var(--sr) + 160px); }
   .custom { flex-direction: row; align-items: center; } .custom h2 { align-self: flex-start; font-size: 30px; } .closet { width: min(52%, 400px); padding: 10px 12px 16px; } .tabs button { min-height: 40px; font-size: 16px; } .rack { gap: 8px; margin-top: 11px; min-height: 0; } .worn { margin: 9px 0 6px; font-size: 16px; } .closet .btn { min-height: 48px; font-size: 22px; }
   .how { width: min(100%, 700px); padding: 14px 18px 16px; } .how h2 { font-size: 28px; }
   .moves { grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 8px 0 10px; } .moves li { grid-template-columns: 1fr; align-content: start; align-items: start; row-gap: 6px; } .moves .art { width: 100%; height: 88px; } .moves p { font-size: 14.5px; } .moves h3 { font-size: 18px; }
@@ -311,6 +337,7 @@ svg { display: block; overflow: visible; }
     <symbol id="i-cheese" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#ffd548" stroke="#4a1f48" stroke-width="3.5"/><circle cx="20" cy="20" r="14.5" fill="none" stroke="#f0912a" stroke-width="2.5"/><g fill="#e08a12"><circle cx="14" cy="15" r="3.6"/><circle cx="25.500" cy="14" r="2.500"/><circle cx="25" cy="25" r="4"/><circle cx="14" cy="26" r="2.200"/></g></symbol>
     <symbol id="i-wedge" viewBox="0 0 30 25"><path d="M2.500 13L20 2.500Q27 5 27.500 12.500V22.500H2.500Z" fill="#ffd548" stroke="#4a1f48" stroke-width="2.600" stroke-linejoin="round"/><path d="M3 13H27" stroke="#4a1f48" stroke-width="2.200"/><circle cx="9.500" cy="18" r="2.100" fill="#e08a12"/><circle cx="20" cy="17.800" r="2.700" fill="#e08a12"/></symbol>
     <symbol id="i-crumb" viewBox="0 0 36 34"><path d="M3 20L13 6Q21 1 30 8L34 19Q32 30 21 31L9 30Z" fill="#ffd548" stroke="#4a1f48" stroke-width="3" stroke-linejoin="round"/><path d="M8 18L15 9.500Q20 6.500 26 10" fill="none" stroke="#fff3b8" stroke-width="3" stroke-linecap="round"/><g fill="#e8920f"><circle cx="14" cy="21" r="3.200"/><circle cx="24" cy="16" r="2.400"/><circle cx="23" cy="25" r="2.800"/></g></symbol>
+    <symbol id="i-key" viewBox="0 0 24 34"><g stroke="#4a1f48" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="none"><circle cx="12" cy="10" r="5.500"/><path d="M12 16V29M12 28.500H17M12 22.500H16"/></g><g stroke="currentColor" stroke-width="3.400" stroke-linejoin="round" stroke-linecap="round" fill="none"><circle cx="12" cy="10" r="5.500"/><path d="M12 16V29M12 28.500H17M12 22.500H16"/></g></symbol>
     <symbol id="i-flag" viewBox="0 0 24 28"><path d="M4 3V27" stroke="#4a1f48" stroke-width="3.400" stroke-linecap="round"/><path d="M4.500 3.500H21V15.500H4.500Z" fill="#fff" stroke="#4a1f48" stroke-width="2.200" stroke-linejoin="round"/><path d="M5.600 4.600H12.700V9.500H5.600ZM12.700 9.500H19.900V14.400H12.700Z" fill="#ef4336"/></symbol>
     <symbol id="i-medal" viewBox="0 0 60 72"><path d="M14 2H27L33 22H22Z" fill="#ef4336"/><path d="M46 2H33L27 22H38Z" fill="#ff8a70"/><circle cx="30" cy="46" r="23" fill="var(--m1)" stroke="#4a1f48" stroke-width="3.500"/><circle cx="30" cy="46" r="17" fill="var(--m2)"/><path d="M19 42A13 13 0 0 1 30 34" stroke="#fff" stroke-opacity=".8" stroke-width="3" stroke-linecap="round" fill="none"/><g fill="var(--m3)"><circle cx="25" cy="48" r="4.200"/><circle cx="36.500" cy="42" r="3.200"/><circle cx="36" cy="53.500" r="4"/><circle cx="26" cy="57.500" r="1.900"/></g></symbol>
     <symbol id="i-next" viewBox="0 0 26 26"><path d="M9.500 5L17.500 13L9.500 21" fill="none" stroke="#4a1f48" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -319,6 +346,7 @@ svg { display: block; overflow: visible; }
     <!-- jump: his wheel in mid-hop above the ground; drawn in currentColor -->
     <symbol id="i-jump" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" d="M16 1A9 9 0 1 1 16 19A9 9 0 1 1 16 1ZM13 5.200A2.300 2.300 0 1 0 13 9.800A2.300 2.300 0 1 0 13 5.200ZM19.500 9.800A2.700 2.700 0 1 0 19.500 15.200A2.700 2.700 0 1 0 19.500 9.800Z"/><path d="M8.500 21.500L7.500 25M16 22V25M23.500 21.500L24.500 25" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/><path d="M5 30H27" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"/></symbol>
     <symbol id="i-reset" viewBox="0 0 26 26"><path d="M6 8.500A9 9 0 1 1 4.500 15" fill="none" stroke="#4a1f48" stroke-width="3.800" stroke-linecap="round"/><path d="M5 2.500V9.500H12" fill="none" stroke="#4a1f48" stroke-width="3.800" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 26 26"><path d="M10.79 5.00L10.81 1.61L15.19 1.61L15.21 5.00L17.09 5.78L19.51 3.40L22.60 6.49L20.22 8.91L21.00 10.79L24.39 10.81L24.39 15.19L21.00 15.21L20.22 17.09L22.60 19.51L19.51 22.60L17.09 20.22L15.21 21.00L15.19 24.39L10.81 24.39L10.79 21.00L8.91 20.22L6.49 22.60L3.40 19.51L5.78 17.09L5.00 15.21L1.61 15.19L1.61 10.81L5.00 10.79L5.78 8.91L3.40 6.49L6.49 3.40L8.91 5.78ZM13 8.8A4.2 4.2 0 1 0 13 17.2A4.2 4.2 0 1 0 13 8.8Z" fill="#4a1f48" fill-rule="evenodd" stroke="#4a1f48" stroke-width="1.6" stroke-linejoin="round"/></symbol>
     <symbol id="i-full" viewBox="0 0 26 26"><path d="M4 9.500V4H9.500M16.500 4H22V9.500M22 16.500V22H16.500M9.500 22H4V16.500" fill="none" stroke="#4a1f48" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-unfull" viewBox="0 0 26 26"><path d="M9.500 4V9.500H4M22 9.500H16.500V4M16.500 22V16.500H22M4 16.500H9.500V22" fill="none" stroke="#4a1f48" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-sound" viewBox="0 0 26 26"><path d="M3 10H7L13 5V21L7 16H3Z" fill="#4a1f48" stroke="#4a1f48" stroke-width="2.500" stroke-linejoin="round"/><path d="M17 9.500Q19.500 13 17 16.500M20.500 6.500Q25 13 20.500 19.500" fill="none" stroke="#4a1f48" stroke-width="2.700" stroke-linecap="round"/></symbol>
@@ -344,8 +372,24 @@ svg { display: block; overflow: visible; }
 <script src="js/kit.js"></script>
 <script src="js/props.js"></script>
 <script src="js/props2.js"></script>
+<script src="js/hazards.js"></script>
+<script src="js/gates.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/levels/bedroom-1.js"></script>
+<script src="js/levels/bedroom-2.js"></script>
+<script src="js/levels/bedroom-3.js"></script>
+<script src="js/levels/bedroom-4.js"></script>
+<script src="js/levels/bedroom-5.js"></script>
+<script src="js/levels/bedroom-6.js"></script>
+<script src="js/levels/bedroom-7.js"></script>
+<script src="js/levels/bedroom-8.js"></script>
+<script src="js/levels/bedroom-9.js"></script>
+<script src="js/levels/bedroom-10.js"></script>
 <script src="js/world.js"></script>
 <script src="js/roam.js"></script>
+<script src="js/ink.js"></script>
+<script src="js/drawn-bedroom.js"></script>
+<script src="js/atlas.js"></script>
 <script src="js/wardrobe.js"></script>
 <script src="js/mouse.js"></script>
 <script src="js/sim.js"></script>

@@ -25,7 +25,6 @@
     hard: 32,               // landing harder than this makes him dizzy
     far: 14,                // and so does falling further than this
     bounce: 21, bounceUp: 24.5,
-    boost: 45,              // m/s^2 on a boost strip
     ballR: 0.48, ballA: 0.3, midY: 1.7, midR: 0.42, headY: 2.56, headLow: 1.96, headR: 0.42,
     crumbR: 1.5, stuckT: 2.5, stuckD: 0.3, invuln: 2, sub: 0.15,
   });
@@ -332,14 +331,14 @@
         const creep = inDraft ? 5 : T.airCreep; if (back) st.speed = Math.max(Math.min(st.speed, -2), st.speed - 4 * dt); else if (hold && st.speed < creep) st.speed = Math.min(creep, st.speed + (inDraft ? 6 : 3) * dt); slip *= 1 - ease(0.6, dt);
       } else {
         frame(); let v = st.speed; const pull = T.gravity * Q.slope, down = -ty * pull, steepUp = Math.max(0, ty), cap = T.vmax * (st.charging ? 1 - T.chargeBrake * st.charge : 1);
-        if (back) v = (v > 0 ? Math.max(0, v - T.backBrake * dt) : v + (T.accel + Q.climbHelp * steepUp) * clamp((-T.backMax * back - v) / 2, -1, 1) * dt) + down * dt;
+        if (back) v = (v > T.backBrake * dt ? v - T.backBrake * dt : Math.min(v, 0) + (T.accel + Q.climbHelp * steepUp) * clamp((-T.backMax * back - Math.min(v, 0)) / 2, -1, 1) * dt) + down * dt;
         else if (hold) {
           if (st.charging && v > cap) v += (cap - v) * ease(T.chargeEase, dt);
           else if (v > cap) v -= 0.4 * clamp(v - cap, 0, 1) * dt;
           else {
             const help = Q.climbHelp * clamp(1 - v / 6, 0, 1) * clamp(steepUp / 0.45, 0, 1), tired = 1 - 0.75 * clamp((steepUp - Q.climbTop) / 0.18, 0, 1) * clamp((5 - v) / 3, 0, 1);
             const spot = Ny > 0.93 ? 1 - 0.85 * clamp((Math.abs(lean) - 0.55) / 0.35, 0, 1) * clamp((5 - v) / 2.5, 0, 1) : 1; // leaning hard while slow: he turns on the spot
-            v += (T.accel + help) * tired * spot * (st.charging ? 0.6 : 1) * clamp((cap - v) / T.accelEase, -1, 1) * dt;
+            v += (T.accel * (1 + T.kick * clamp(1 - Math.max(0, v) / T.kickTo, 0, 1)) + help) * tired * spot * (st.charging ? 0.6 : 1) * clamp((cap - v) / T.accelEase, -1, 1) * dt;
           }
           v += down * dt;
         } else {
@@ -363,9 +362,6 @@
         // nose against something and no room to turn: he backs up a little, like a three-point turn
         if (hold && !up && !back && wallT < 0.1 && Math.abs(v) < 0.6 && Math.abs(lean) > 0.25) { if (blockT <= 0) blockH = st.h; blockT += dt; if (Math.abs(wrap(st.h - blockH)) > 0.6) blockT = 0; else if (blockT > 0.9) { blockT = 0; backT = 0.9; backs++; } } else if (wallT > 0.3) blockT = 0;
         if (backT > 0) { backT -= dt; if (hold && !back) st.speed += (-2.4 - st.speed) * ease(9, dt); else backT = 0; }
-        if (kindOf(onKind) === 'boost' && st.speed > -0.2) {
-          st.speed = Math.min(Math.max(st.speed, Q.fast), st.speed + Q.boost * dt); // whichever way he is going
-        }
       }
 
       // toppling: only on fairly level ground, and slowly while he turns on the spot
@@ -510,7 +506,7 @@
     // the last few open places he rode over: x, y, z, h each
     const SAFE = 24, safe = new Float64Array(SAFE * 4); let safeN = 0, safeT = 0;
     function remember(dt) {
-      if ((safeT += dt) < 0.25) return; if (st.air || Ny < 0.93 || wallT < 0.4 || kindOf(onKind) === 'boost' || Math.abs(off) > 0.05) return; safeT = 0;
+      if ((safeT += dt) < 0.25) return; if (st.air || Ny < 0.93 || wallT < 0.4 || Math.abs(off) > 0.05) return; safeT = 0;
       const i = ((safeN + SAFE - 1) % SAFE) * 4; if (safeN && Math.hypot(px - safe[i], Y - safe[i + 1], pz - safe[i + 2]) < 2) return;
       for (let a = 0; a < 4; a++) { const g = col.ground(px + (a === 0 ? 1.3 : a === 1 ? -1.3 : 0), pz + (a === 2 ? 1.3 : a === 3 ? -1.3 : 0), Y + 0.5, 1); if (!g || g.ny < 0.8 || kindOf(g.kind) === 'bounce') return; }
       if (col.ceiling(px, pz, Y + 0.5) < Y + 3.2) return;

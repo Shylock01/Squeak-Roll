@@ -78,6 +78,7 @@
     return out;
   }
   // the big bedroom, for the Free Roam card
+  const roomArt = (q) => { const T = (MC.themes || []).find((t) => t.id === String(q.id).replace('theme:', '')); if (T && T.art) { const s = svg('svg', { class: 'plan', viewBox: '0 0 88 88', 'aria-hidden': 'true' }); s.innerHTML = T.art; return s; } return roamArt(); };
   function roamArt() {
     const s = svg('svg', { class: 'plan', viewBox: '0 0 88 88', 'aria-hidden': 'true' }), p = (d, fill, o) => svg('path', { d, fill, ...o }), r = (x, y, w, h, fill, rx = 0) => svg('rect', { x, y, width: w, height: h, fill, rx });
     s.append(svg('clipPath', { id: 'planroam' }, r(0, 0, 88, 88, '#fff', 18)), svg('g', { 'clip-path': 'url(#planroam)' }, [r(0, 0, 88, 60, '#8fdcff'), r(0, 58, 88, 30, '#e9a862'), p('M0 70H88M0 80H88', 'none', { stroke: '#cf8a45', 'stroke-width': 2 }),
@@ -140,7 +141,11 @@
     // ---- menu ----
     const logo = el('h1', 'logo'); logo.append(svg('svg', { role: 'img', 'aria-label': 'Squeak & Roll', viewBox: '0 0 628 406' }, use('logo')));
     const rail = shield(el('div', 'rail')); rail.setAttribute('role', 'radiogroup'); rail.setAttribute('aria-label', 'Choose a map');
+    // the keys of a theme, in colour once they are won
+    const keyRow = (keys) => el('div', 'keys', keys.map((k) => { const s = svg('svg', { viewBox: '0 0 24 34', role: 'img', 'aria-label': `${MC.KEYS[k.id].name} key${k.have ? '' : ', not won yet'}`, class: k.have ? '' : 'no' }, use('i-key')); s.style.color = k.have ? MC.KEYS[k.id].c : '#d8c49a'; return s; }));
+    const wedges = (lvl, of) => { const w = el('div', 'wedges'); w.setAttribute('role', 'img'); w.setAttribute('aria-label', `Difficulty ${lvl} of ${of}`); for (let k = 1; k <= of; k++) w.append(icon('i-wedge', k <= lvl ? '' : 'no')); return w; };
     const cards = maps.map((m, i) => {
+      if (m.room) { const time = el('div', 'foot'), c = el('button', 'card', [roomArt(m), el('h3', '', m.name), el('p', '', m.blurb || ''), time]); c.type = 'button'; c.setAttribute('role', 'radio'); c.timeBox = time; c.addEventListener('click', (e) => { e.stopPropagation(); choose(i); }); return c; }
       const w = el('div', 'wedges'); w.setAttribute('role', 'img'); w.setAttribute('aria-label', `Difficulty ${m.level} of 3`);
       for (let k = 1; k <= 3; k++) w.append(icon('i-wedge', k <= (m.level || 1) ? '' : 'no'));
       const time = el('div', 'time'), c = el('button', 'card', [plan(m, i), el('h3', '', m.name), el('p', '', m.blurb || ''), el('div', 'foot', [w, time])]);
@@ -150,11 +155,12 @@
     rail.append(...cards);
     const prev = btn('round arrow prev', icon('i-next'), () => choose(sel - 1)), next = btn('round arrow next', icon('i-next'), () => choose(sel + 1));
     prev.setAttribute('aria-label', 'Previous map'); next.setAttribute('aria-label', 'Next map');
-    const start = btn('big red', label('START'), () => { if (now === 'menu') call('onStart', roaming ? 'roam' : maps[sel].id); });
+    const start = btn('big red', label('START'), () => { if (now === 'menu') call('onStart', roaming ? 'roam:' + rooms[roomSel].id : maps[sel].id); });
     const howBtn = btn('round corner ask', icon('i-ask'), () => openHow(true)); howBtn.setAttribute('aria-label', 'How to play');
+    const gearBtn = btn('round corner gear', icon('i-gear'), () => openSet(true)); gearBtn.setAttribute('aria-label', 'Settings');
     const fullBtn = btn('round corner full', icon('i-full'), () => call('onFull')); fullBtn.hidden = !opts.canFull; fullBtn.setAttribute('aria-label', 'Full screen');
     const dressBtn = btn('yellow', label('Customize'), () => openTab(tab));
-    const menuEl = el('section', 'screen menu', [el('div', 'version', MC.VERSION ? `v${MC.VERSION}` : ''), logo, soundBtn('round corner'), howBtn, fullBtn, el('div', 'dock', [el('div', 'pick', [rail, prev, next]), el('div', 'acts', [dressBtn, start])])]);
+    const menuEl = el('section', 'screen menu', [el('div', 'version', MC.VERSION ? `v${MC.VERSION}` : ''), logo, soundBtn('round corner'), howBtn, gearBtn, fullBtn, el('div', 'dock', [el('div', 'pick', [rail, prev, next]), el('div', 'acts', [dressBtn, start])])]);
 
     function mark() {
       cards.forEach((c, i) => { const on = i === sel; c.setAttribute('aria-checked', on); c.tabIndex = on ? 0 : -1; });
@@ -179,6 +185,7 @@
     if (globalThis.ResizeObserver) new ResizeObserver(recentre).observe(rail); else addEventListener('resize', recentre);
     function fillCards() {
       cards.forEach((c, i) => {
+        if (maps[i].tally) { const q = maps[i].tally(), n = el('div', 'time', [icon('i-flag'), label(`${q.n} / ${q.of}`)]); c.timeBox.replaceChildren(keyRow(q.keys), n); return; }
         let t = null; try { t = opts.best ? opts.best(maps[i].id) : null; } catch (e) { /* no memory */ }
         const has = t !== null && t !== undefined;
         c.timeBox.replaceChildren(...[has ? medalIcon(medalFor(maps[i], t)) : null, label(has ? MC.fmtTime(t) : 'No time yet')].filter(Boolean));
@@ -186,17 +193,19 @@
     }
 
     // ---- race or Free Roam ----
-    const ROAM = opts.roam; let roaming = !!(ROAM && opts.mode === 'roam');
+    const rooms = opts.rooms || []; let roomSel = Math.max(0, rooms.findIndex((q) => q.id === opts.room)), ROAM = rooms[roomSel], roaming = !!(ROAM && opts.mode === 'roam');
     const modeBtns = [['race', 'Race'], ['roam', 'Free Roam']].map(([k, name]) => { const b = shield(el('button', '', name)); b.type = 'button'; b.setAttribute('role', 'tab'); b.addEventListener('click', () => setMode(k === 'roam', true)); return b; });
     const modesEl = el('div', 'modes', modeBtns); modesEl.setAttribute('role', 'tablist'); modesEl.setAttribute('aria-label', 'Game mode');
-    const roamBar = el('i'), roamN = el('div', 'time'), roamCard = shield(el('div', 'card roamcard', ROAM ? [roamArt(), el('h3', '', ROAM.name), el('p', '', ROAM.blurb), el('div', 'foot', [el('div', 'bar', roamBar), roamN])] : []));
+    const roamBar = el('i'), roamN = el('div', 'time'), roamFoot = el('div', 'foot', [el('div', 'bar', roamBar), roamN]), roamCard = shield(el('div', 'card roamcard'));
+    const roomBtn = (d) => { const b = btn('round arrow ' + (d < 0 ? 'prev' : 'next'), icon('i-next'), () => { roomSel = (roomSel + d + rooms.length) % rooms.length; ROAM = rooms[roomSel]; fillRoam(); call('onMode', 'roam', 'roam:' + ROAM.id); }); b.setAttribute('aria-label', d < 0 ? 'Previous room' : 'Next room'); return b; };
+    const roamWrap = el('div', 'pick roampick', rooms.length > 1 ? [roamCard, roomBtn(-1), roomBtn(1)] : [roamCard]);
     function setMode(on, tell) {
       if (!ROAM) on = false; const changed = on !== roaming; roaming = on; modeBtns.forEach((b, i) => b.setAttribute('aria-selected', (i === 1) === on));
-      menuEl.querySelector('.pick').hidden = on; roamCard.hidden = !on; if (on) fillRoam(); else recentre();
-      if (changed && tell) call('onMode', on ? 'roam' : 'race', maps[sel].id);
+      menuEl.querySelector('.pick').hidden = on; roamWrap.hidden = !on; if (on) fillRoam(); else recentre();
+      if (changed && tell) call('onMode', on ? 'roam' : 'race', on ? 'roam:' + ROAM.id : maps[sel].id);
     }
-    function fillRoam() { const n = opts.crumbs ? opts.crumbs() : 0; roamBar.style.width = `${(n / ROAM.crumbs) * 100}%`; roamN.replaceChildren(icon('i-crumb'), label(`${n} / ${ROAM.crumbs}`)); }
-    if (ROAM) { const d = menuEl.querySelector('.dock'); d.prepend(modesEl); d.insertBefore(roamCard, d.lastChild); }
+    function fillRoam() { roamCard.replaceChildren(roomArt(ROAM), el('h3', '', ROAM.name), el('p', '', ROAM.blurb), roamFoot); const n = opts.crumbs ? opts.crumbs(ROAM.id) : 0; roamBar.style.width = `${(n / ROAM.crumbs) * 100}%`; roamN.replaceChildren(icon('i-crumb'), label(`${n} / ${ROAM.crumbs}`)); }
+    if (ROAM) { const d = menuEl.querySelector('.dock'); d.prepend(modesEl); d.insertBefore(roamWrap, d.lastChild); }
 
     // ---- customize ----
     const RACK = [['fur', 'Hair', MC.FURS || []], ['acc', 'Accessory', MC.ACCESSORIES || []], ['wheel', 'Wheel', MC.WHEELS || []]], look = opts.look || {};
@@ -238,9 +247,9 @@
     let shown = '0:00.00', shownP = -1;
     const wheel = icon('i-cheese'), run = el('div', 'run', wheel), way = el('div', 'way', [icon('i-flag', 'flag'), run]);
     const pauseBtn = btn('round corner', icon('i-pause'), () => call('onPause')); pauseBtn.setAttribute('aria-label', 'Pause');
-    const tallyN = el('span', '', '0'), tallyOf = el('small'), tally = el('div', 'tally', [icon('i-crumb'), tallyN, tallyOf]), placeEl = el('div', 'place puffy'); placeEl.setAttribute('role', 'status');
+    const tallyN = el('span', '', '0'), tallyOf = el('small'), tally = el('div', 'tally', [icon('i-crumb'), tallyN, tallyOf]), placeEl = el('div', 'place puffy'), hudKeys = el('div', 'hudkeys'); placeEl.setAttribute('role', 'status');
     const resetBtn = btn('round corner ask reset', icon('i-reset'), () => call('onReset')); resetBtn.setAttribute('aria-label', 'Back to the start');
-    const hudEl = el('section', 'screen hud', [resetBtn, clock, way, tally, placeEl, pauseBtn]);
+    const hudEl = el('section', 'screen hud', [resetBtn, clock, way, tally, hudKeys, placeEl, pauseBtn]);
     function putTime(text) {
       if (text === shown) return;
       if (text.length !== cells.length) { while (cells.length < text.length) { const c = el('i', '', '0'); clock.prepend(c); cells.unshift(c); } while (cells.length > text.length) cells.shift().remove(); shown = ' '.repeat(text.length); }
@@ -264,7 +273,7 @@
     const HINTS = { hold: 'Hold the circle to roll', steer: 'Drag left or right to lean', jump: 'Slide up, then let go to jump' };
     const hintEl = el('div', 'hint'); hintEl.setAttribute('role', 'status');
     const knob = el('div', 'knob', svg('svg', { viewBox: '0 0 58 58' }, svg('path', { d: 'M29 41V18M18.5 27.500L29 17L39.500 27.500', fill: 'none', stroke: '#4a1f48', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-    const padEl = el('div', 'pad', [svg('svg', { viewBox: '-64 -64 128 128', 'aria-hidden': 'true' }, [use('i-jump', { class: 'ride', x: -14, y: -60, width: 28, height: 28, style: 'color:#fff' }), svg('g', { class: 'walk' }, chev(0)), ...[90, 180, 270].map(chev)]), knob]); padEl.hidden = true;
+    const padEl = el('div', 'pad', [svg('svg', { viewBox: '-66 -66 132 132', 'aria-hidden': 'true' }, [svg('path', { class: 'rim ride', d: 'M54 -32.500A62.800 62.800 0 1 1 -54 -32.500C-43 -52 -31 -66 -24 -86A25 25 0 0 1 24 -86C31 -66 43 -52 54 -32.500Z' }), svg('circle', { class: 'rim walk', r: 63 }), use('i-jump', { class: 'ride', x: -14, y: -94, width: 28, height: 28, style: 'color:#fff' }), svg('g', { class: 'walk' }, chev(0)), ...[90, 180, 270].map(chev)]), knob]); padEl.hidden = true;
     // two more buttons for Free Roam: jump (on foot) and the one that does whatever is at hand
     const quick = (cls, kids, name) => { const b = shield(el('button', 'btn round ' + cls, kids)); b.type = 'button'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); call(name); }); b.addEventListener('keydown', (e) => { if (e.key === 'Enter') call(name); }); return b; };
     const hand = svg('svg', { viewBox: '-22 -10 58 72', 'aria-hidden': 'true' }, use('thumb')), actTxt = el('span', 'cap'), jumpBtn = quick('yellow leap', [icon('i-jump'), el('span', 'cap', 'Jump')], 'onJump'), actBtn = quick('green act', [hand, actTxt], 'onAct');
@@ -273,9 +282,9 @@
 
     // ---- pause ----
     const resumeBtn = btn('big green', label('Resume'), () => call('onResume'));
-    const findsEl = el('div', 'finds'), restartTxt = label('Restart');
+    const findsEl = el('div', 'finds'), restartTxt = label('Restart'), homeTxt = label('Main menu');
     const pauseEl = el('section', 'screen veil pause', el('div', 'sheet', [el('h2', 'puffy', 'Paused'), findsEl, el('div', 'stack', [resumeBtn,
-      el('div', 'two', [btn('yellow', restartTxt, () => call('onRestart')), btn('yellow', label('Main menu'), () => call('onMenu'))]), el('div', 'two', [soundBtn('blue', true), btn('blue', label('Settings'), () => openSet(true))])])]));
+      el('div', 'two', [btn('yellow', restartTxt, () => call('onRestart')), btn('yellow', homeTxt, () => call('onMenu'))]), el('div', 'two', [soundBtn('blue', true), btn('blue', label('Settings'), () => openSet(true))])])]));
     dialog(pauseEl, 'Paused');
 
     // ---- settings: which side the thumbstick sits on when the phone is held sideways ----
@@ -290,18 +299,26 @@
     const viewRow = el('div', 'tabs sides views', viewBtns); viewRow.setAttribute('role', 'radiogroup'); viewRow.setAttribute('aria-label', 'Camera distance');
     const viewOpt = el('div', '', [el('h3', '', 'Free Roam camera'), viewRow]);
     const sideRow = el('div', 'tabs sides', sideBtns), setDone = btn('big green', label('Done'), () => openSet(false)); sideRow.setAttribute('role', 'radiogroup'); sideRow.setAttribute('aria-label', 'Thumbstick side');
-    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('div', 'opts', [gfxOpt, viewOpt, el('div', '', [el('h3', '', 'Thumbstick side'), sideRow, el('p', '', 'When you hold your phone sideways')])]), setDone]));
+    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('div', 'opts', [gfxOpt, viewOpt, el('div', '', [el('h3', '', 'Thumbstick side'), sideRow, el('p', '', 'The other buttons go on the opposite side. Upright, the stick stays in the middle.')])]), setDone]));
     dialog(setEl, 'Settings'); setEl.hidden = true; setSide(side);
-    function openSet(on) { viewOpt.hidden = !roaming; // races have one fixed view
-      setEl.hidden = !on; pauseEl.hidden = on; if (on) attend(setEl.firstChild, setDone); else attend(pauseEl.firstChild, resumeBtn); }
+    function openSet(on) { // from the main menu or the pause sheet
+      const menu = now === 'menu'; viewOpt.hidden = !roaming && !menu; // races have one fixed view
+      setEl.hidden = !on; if (menu) { menuEl.inert = on; if (on) attend(setEl.firstChild, setDone); else if (keyed) gearBtn.focus({ preventScroll: true }); return; }
+      pauseEl.hidden = on; if (on) attend(setEl.firstChild, setDone); else attend(pauseEl.firstChild, resumeBtn); }
 
     // ---- results ----
     const resHead = el('h2', 'puffy'), resMedal = el('div'), resTime = el('div', 'n'), resNote = el('p'), resBest = el('dd'), resFalls = el('dd');
     const confetti = el('div', 'confetti'); confetti.setAttribute('aria-hidden', 'true');
-    const again = btn('big red', label('Play again'), () => call('onRestart'));
-    const resSheet = shield(el('div', 'sheet', [resHead, el('div', 'final', [resMedal, el('div', '', [resTime, resNote])]),
+    const again = btn('big red', label('Play again'), () => call('onRestart')), contTxt = label('Choose map'), contBtn = btn('blue', contTxt, () => call('onMenu')), resExtra = el('div', 'won');
+
+    // ---- the map of a theme ----
+    const marksEl = el('div', 'marks'), atHead = el('h2', 'puffy'), atKeys = el('div', 'atkeys'), atName = el('h3'), atBlurb = el('p'), atFoot = el('div', 'foot');
+    const homeBtn = btn('round corner home', icon('i-next'), () => call('onHome')); homeBtn.setAttribute('aria-label', 'Main menu');
+    const play = btn('red go', label('START'), () => call('onPlay')), atBest = el('div', 'atbest');
+    const atlasEl = el('section', 'screen atlas', [marksEl, homeBtn, el('div', 'athead', [atHead, atKeys]), el('div', 'dock', shield(el('div', 'card atcard', [el('div', 'attop', [atName, atBest]), atBlurb, atFoot])))]);
+    const resSheet = shield(el('div', 'sheet', [resHead, el('div', 'final', [resMedal, el('div', '', [resTime, resNote])]), resExtra,
       el('dl', 'facts', [el('div', '', [el('dt', '', 'Best time'), resBest]), el('div', '', [el('dt', '', 'Falls'), resFalls])]),
-      el('div', 'stack', [again, btn('blue', label('Choose map'), () => call('onMenu'))])]));
+      el('div', 'stack', [again, contBtn])]));
     const resEl = el('section', 'screen results', [confetti, resSheet]);
     const PARTY = ['#ef4336', '#ffd23f', '#4fe0a2', '#ffffff', '#ff9d3c', '#ff9db0'];
     function party(on) {
@@ -312,19 +329,21 @@
       }
     }
 
-    const screens = { menu: menuEl, hud: hudEl, pause: pauseEl, results: resEl, custom: customEl };
+    const screens = { menu: menuEl, hud: hudEl, pause: pauseEl, results: resEl, custom: customEl, atlas: atlasEl };
     for (const k in screens) screens[k].hidden = true;
-    root.append(hudEl, overlay, countEl, menuEl, customEl, howEl, resEl, pauseEl, setEl);
+    const dangerEl = el('div', 'danger'); let dangerK = 0; hudEl.prepend(dangerEl);
+    root.append(atlasEl, hudEl, overlay, countEl, menuEl, customEl, howEl, resEl, pauseEl, setEl);
 
     // ---- keys ----
     document.addEventListener('keydown', (e) => {
       if (!howEl.hidden) { if (e.key === 'Escape') { e.stopPropagation(); openHow(false); } if (e.key === 'Tab') { e.preventDefault(); howClose.focus(); } return; }
+      if (!setEl.hidden) { if (e.key === 'Escape') { e.stopPropagation(); openSet(false); } if (e.key === 'Tab') { const b = [...setEl.querySelectorAll('button')].filter((q) => q.offsetParent), at = b.indexOf(document.activeElement); if (at === -1 || (e.shiftKey ? at === 0 : at === b.length - 1)) { e.preventDefault(); b[e.shiftKey ? b.length - 1 : 0].focus(); } } return; }
       if (now === 'menu') {
         const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (d && !roaming) { e.preventDefault(); choose(sel + d); if (document.activeElement && cards.includes(document.activeElement)) cards[sel].focus({ preventScroll: true }); }
-        else if (e.key === 'Enter' && (!document.activeElement || document.activeElement === document.body || cards.includes(document.activeElement))) { e.preventDefault(); call('onStart', roaming ? 'roam' : maps[sel].id); }
+        else if (e.key === 'Enter' && (!document.activeElement || document.activeElement === document.body || cards.includes(document.activeElement))) { e.preventDefault(); call('onStart', roaming ? 'roam:' + ROAM.id : maps[sel].id); }
+      } else if (now === 'atlas') { const d = /Right|Up/.test(e.key) ? 1 : /Left|Down/.test(e.key) ? -1 : 0; if (d) { e.preventDefault(); call('onStep', d); } else if (e.key === 'Escape') { e.stopPropagation(); call('onHome'); } else if (e.key === 'Enter' && (!document.activeElement || document.activeElement === document.body)) { e.preventDefault(); call('onPlay'); }
       } else if (now === 'custom') { if (e.key === 'Escape') { e.stopPropagation(); call('onMenu'); }
-      } else if (!setEl.hidden) { if (e.key === 'Escape') { e.stopPropagation(); openSet(false); }
       } else if (now === 'pause') {
         if (e.key === 'Escape') { e.stopPropagation(); call('onResume'); }
         if (e.key === 'Tab') { const b = [...pauseEl.querySelectorAll('button')], at = b.indexOf(document.activeElement); if (at === -1 || (e.shiftKey ? at === 0 : at === b.length - 1)) { e.preventDefault(); b[e.shiftKey ? b.length - 1 : 0].focus(); } }
@@ -334,16 +353,17 @@
     const ui = {
       screen(name) {
         const from = now; now = name; padEl.hidden = name !== 'race' && name !== 'count'; handy.hidden = name !== 'race'; if (name === 'custom' && from === 'custom') return;
-        menuEl.hidden = name !== 'menu'; customEl.hidden = name !== 'custom'; hudEl.hidden = !(name === 'count' || name === 'race' || name === 'pause'); pauseEl.hidden = name !== 'pause'; resEl.hidden = name !== 'results';
-        hudEl.inert = name === 'pause'; menuEl.inert = false; howEl.hidden = true; setEl.hidden = true;
+        const at = opts.where ? opts.where() : 'race'; homeTxt.textContent = at === 'theme' ? 'Race map' : 'Main menu'; contTxt.textContent = at === 'theme' ? 'Race map' : 'Choose map'; atlasEl.hidden = name !== 'atlas'; if (name === 'atlas' || name === 'race' || name === 'count') roaming = at === 'roam'; menuEl.hidden = name !== 'menu'; customEl.hidden = name !== 'custom'; hudEl.hidden = !(name === 'count' || name === 'race' || name === 'pause'); pauseEl.hidden = name !== 'pause'; resEl.hidden = name !== 'results';
+        overlay.classList.remove('gone'); hudEl.classList.remove('gone'); hudEl.inert = name === 'pause'; menuEl.inert = false; howEl.hidden = true; setEl.hidden = true;
         if (name !== 'race' && name !== 'count') { clearTimeout(countT); countEl.textContent = ''; ui.meter(null); toastEl.classList.remove('on'); }
         if (name === 'menu' || name === 'results' || name === 'pause') ui.hint(null);
         if (name !== 'results') confetti.textContent = '';
+        if (name !== 'race' && name !== 'pause') ui.danger(0);
         if (name === 'count' && from !== 'pause') ui.hud({ time: 0, progress: 0 });
         if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
         if (name === 'menu') { fillCards(); mark(); setMode(roaming); recentre(); }
         const inRoam = roaming && name !== 'menu'; hudEl.classList.toggle('roaming', inRoam); restartTxt.textContent = inRoam ? 'Go to start' : 'Restart'; findsEl.hidden = !inRoam;
-        if (inRoam) findsEl.replaceChildren(icon('i-crumb'), label(`${opts.crumbs()} / ${ROAM.crumbs}`));
+        if (inRoam) findsEl.replaceChildren(icon('i-crumb'), label(`${opts.crumbs(ROAM.id)} / ${ROAM.crumbs}`)); const keys = inRoam && opts.keys ? opts.keys(ROAM.id) : []; if (inRoam) hudKeys.replaceChildren(keyRow(keys)); hudKeys.hidden = !keys.length;
         if (name === 'pause') attend(pauseEl.firstChild, resumeBtn);
         if (name === 'results') { quiet = performance.now() + 350; attend(resSheet, again); }
       },
@@ -388,7 +408,8 @@
         hintEl.replaceChildren(gesture(name), label(HINTS[name])); hintEl.classList.add('on');
       },
       results(r) {
-        const map = maps[sel], m = map && map.medals;
+        const map = r.map || maps[sel], m = map && map.medals; resExtra.replaceChildren(...[r.key ? keyRow([{ id: r.key, have: true }]) : null, r.key ? label(`${MC.KEYS[r.key].name} Key! Find its gate in Free Roam`) : r.all ? label('Every race in this room is done!') : r.opens ? label(r.opens > 1 ? 'New races are open!' : 'A new race is open!') : null].filter(Boolean)); resExtra.hidden = !resExtra.childNodes.length;
+        const onward = map && map.n && (r.opens || r.key); again.classList.toggle('red', !onward); again.classList.toggle('blue', !!onward); contBtn.classList.toggle('red', !!onward); contBtn.classList.toggle('blue', !onward); contBtn.classList.toggle('big', !!onward); again.classList.toggle('big', !onward); contBtn.style.order = onward ? -1 : '';
         resHead.textContent = r.isBest ? 'New best time!' : 'You made it!';
         resTime.textContent = MC.fmtTime(r.time);
         const med = medalIcon(r.medal); resMedal.replaceChildren(...(med ? [med] : [])); resMedal.hidden = !med;
@@ -398,6 +419,15 @@
         resEl.prepend(confetti); party(r.isBest);
       },
       setSound,
+      over() { overlay.classList.add('gone'); hudEl.classList.add('gone'); toastEl.classList.remove('on'); }, // past the line: nothing in front of the cheering mouse
+      danger(k) { const v = Math.round(k * 20) / 20; if (v !== dangerK) { dangerK = v; dangerEl.style.opacity = v; dangerEl.classList.toggle('near', v > 0.6); } },
+      // the map of a theme: the race picked, and the numbers on the buttons (placed every frame)
+      atlas(d) {
+        atHead.textContent = d.title; atKeys.replaceChildren(keyRow(d.keys), el('div', 'time', [icon('i-flag'), label(`${d.done} / ${d.of}`)])); atName.textContent = d.map.name; atBlurb.textContent = d.lock || d.map.blurb || ''; const has = d.best !== null && d.best !== undefined;
+        atFoot.replaceChildren(wedges(d.map.level || 1, 5), play); atBest.replaceChildren(d.map.key && !has ? keyRow([{ id: d.map.key, have: true }]) : el('div', 'time', [has ? medalIcon(medalFor(d.map, d.best)) : null, label(has ? MC.fmtTime(d.best) : '')].filter(Boolean))); play.disabled = !!d.lock; play.firstChild.textContent = d.lock ? 'LOCKED' : 'START';
+        atlasEl.style.setProperty('--key', d.map.key ? MC.KEYS[d.map.key].c : 'var(--tomato)');
+      },
+      mount(view) { marksEl.replaceChildren(view); },
       get selected() { return maps[sel] && maps[sel].id; },
     };
     return ui;

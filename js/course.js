@@ -10,12 +10,35 @@
   const DS = 0.5, D2R = Math.PI / 180;
   const sm = (t) => t * t * (3 - 2 * t);
 
+  // A route can also be drawn through a room: map.pts = [[x, y, z], ...], a smooth curve through those points (y is the height
+  // of the road there), with map.gaps = [[s, len]], map.steps = [[s, h]] (h is added to everything after it) and
+  // map.widths = [[s, w]] placed by distance along the road (tools/lay.js prints which s is where).
+  function drawn(map) {
+    const P = map.pts, D = [], n = P.length, at = (i) => P[i < 0 ? 0 : i >= n ? n - 1 : i], K = 48;
+    for (let i = 0; i < n - 1; i++) {
+      const a = at(i - 1), b = P[i], c = P[i + 1], d = at(i + 2), l = (u, v) => Math.sqrt(Math.max(1e-3, Math.hypot(u[0] - v[0], u[2] - v[2]))), t1 = l(a, b), t2 = t1 + l(b, c), t3 = t2 + l(c, d);
+      for (let k = 0; k < K; k++) {
+        const t = t1 + ((t2 - t1) * k) / K, o = [0, 0, 0];
+        for (const q of [0, 2]) { const A1 = a === b ? b[q] : (a[q] * (t1 - t) + b[q] * t) / t1, A2 = (b[q] * (t2 - t) + c[q] * (t - t1)) / (t2 - t1), A3 = c === d ? c[q] : (c[q] * (t3 - t) + d[q] * (t - t2)) / (t3 - t2), B1 = (A1 * (t2 - t) + A2 * t) / t2, B2 = (A2 * (t3 - t) + A3 * (t - t1)) / (t3 - t1); o[q] = (B1 * (t2 - t) + B2 * (t - t1)) / (t2 - t1); }
+        const u = k / K, m = (i, j, x) => { const p = at(i), q = at(j), r = P[x]; const L = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, s1 = (r[1] - p[1]) * (q[1] - r[1]); return s1 <= 0 ? 0 : (q[1] - p[1]) / L; }, L = Math.hypot(c[0] - b[0], c[2] - b[2]), m0 = m(i - 1, i + 1, i) * L, m1 = m(i, i + 2, i + 1) * L, u2 = u * u, u3 = u2 * u;
+        o[1] = (2 * u3 - 3 * u2 + 1) * b[1] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * c[1] + (u3 - u2) * m1; D.push(o);
+      }
+    }
+    D.push(P[n - 1].slice(0, 3)); const Q = [D[0]]; let i = 0, cur = D[0];
+    for (;;) { // the next point exactly DS further, measured straight
+      let j = i + 1; while (j < D.length && Math.hypot(D[j][0] - cur[0], D[j][2] - cur[2]) < DS) j++; if (j >= D.length) break;
+      const a = j - 1 === i ? cur : D[j - 1], b = D[j]; let lo = 0, hi = 1; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; Math.hypot(a[0] + (b[0] - a[0]) * m - cur[0], a[2] + (b[2] - a[2]) * m - cur[2]) < DS ? (lo = m) : (hi = m); }
+      cur = [a[0] + (b[0] - a[0]) * hi, a[1] + (b[1] - a[1]) * hi, a[2] + (b[2] - a[2]) * hi]; Q.push(cur); i = j - 1;
+    }
+    return Q;
+  }
+
   MC.buildCourse = function (map) {
     const px = [0], pz = [0], ph = [0], pw = [(map.width || 6) / 2]; // points
     const y0 = [], y1 = [], solid = []; // cells: cell i spans points i..i+1
     const steps = [], gaps = [];
     let x = 0, z = 0, h = 0, y = 0, hw = pw[0];
-    for (const seg of map.path) {
+    for (const seg of map.path || []) {
       if (seg.t === 'step') { steps.push({ s: y0.length * DS, y0: y, y1: y + seg.h }); y += seg.h; continue; }
       const n = Math.max(1, Math.round(seg.len / DS)), H = h, Y = y, W = hw, turn = (seg.turn || 0) * D2R, climb = seg.climb || 0, w1 = seg.w ? seg.w / 2 : hw, s0 = y0.length * DS;
       for (let i = 0; i < n; i++) {
@@ -26,6 +49,16 @@
       }
       y = Y + climb; hw = w1;
       if (seg.t === 'gap') gaps.push({ s0, s1: y0.length * DS, y0: Y, y1: y });
+    }
+    if (map.pts) {
+      const Q = drawn(map), n = Q.length - 1, st = (map.steps || []).slice().sort((a, b) => a[0] - b[0]), wd = (map.widths || []).slice().sort((a, b) => a[0] - b[0]), W0 = (map.width || 6) / 2; px.length = pz.length = ph.length = pw.length = 0;
+      const lift = (s) => st.reduce((a, q) => a + (q[0] <= s + 1e-6 ? q[1] : 0), 0), wide = (s) => { let w = W0; for (const q of wd) w = w + (q[1] / 2 - w) * sm(Math.min(1, Math.max(0, (s - q[0]) / 4))); return w; }, open = (s) => (map.gaps || []).some((g) => s >= g[0] - 1e-6 && s < g[0] + g[1] - 1e-6);
+      let H = 0; for (let i = 0; i <= n; i++) {
+        const a = Q[Math.max(0, i - 1)], b = Q[Math.min(n, i + 1)]; let q = Math.atan2(b[0] - a[0], -(b[2] - a[2])); if (i) { while (q - H > Math.PI) q -= Math.PI * 2; while (q - H < -Math.PI) q += Math.PI * 2; } H = q; px.push(Q[i][0]); pz.push(Q[i][2]); ph.push(H); pw.push(wide(i * DS));
+        if (i < n) { const e = lift(i * DS); y0.push(Q[i][1] + e); y1.push(Q[i + 1][1] + e); solid.push(!open(i * DS)); }
+      }
+      for (const q of st) { const i = Math.round(q[0] / DS); if (i > 0 && i < n) steps.push({ s: q[0], y0: y1[i - 1], y1: y0[i] }); }
+      for (const g of map.gaps || []) { const i = Math.round(g[0] / DS), j = Math.min(n - 1, Math.round((g[0] + g[1]) / DS)); gaps.push({ s0: g[0], s1: g[0] + g[1], y0: y0[i], y1: y0[j] }); }
     }
     const N = y0.length, length = N * DS, cl = (v, a, b) => (v < a ? a : v > b ? b : v);
     const cell = (s) => cl(Math.floor(s / DS + 1e-9), 0, N - 1);

@@ -344,7 +344,7 @@
     }
     // opts: flash 0..1 (towards white), flashColor, alpha, gloss (0..1), shine (exponent), rim (0..1), cast, noShadow, mat (material number for parts without one), metal 0..1, fur: { mat, len, n }
     // this.fade (0..1) applies to everything drawn until it is set back to 1: things far away melt in instead of popping up
-    draw(mesh, m, opts) { if (this.fade > 0.01) this.queue.push([mesh, m || ID, opts || NONE, this.fade]); }
+    draw(mesh, m, opts) { if (this.fade > 0.01) this.queue.push([mesh, this.pre ? M.mul(this.pre, m || ID) : m || ID, opts || NONE, this.fade]); }
     // a lamp for this frame: reaches `range`; only the six that matter most near the middle of the picture are lit
     light(x, y, z, range, color, power = 1, flicker = 1) { this.glows.push([x, y, z, range, col(color), power, flicker]); } // flicker only changes the brightness, never which lamps are chosen
     // shape: 0 soft dot, 1 star, 2 ring, 3 solid circle, 4 confetti slip

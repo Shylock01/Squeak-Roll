@@ -37,13 +37,15 @@
   // ---------- collision ----------
   // Every triangle works from both sides. Surfaces flatter than about 75 degrees count as ground.
   class Collider {
-    constructor(cell = 3) { this.cell = cell; this.n = 0; this.t = new Float32Array(9 * 4096); this.kind = []; this.map = new Map(); this.stamp = 0; }
+    constructor(cell = 3) { this.cell = cell; this.n = 0; this.t = new Float32Array(9 * 4096); this.kind = []; this.map = new Map(); this.stamp = 0; this.off = null; }
     // kind: 'default' | 'bounce' | 'boost' (or { type, ... }): handed back by ground()
     add(g, m, kind = 'default') {
       const p = g.p, N = p.length / 9; if ((this.n + N) * 9 > this.t.length) { const a = new Float32Array(Math.max((this.n + N) * 9, this.t.length * 2)); a.set(this.t.subarray(0, this.n * 9)); this.t = a; }
       let o = this.n * 9; for (let i = 0; i < N * 9; i += 3, o += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; if (m) { this.t[o] = m[0] * x + m[4] * y + m[8] * z + m[12]; this.t[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; this.t[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]; } else { this.t[o] = x; this.t[o + 1] = y; this.t[o + 2] = z; } }
       for (let i = 0; i < N; i++) this.kind.push(kind); this.n += N;
     }
+    // gates: triangles added with kind { type: 'gate', gate: id } can be switched off (opened) and on again
+    open(id, yes = true) { if (!this.off) this.off = new Uint8Array(this.n); for (let i = 0; i < this.n; i++) if (this.kind[i] && this.kind[i].gate === id) this.off[i] = yes ? 1 : 0; }
     build() {
       const { t, n, cell } = this; this.nrm = new Float32Array(n * 3); this.seen = new Int32Array(n); this.map.clear(); const lists = new Map();
       for (let i = 0; i < n; i++) {
@@ -66,9 +68,9 @@
     // Highest ground at x,z that is not above top (and not below top - depth).
     // Returns { y, nx, ny, nz (pointing up), kind, tri } in a shared object: copy what you keep. null if there is none.
     ground(x, z, top, depth = 1e9) {
-      const q = this.map.get(Math.floor(x / this.cell) * 65536 + Math.floor(z / this.cell)); if (!q) return null; const { t, nrm } = this; let best = -1, by = top - depth;
+      const q = this.map.get(Math.floor(x / this.cell) * 65536 + Math.floor(z / this.cell)); if (!q) return null; const { t, nrm, off } = this; let best = -1, by = top - depth;
       for (let j = 0; j < q.length; j++) {
-        const i = q[j], ny = nrm[i * 3 + 1]; if (ny < 0.26 && ny > -0.26) continue; const o = i * 9, ax = t[o], az = t[o + 2];
+        const i = q[j]; if (off && off[i]) continue; const ny = nrm[i * 3 + 1]; if (ny < 0.26 && ny > -0.26) continue; const o = i * 9, ax = t[o], az = t[o + 2];
         const ux = t[o + 3] - ax, uz = t[o + 5] - az, vx = t[o + 6] - ax, vz = t[o + 8] - az, px = x - ax, pz = z - az, d = ux * vz - vx * uz; if (d < 1e-9 && d > -1e-9) continue;
         const u = (px * vz - vx * pz) / d, v = (ux * pz - px * uz) / d; if (u < -1e-4 || v < -1e-4 || u + v > 1.0002) continue;
         const y = t[o + 1] + u * (t[o + 4] - t[o + 1]) + v * (t[o + 7] - t[o + 1]); if (y <= top && y > by) { by = y; best = i; }
@@ -77,9 +79,9 @@
     }
     // height of the lowest surface above y at x,z (Infinity if the sky is clear)
     ceiling(x, z, y) {
-      const q = this.map.get(Math.floor(x / this.cell) * 65536 + Math.floor(z / this.cell)); let best = Infinity; if (!q) return best; const { t, nrm } = this;
+      const q = this.map.get(Math.floor(x / this.cell) * 65536 + Math.floor(z / this.cell)); let best = Infinity; if (!q) return best; const { t, nrm, off } = this;
       for (let j = 0; j < q.length; j++) {
-        const i = q[j], ny = nrm[i * 3 + 1]; if (ny < 0.05 && ny > -0.05) continue; const o = i * 9, ax = t[o], az = t[o + 2], ux = t[o + 3] - ax, uz = t[o + 5] - az, vx = t[o + 6] - ax, vz = t[o + 8] - az, px = x - ax, pz = z - az, d = ux * vz - vx * uz; if (d < 1e-9 && d > -1e-9) continue;
+        const i = q[j]; if (off && off[i]) continue; const ny = nrm[i * 3 + 1]; if (ny < 0.05 && ny > -0.05) continue; const o = i * 9, ax = t[o], az = t[o + 2], ux = t[o + 3] - ax, uz = t[o + 5] - az, vx = t[o + 6] - ax, vz = t[o + 8] - az, px = x - ax, pz = z - az, d = ux * vz - vx * uz; if (d < 1e-9 && d > -1e-9) continue;
         const u = (px * vz - vx * pz) / d, v = (ux * pz - px * uz) / d; if (u < -1e-4 || v < -1e-4 || u + v > 1.0002) continue; const h = t[o + 1] + u * (t[o + 4] - t[o + 1]) + v * (t[o + 7] - t[o + 1]); if (h > y && h < best) best = h;
       }
       return best;
@@ -87,24 +89,24 @@
     // Everything closer than r to a point: calls hit(dx, dy, dz, dist, ny) with the direction from the surface to the point (unit),
     // the distance, and how level that surface is (|normal.y|). Use it to push a ball out of walls.
     near(x, y, z, r, hit) {
-      const { t, nrm, cell, seen } = this, st = ++this.stamp;
+      const { t, nrm, cell, seen, off } = this, st = ++this.stamp;
       for (let a = Math.floor((x - r) / cell); a <= Math.floor((x + r) / cell); a++) for (let b = Math.floor((z - r) / cell); b <= Math.floor((z + r) / cell); b++) {
         const q = this.map.get(a * 65536 + b); if (!q) continue;
         for (let j = 0; j < q.length; j++) {
-          const i = q[j]; if (seen[i] === st) continue; seen[i] = st; const o = i * 9, pd = (x - t[o]) * nrm[i * 3] + (y - t[o + 1]) * nrm[i * 3 + 1] + (z - t[o + 2]) * nrm[i * 3 + 2]; if (pd > r || pd < -r) continue;
+          const i = q[j]; if (seen[i] === st || (off && off[i])) continue; seen[i] = st; const o = i * 9, pd = (x - t[o]) * nrm[i * 3] + (y - t[o + 1]) * nrm[i * 3 + 1] + (z - t[o + 2]) * nrm[i * 3 + 2]; if (pd > r || pd < -r) continue;
           closest(t, o, x, y, z); const dx = x - CP[0], dy = y - CP[1], dz = z - CP[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d < r && d > 1e-6) hit(dx / d, dy / d, dz / d, d, Math.abs(nrm[i * 3 + 1]), i);
         }
       }
     }
     // First hit along a ray (d must be unit length): distance, or Infinity
     ray(ox, oy, oz, dx, dy, dz, len) {
-      const { t, cell, seen } = this, st = ++this.stamp; let best = Infinity; const steps = Math.max(1, Math.ceil((len * Math.hypot(dx, dz)) / (cell * 0.5)));
+      const { t, cell, seen, off } = this, st = ++this.stamp; let best = Infinity; const steps = Math.max(1, Math.ceil((len * Math.hypot(dx, dz)) / (cell * 0.5)));
       for (let s = 0; s <= steps; s++) {
         const f = (s / steps) * len; if (f - cell > best) break; const ca = Math.floor((ox + dx * f) / cell), cb = Math.floor((oz + dz * f) / cell);
         for (let a = ca - 1; a <= ca + 1; a++) for (let b = cb - 1; b <= cb + 1; b++) {
           const q = this.map.get(a * 65536 + b); if (!q) continue;
           for (let j = 0; j < q.length; j++) {
-            const i = q[j]; if (seen[i] === st) continue; seen[i] = st; const o = i * 9, ex = t[o + 3] - t[o], ey = t[o + 4] - t[o + 1], ez = t[o + 5] - t[o + 2], fx = t[o + 6] - t[o], fy = t[o + 7] - t[o + 1], fz = t[o + 8] - t[o + 2];
+            const i = q[j]; if (seen[i] === st || (off && off[i])) continue; seen[i] = st; const o = i * 9, ex = t[o + 3] - t[o], ey = t[o + 4] - t[o + 1], ez = t[o + 5] - t[o + 2], fx = t[o + 6] - t[o], fy = t[o + 7] - t[o + 1], fz = t[o + 8] - t[o + 2];
             const hx = dy * fz - dz * fy, hy = dz * fx - dx * fz, hz = dx * fy - dy * fx, A = ex * hx + ey * hy + ez * hz; if (A > -1e-9 && A < 1e-9) continue; const g = 1 / A, sx = ox - t[o], sy = oy - t[o + 1], sz = oz - t[o + 2], u = g * (sx * hx + sy * hy + sz * hz); if (u < 0 || u > 1) continue;
             const qx = sy * ez - sz * ey, qy = sz * ex - sx * ez, qz = sx * ey - sy * ex, v = g * (dx * qx + dy * qy + dz * qz); if (v < 0 || u + v > 1) continue; const w = g * (fx * qx + fy * qy + fz * qz); if (w > 1e-4 && w < best) best = w;
           }

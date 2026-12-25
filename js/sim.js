@@ -14,6 +14,7 @@
     vmax: 12,            // top speed, m/s
     accel: 7,            // push while holding, m/s^2
     accelEase: 3,        // the push fades out over this last bit of speed, m/s
+    kick: 0.65, kickTo: 7, // pulling away forwards: this much stronger from standstill, back to normal at kickTo m/s
     dragA: 1.0, dragB: 0.3, // coasting: slows by A + B * speed (12 m/s dies away in about 5 s)
     stopSpeed: 0.15,     // slower than this while coasting = stopped
     slope: 0.25,         // how much of gravity acts along a slope
@@ -29,8 +30,8 @@
     tipFrom: 0.8, tipBase: 0.5, tipGain: 3.05, tipRecover: 2.4,
     tTip: 0.45, tDizzy: 1.0, tLift: 0.6, tMount: 0.4,
     // charging and jumping
-    chargeTime: 1.1,     // s to a full charge
-    chargeBrake: 0.9,    // at full charge the speed limit is vmax * (1 - this)
+    chargeTime: 0.7,     // s to a full charge
+    chargeBrake: 0.73,   // at full charge the speed limit is vmax * (1 - this)
     chargeEase: 6,       // how firmly the wheel is braked to that limit, 1/s
     backMax: 6, backBrake: 18, // reverse: top speed, and how fast he brakes into it
     chargeMin: 0.04, chargeDrain: 5,
@@ -38,6 +39,8 @@
     jumpForward: 1.8,    // a jump always moves forward at least this fast
     airCreep: 3,         // holding in the air can creep up to this speed
     coyote: 0.1,         // s after leaving an edge in which a release still jumps
+    // bumped by an obstacle
+    knockMax: 9.5, knockDrag: 3.2, knockAir: 0.6, knockPush: 9, knockBounce: 0.25, // sideways speed he can get from it, how fast it dies away, how springy it is
     // ledges and edges
     lip: 0.35,           // ledges up to this far above the wheel bottom are rolled or popped onto
     standoff: 0.7,       // the wheel's middle stops this far from a step face
@@ -71,7 +74,7 @@
     return out;
   }
 
-  MC.createSim = function (course) {
+  MC.createSim = function (course, haz = null, floor = null) { // haz: the moving things of this race (hazards.js), if any; floor(x, z, y): what he lands on below the road
     const ledges = findLedges(course), events = [], endA = 1.2, endB = course.length - 1.2;
     const begin = course.at(course.startS);
     const st = {
@@ -83,7 +86,7 @@
       mouse: { x: begin.x, y: begin.y + 2 * R, z: begin.z, vx: 0, vy: 0, vz: 0, spin: 0 },
       wheel: { x: begin.x, y: begin.y + R, z: begin.z, vx: 0, vy: 0, vz: 0, spin: 0 },
     };
-    const sim = { input: { hold: false, lean: 0, up: false }, st, events, course, ledges, step, go };
+    const sim = { input: { hold: false, lean: 0, up: false }, st, events, course, ledges, step, go, haz }; if (haz) { haz.reset(); haz.emit = (type, more) => events.push(Object.assign({ type }, typeof more === 'number' ? { power: more } : more)); }
     // private bits
     let safeS = st.s;       // last place he was properly on the road
     let jumped = false;     // the current flight began with a jump (so no second one from coyote time)
@@ -98,8 +101,9 @@
     // Height of the road under the wheel, or -Infinity over nothing. Close to a ledge that is low enough to climb,
     // the round wheel already rests on its corner, which lifts him smoothly instead of in one jerk.
     function ground(s, d, y) {
-      if (Math.abs(d) > course.halfW(s) + T.sideSlack) return -Infinity;
-      let g = course.isSolid(s) ? course.yAt(s) : -Infinity;
+      const deck = haz ? haz.ground(s, d, y) : -Infinity;
+      if (Math.abs(d) > course.halfW(s) + T.sideSlack) return deck;
+      let g = Math.max(deck, course.isSolid(s) ? course.yAt(s) : -Infinity);
       for (const l of ledges) {
         const away = (l.s - s) * l.up; // distance still to go to the high side
         if (away > 0 && away < R && l.top - y <= T.lip) g = Math.max(g, l.top - R + Math.sqrt(R * R - away * away));
@@ -107,7 +111,8 @@
       return g;
     }
     // The level that counts as "the road here" when deciding whether he has fallen; over a gap the lower side.
-    function roadLevel(s) {
+    function roadLevel(s) { return haz ? Math.min(haz.level(s), level0(s)) : level0(s); }
+    function level0(s) {
       if (course.isSolid(s)) return course.yAt(s);
       let a = Infinity, b = Infinity;
       for (const l of ledges) { if (l.s <= s) { if (l.up < 0) a = l.top; } else if (l.up > 0) { b = l.top; break; } }
@@ -147,6 +152,7 @@
         // gap edges: slow to a stop instead of rolling in (but never spoil the run-up of a jump he is charging)
         if (!st.air && !(st.charging && st.speed > 3.5)) for (const l of ledges) {
           if (l.low !== null) continue;
+          if (haz && Math.abs(st.s - l.s) < 4 && haz.ground(l.s - l.up * 0.7, st.d, st.y) > -Infinity) continue; /* something to roll onto is waiting there */
           const left = (st.s - l.s) * l.up - 0.2, toEdge = -along * l.up;
           if (left > -0.25 && left < 3 && toEdge > 0) {
             let lim = Math.max(0, left) / T.edgeStop;
@@ -156,11 +162,17 @@
         }
       }
 
+      if (st.shove) { across += st.shove; st.shove = 0; } // wind
+      if (st.slick && !st.air) { const k = ease(1.1, dt); slideV += (across - slideV) * k; across = slideV; } else slideV = across; st.slick = 0;
+      const ride0 = haz && !st.air ? haz.carry(st, dt) : null; // standing on something that moves
       const c = Math.cos(road.h), n = Math.sin(road.h);
-      st.x += (n * along + c * across) * dt; st.z += (-c * along + n * across) * dt;
+      st.x += (n * along + c * across + knock.x) * dt; st.z += (-c * along + n * across + knock.z) * dt;
+      { const k = 1 - ease(st.air ? T.knockAir : T.knockDrag, dt); knock.x *= k; knock.z *= k; }
       st.roll += (st.speed * dt) / R;
       const was = st.s, p = course.project(st.x, st.z, st.s, 4);
       st.s = p.s; st.d = p.d;
+      if (ride0) { place(st.s + ride0.s, st.d + ride0.d); st.y = Math.max(st.y, ride0.y - 0.2); if (ride0.y < st.y && st.y - ride0.y < 0.3) st.y = ride0.y; }
+      if (haz && !guarded) { const w = haz.wall(st.s, st.d, st.y); if (w && !haz.wall(was, st.d, st.y)) { const hit = Math.abs(along); place(was, st.d); st.speed = -Math.sign(st.speed) * Math.min(2.2, 0.35 + hit * 0.16); if (hit > 1.5 && wallT > 0.5) emit('bump', { impact: hit }); wallT = 0; } }
       if (st.s < endA || st.s > endB) { place(clamp(st.s, endA, endB), st.d); if (!st.air) st.speed *= 1 - ease(12, dt); }
 
       // step faces (and the far side of a gap): the wheel stops short of a ledge that is too high for it
@@ -203,6 +215,8 @@
       }
       if (!st.air && course.isSolid(st.s)) safeS = st.s;
     }
+    const knock = { x: 0, z: 0 }; let knockT = 9; // speed an obstacle gave him, on top of his own rolling
+    let slideV = 0; // sideways speed on something slippery
     let climbV = 0; // how fast the road itself lifts him, added to a jump
 
     function land(g) {
@@ -245,11 +259,11 @@
         const cap = T.vmax * (st.charging ? 1 - T.chargeBrake * st.charge : 1);
         let v = st.speed;
         if (back) { // reverse: brake hard first, then roll backwards, still facing forward
-          v = v > 0 ? Math.max(0, v - T.backBrake * dt) : v + T.accel * clamp((-T.backMax * back - v) / 2, -1, 1) * dt;
+          v = v > T.backBrake * dt ? v - T.backBrake * dt : Math.min(v, 0) + T.accel * clamp((-T.backMax * back - Math.min(v, 0)) / 2, -1, 1) * dt; // (a slope may leave a hair of forward speed: that must not keep him braking for ever)
           v -= T.gravity * T.slope * slope * dt;
         } else if (hold) {
           if (st.charging && v > cap) v += (cap - v) * ease(T.chargeEase, dt);
-          else v += T.accel * (st.charging ? 0.6 : 1) * clamp((cap - v) / T.accelEase, -1, 1) * dt;
+          else v += T.accel * (1 + T.kick * clamp(1 - Math.max(0, v) / T.kickTo, 0, 1)) * (st.charging ? 0.6 : 1) * clamp((cap - v) / T.accelEase, -1, 1) * dt;
           v -= T.gravity * T.slope * slope * dt;
         } else if (Math.abs(v) < T.stopSpeed) v = 0;
         else { const w = v - (Math.sign(v) * (T.dragA + T.dragB * Math.abs(v)) + T.gravity * T.slope * slope) * dt; v = w * v < 0 ? 0 : w; }
@@ -266,14 +280,36 @@
       if (st.tip >= 1 && !course.isSolid(st.s)) st.tip = 0.99; // already rolling over the lip of a gap: that is a fall, not a topple
       if (st.tip >= 1) { st.tip = 1; st.charging = false; st.charge = 0; setPhase('tip', T.tTip); emit('tip'); return; }
 
+      if (haz) { haz.mods(st, dt); if (st.cap !== undefined) { if (st.speed > st.cap) st.speed += (st.cap - st.speed) * ease(9, dt); st.cap = undefined; } if (st.launch) { const l = st.launch; st.launch = null; st.vy = l.vy; st.speed = Math.max(st.speed, l.fwd); st.air = true; st.airT = 0; jumped = true; st.charge = 0; st.charging = false; emit('bounce', { power: 0.5 }); } }
       move(dt, safe, false);
       if (reachedFinish()) return;
+      if (haz && !safe) { const k = haz.fatal({ x: st.x, y: st.y, z: st.z }, st.s, st); if (k) { emit('hit', { x: st.x, y: st.y, z: st.z }); if (course.map.oneLife) emit('caught'); startFall(k); return; } bumped(dt); }
       if (!st.air) return;
       const g = ground(st.s, st.d, st.y), level = roadLevel(st.s);
       const lost = st.y < level - T.fallDepth || (g > st.y + T.lip); // below the road, or inside it from the side
       if (safe && st.vy <= 0 && (lost || st.y < level - 0.2) && g === -Infinity) startRescue();
       else if (safe && lost) startRescue();
       else if (lost) startFall();
+    }
+
+    // Obstacles are solid and push him the way they move and the way he stands to them: a swinging ball sideways, a rolling one back.
+    function bumped(dt) {
+      knockT += dt; const fx = Math.sin(st.h), fz = -Math.cos(st.h); let impact = 0, moved = false, lift = 0;
+      for (const q of haz.touches(st)) {
+        let nx = q.nx, nz = q.nz, rel, raw;
+        if (q.shove) { if (knockT < 0.6) continue; const l = Math.hypot(q.shove.x, q.shove.z) || 1; nx = q.shove.x / l; nz = q.shove.z / l; rel = raw = 6 * Math.min(1.2, l) - (st.speed * (fx * nx + fz * nz)); }
+        else {
+          let l = Math.hypot(nx, nz); if (l < 0.3) { nx = st.x - q.o.x; nz = st.z - q.o.z; l = Math.hypot(nx, nz); if (l < 0.05) { nx = -fx; nz = -fz; l = 1; } if (q.ny < 0 && st.vy > 0) st.vy = 0; } nx /= l; nz /= l; // from above or below: out to the nearer side
+          const vn = q.v[0] * nx + q.v[2] * nz, own = (st.speed * fx + knock.x) * nx + (st.speed * fz + knock.z) * nz; raw = vn - own; rel = clamp(vn, -T.knockPush, T.knockPush) - own;
+          const out = Math.min(q.depth, Math.max(1.5, T.knockPush - Math.max(0, own)) * dt); st.x += nx * out; st.z += nz * out; moved = true;
+        }
+        if (rel <= 0) continue; const j = rel * (1 + T.knockBounce), f = j * (nx * fx + nz * fz); st.speed = clamp(st.speed + f, -7, T.vmax);
+        knock.x += nx * j - fx * f; knock.z += nz * j - fz * f; const k = Math.hypot(knock.x, knock.z); if (k > T.knockMax) { knock.x *= T.knockMax / k; knock.z *= T.knockMax / k; }
+        impact = Math.max(impact, rel); const own = q.shove ? 6 : q.v[0] * nx + q.v[2] * nz; if (own > 2) lift = Math.max(lift, Math.min(4.6, 1.8 + own * 0.26)); // it knocks him a little way into the air as well
+        st.lean = clamp(st.lean + (nx * Math.cos(st.h) + nz * Math.sin(st.h)) * Math.min(0.4, rel * 0.05), -0.9, 0.9);
+      }
+      if (moved) { const p = course.project(st.x, st.z, st.s, 4); st.s = p.s; st.d = p.d; }
+      if (impact > 1.2 && knockT > 0.3) { emit('knock', { impact, x: st.x, y: st.y, z: st.z }); if (lift && !st.air) { st.vy = lift; st.air = true; st.airT = 0; jumped = true; } } if (impact > 1.2) knockT = 0;
     }
 
     function reachedFinish() {
@@ -319,7 +355,7 @@
     }
 
     // Off the road: mouse and wheel part ways, each on its own little arc. st.x,y,z stay where he left the road.
-    function startFall() {
+    function startFall(knock) {
       const road = course.at(st.s), off = st.h - road.h, overSide = Math.abs(st.d) > road.halfW, side = st.d < 0 ? -1 : 1;
       let along = st.speed * Math.cos(off) * 0.5, across = st.speed * Math.sin(off) * 0.5;
       if (overSide) across = side * Math.max(1.8, across * side); // clear of the road's edge
@@ -327,7 +363,8 @@
         let room = 2; for (const l of ledges) if (l.up > 0 && l.low === null && l.s > st.s) { room = l.s - st.s - 0.9; break; }
         along = clamp(along, -1, Math.max(0, room) / 0.7);
       }
-      const c = Math.cos(road.h), n = Math.sin(road.h), vx = n * along + c * across, vz = -c * along + n * across;
+      const c = Math.cos(road.h), n = Math.sin(road.h); let vx = n * along + c * across, vz = -c * along + n * across;
+      if (knock && knock.x !== undefined) { vx = knock.x * 7 + vx * 0.3; vz = knock.z * 7 + vz * 0.3; }
       st.mouse = { x: st.x, y: st.y + 2 * R, z: st.z, vx: vx * 0.8, vy: 4.6, vz: vz * 0.8, spin: 0 };
       st.wheel = { x: st.x, y: st.y + R, z: st.z, vx: vx * 1.35 + c * side * 0.6, vy: Math.min(st.vy, -1), vz: vz * 1.35 + n * side * 0.6, spin: 0 };
       st.charging = false; st.charge = 0; st.tip = 0; st.falls++;
@@ -336,6 +373,7 @@
     function falling(dt) {
       for (const [b, g, spin] of [[st.mouse, 15, 5], [st.wheel, 20, 4]]) {
         b.vy -= g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.spin += spin * dt;
+        if (floor && b.vy < 0) { const r = b === st.mouse ? 0.7 : R, f = floor(b.x, b.z, b.y + 1.5) + r; if (b.y < f) { if (b.vy < -6) emit('thud', { impact: -b.vy, x: b.x, y: f - r, z: b.z }); b.y = f; b.vy = b.vy < -3 ? -b.vy * 0.36 : 0; b.vx *= 0.7; b.vz *= 0.7; } }
       }
       st.lean *= 1 - ease(6, dt);
       if (st.phaseT >= st.phaseLen) respawn();
@@ -357,9 +395,13 @@
       return Math.min(standAt(Math.min(s, course.finishS - 4)), Math.max(from, q.lo + 0.3)); // never past where he fell
     }
     function respawn() {
-      const s = respawnSpot(), p = course.at(s);
+      let s = respawnSpot(); const after = haz ? Math.max(-1, ...haz.things.map((h) => h.chaser?.() ?? -1)) : -1;
+      if (after >= 0 && s < after + 9) { // whatever chases him has stopped here: he comes back in front of it, on road from which he can carry on
+        s = after + 9; for (; s < course.finishS - 4; s += 0.5) { const q = course.span(s); if (q && s > q[0] + 1.2 && (q[1] - s > 7 || q[1] >= course.length - 1)) break; } s = standAt(Math.min(s, course.finishS - 4));
+      }
+      const p = course.at(s);
       place(s, 0); st.y = p.y; st.h = wrap(p.h); st.speed = 0; st.vy = 0; st.lean = 0; st.crouch = 0; st.air = false; st.airT = 0; st.landT = 10;
-      st.tip = 0; st.charge = 0; st.charging = false; st.invuln = T.invuln; safeS = s; jumped = wobbled = nudged = false; climbV = 0;
+      st.tip = 0; st.charge = 0; st.charging = false; st.invuln = T.invuln; knock.x = knock.z = 0; safeS = s; jumped = wobbled = nudged = false; climbV = 0;
       setPhase('ride'); emit('respawn');
     }
 
@@ -384,6 +426,7 @@
       if (!(dt > 0)) return;
       st.phaseT += dt;
       if (st.phase === 'ready') return;
+      if (haz) haz.step(dt, sim);
       if (st.phase !== 'finish') st.time += dt;
       st.landT += dt;
       if (st.invuln > 0) { // protection never runs out over thin air
@@ -411,8 +454,28 @@
   // It follows the middle of the road, eases off for tight bends, and for each step up or gap picks the smallest
   // charge that clears it, starting to charge so that it lets go just before the edge.
   MC.autopilot = function (sim) {
+    const own = sim.course.map.bot, base = () => MC.autopilot0(sim); if (own) return own(sim, base); base(); if (sim.haz) MC.lookout(sim);
+  };
+  // Would he be hit if he rolled on like this? dTo: where he steers to, pace: speed he aims for.
+  MC.lookout = function (sim) {
+    const { st, course, haz, input } = sim, ap = sim.pilot; if (st.phase !== 'ride') return; const v0 = Math.max(0, st.speed);
+    const risk = (dTo, pace, T0 = 2.1) => { let s = st.s, d = st.d, v = v0; for (let t = 0.05; t < T0; t += 0.07) { v += Math.max(-13 * 0.07, Math.min(6 * 0.07, pace - v)); s += v * 0.07; d += Math.max(-2.6 * 0.07, Math.min(2.6 * 0.07, dTo - d)); if (s > course.length - 1) return 0; const p = course.at(s, d), y = course.isSolid(s) ? p.y : st.y; if (haz.wall(s, d, y, haz.t + t) || haz.hits({ x: p.x, y: Math.max(y, st.air ? st.y + st.vy * t - 10 * t * t : y), z: p.z }, s, haz.t + t, null)) return T0 - t; } return 0; };
+    const W = course.halfW(st.s) - 1.05, spots = [ap.dTo || 0, 0, W * 0.55, -W * 0.55, W, -W]; let best = null;
+    if (st.air) return;
+    for (const pace of [12, 6, 3]) { for (const d of spots) { const r = risk(d, pace); if (r === 0) { best = { d, pace }; break; } if (!best || r < best.r - 0.1) best = { d, pace, r }; } if (best.r === undefined) break; }
+    if (best.r !== undefined) { const r = risk(st.d, 0); if (r < best.r) best = { d: st.d, pace: 0 }; }
+    ap.dTo = best.d; const look = 3 + v0 * 0.4, aim = course.at(Math.min(st.s + look, course.length), best.d), err = wrap(Math.atan2(aim.x - st.x, -(aim.z - st.z)) - st.h); input.lean = clamp((err * 2 * Math.max(v0, 2)) / look / T.yawMax * 1.25, -0.78, 0.78);
+    if (v0 > best.pace + 0.4) { if (!input.up) { input.hold = v0 > best.pace + 2; input.back = v0 > best.pace + 2 ? 0.6 : 0; if (best.pace === 0 && v0 > 0.5) { input.hold = true; input.back = 1; } } } else { input.back = 0; if (best.pace === 0) input.hold = input.up = false; }
+  };
+  // For a level's own bot: roll towards road position s, sideways d, no faster than pace; stop: come to rest there. Returns true once there.
+  MC.steer = function (sim, s, d = 0, pace = 8, stop = false) {
+    const { st, course, input } = sim, left = s - st.s; input.hold = input.up = false; input.lean = 0; input.back = 0; if (st.phase !== 'ride') return false;
+    const look = clamp(left, 2.5, 3 + st.speed * 0.4), aim = course.at(clamp(st.s + look, 0, course.length), st.d + (d - st.d) * Math.min(1, look / Math.max(2.5, left))), err = wrap(Math.atan2(aim.x - st.x, -(aim.z - st.z)) - st.h); input.lean = clamp((err * 2 * Math.max(st.speed, 2)) / look / T.yawMax * 1.25, -0.78, 0.78);
+    const v = stop ? Math.min(pace, Math.sqrt(Math.max(0, left - 0.15) * 7)) : pace; if (st.speed > v + 0.5) { input.hold = true; input.back = 0.8; } else input.hold = st.speed < v && (!stop || left > 0.25); return left < 0.4 && (!stop || Math.abs(st.speed) < 0.6);
+  };
+  MC.autopilot0 = function (sim) {
     const { st, course, ledges, input } = sim, dt = 1 / 120, ap = (sim.pilot = sim.pilot || { want: 0, lift: 0 });
-    input.hold = false; input.up = false; input.lean = 0;
+    input.hold = false; input.up = false; input.lean = 0; input.back = 0;
     if (st.phase !== 'ride') { ap.want = 0; return; }
 
     // steering

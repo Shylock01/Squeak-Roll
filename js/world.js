@@ -44,6 +44,9 @@
     },
   };
 
+  // races through the big bedroom: the room itself is the scenery (roam.js), these are only the colours of road and arches
+  THEMES.bedroom = { env: THEMES.meadow.env, tile: ['#ff9ac2', '#fff0f6'], party: ['#ffe066', '#fffbe0'], kerb: ['#6a5cff', '#ffffff'], wood: ['#ffd06b', '#ffc04a', '#ffda8a'], low: '#c98a4a', stud: '#a8683a', trim: '#ffffff', post: ['#6a5cff', '#ffffff'], beam: '#ffcf3f', flags: ['#ff5a5f', '#ffd23f', '#3fa7ff', '#3ddc97', '#ff8fd0'], sign: '#ff3f6c' };
+
   // ---------- the road ----------
   // outline of one edge from the inside of the kerb outwards, down and under: [distance beyond the edge, height, part]
   const FULL = [[-0.46, -0.01, 'k'], [-0.24, 0.06, 'k'], [-0.03, 0.045, 'k'], [0.08, -0.03, 'k'], [0.12, -0.15, 'k'], [0.07, -0.27, 'k'], [-0.1, -0.3, 's'], [-0.1, -0.95, 's'], [-0.2, -1.05, 'l'], [-1.35, -1.12, 'l']];
@@ -405,11 +408,14 @@
   }
 
   // ---------- put it all together ----------
-  MC.createWorld = function (R, course) {
-    const name = THEMES[course.map.theme] ? course.map.theme : 'meadow', th = THEMES[name], night = name === 'moon', c = course, rnd = MC.rng({ meadow: 11, candy: 23, moon: 37 }[name]);
+  // room: the place the race runs through ({ draw, ambient }), instead of scenery of its own. map.skin changes the road's colours.
+  MC.createWorld = function (R, course, room = null, haz = null) {
+    const name = room ? 'bedroom' : THEMES[course.map.theme] ? course.map.theme : 'meadow', th = { ...THEMES[name], ...course.map.skin, flags: [...(course.map.skin?.flags || []), ...THEMES[name].flags].slice(0, Math.max(5, course.map.skin?.flags?.length || 0)) }, night = name === 'moon', c = course, rnd = MC.rng({ meadow: 11, candy: 23, moon: 37 }[name] || 5);
     const env = { ...th.env }, own = [], keep = (m) => (own.push(m), m), mesh = (g) => keep(R.mesh(g));
     const laid = buildRoad(c, th), road = laid.main.map(mesh), roadFine = laid.fine.map(mesh), roadFar = buildRoad(c, th, true).main.map(mesh);
-    const S = new Stage(c, rnd, GROUND[name]); SCENES[name](S);
+    const S = new Stage(c, rnd, GROUND[name] || (() => -99)), glows = []; if (SCENES[name]) SCENES[name](S);
+    if (course.map.decor) { let n = 0; const add = (fin, g, m, mat) => { if (mat && MC.tagGeom) mat === 'WOOD' ? MC.tagWood(g) : MC.tagGeom(g, MC.MAT[mat]); const p = m || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; S.B.add(fin, g, m, { group: 'M' + Math.floor((p[12] + 200) / 45) + '/' + Math.floor((p[14] + 200) / 45) }); n++; };
+      course.map.decor({ G, M, V, P: MC.props, course: c, haz, rnd, add, prop: (nm, o, m) => { const p = MC.props[nm](o || {}); for (const f of ['matte', 'gloss', 'metal']) if (p[f]) add(f, p[f], m); }, light: (x, y, z, range, color, power = 1, halo = 0) => glows.push({ x, y, z, range, color, power, halo, p: rnd() * 6 }), at: (s, d = 0, up = 0, turn = 0) => { const a = c.at(s, d); return M.mul(M.t(a.x, a.y + up, a.z), M.ry(-a.h - turn)); } }); }
 
     // ----- start and finish -----
     const aS = c.at(c.startS + 11), aF = c.at(c.finishS), wS = aS.halfW + 0.95, wF = aF.halfW + 1.05, place = (a, y = 0) => at(a.x, a.y + y, a.z, -a.h), inFront = (m, y, z, f = 0) => M.mul(m, M.t(0, y, z), M.ry(f)), mS = place(aS), mF = place(aF), party = new Part();
@@ -470,7 +476,7 @@
     }
 
     return {
-      env,
+      env, haz,
       stats: () => ({ tris: Math.round(own.reduce((a, m) => a + m.n / 3, 0)), meshes: own.length, lights: lights.length, dropped: S.dropped.length }),
       draw(r, t) {
         const e = r.cam.eye, F = r.fwd, gap = (m) => Math.hypot(m.ctr[0] - e[0], m.ctr[1] - e[1], m.ctr[2] - e[2]) - m.rad;
@@ -485,11 +491,13 @@
         for (const q of movers) if ((q.x - e[0]) * F[0] + (q.y - e[1]) * F[1] + (q.z - e[2]) * F[2] > -14) at(melt(away(q), q.far), () => q.draw(r, t));
         for (const f of flags) at(melt(away(f), 95), () => r.draw(f.m, M.mul(f.p, M.ry(-f.h - 0.25 + Math.sin(t * 2.3 + f.p0) * 0.3), M.s(1, 1, Math.sin(t * 3 + f.p0) * 1.1)), {}));
         glow(r, t, e, F);
+        for (const l of glows) { const d = Math.hypot(l.x - e[0], l.y - e[1], l.z - e[2]); if (d > 130) continue; const f = 0.95 + 0.05 * Math.sin(t * 2.2 + l.p); r.light(l.x, l.y, l.z, l.range, l.color, l.power, f); if (l.halo) r.sprite(l.x, l.y, l.z, l.halo, l.color, 0.3 * clamp((130 - d) / 30, 0, 1), 0); }
+        if (haz) haz.draw(r, t);
         // dust in the light, petals or flour drift in a box that wraps around the camera
         const cx = e[0] + F[0] * 15, cz = e[2] + F[2] * 15, wrap = (v, o) => ((((v - o) % 30) + 30) % 30) - 15 + o;
         for (let i = 0; i < motes.length; i++) { const q = motes[i], x = wrap(q[0] + t * 0.5 + Math.sin(t * 0.7 + q[3]) * 0.8, cx), z = wrap(q[2] + Math.cos(t * 0.6 + q[3]) * 0.8, cz), y = e[1] - 4.5 + ((q[1] + (night ? 0 : 9 - ((t * 0.35) % 9))) % 9) + Math.sin(t + q[3]) * 0.3; const mf = clamp((Math.hypot(x - e[0], z - e[2]) - 9) / 4, 0, 1) * clamp((15 - Math.max(Math.abs(x - cx), Math.abs(z - cz))) / 3, 0, 1); if (mf <= 0) continue; r.fade = mf; r.sprite(x, y, z, night ? 0.1 : name === 'candy' ? 0.07 : 0.09 + q[4] * 0.05, moteCol[i % 3], night ? 0.35 + 0.35 * Math.sin(t * 1.6 + q[3] * 5) : 0.8, night ? 0 : 3, t * 0.8 + q[3]); } r.fade = 1;
       },
-      dispose(r) { for (const m of own.splice(0)) { if (m.shared) m.tex = null; r.free(m); } },
+      dispose(r) { haz?.dispose(); for (const m of own.splice(0)) { if (m.shared) m.tex = null; r.free(m); } },
     };
   };
   const FLOORGLOW = (name) => (name === 'moon' ? -46 : name === 'candy' ? -16 : -20);
