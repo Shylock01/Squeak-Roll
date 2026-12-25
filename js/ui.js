@@ -241,7 +241,7 @@
     const viewRow = el('div', 'tabs sides views', viewBtns); viewRow.setAttribute('role', 'radiogroup'); viewRow.setAttribute('aria-label', 'Camera distance');
     const viewOpt = el('div', '', [el('h3', '', 'Free Roam camera'), viewRow]);
     const sideRow = el('div', 'tabs sides', sideBtns), setDone = btn('big green', label('Done'), () => openSet(false)); sideRow.setAttribute('role', 'radiogroup'); sideRow.setAttribute('aria-label', 'Thumbstick side');
-    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('div', 'opts', [gfxOpt, viewOpt, el('div', '', [el('h3', '', 'Thumbstick side'), sideRow, el('p', '', 'The other buttons go on the opposite side. Upright, the stick stays in the middle.')])]), setDone]));
+    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('div', 'opts', [gfxOpt, viewOpt, el('div', '', [el('h3', '', 'Thumbstick side'), sideRow, el('p', '', 'The other buttons go on the opposite side. Upright, the stick stays in the middle.')])]), setDone, el('p', 'credit', 'Instrument recordings: VCSL (CC0) and FluidR3 GM by Frank Wen (CC BY 3.0)')]));
     dialog(setEl, 'Settings'); setEl.hidden = true; setSide(side);
     function openSet(on) { // from the main menu or the pause sheet
       const menu = now === 'menu'; viewOpt.hidden = !roaming && !menu; // races have one fixed view

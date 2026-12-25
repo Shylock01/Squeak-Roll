@@ -1,31 +1,8 @@
-// audio.js: every sound and both tunes, synthesised with WebAudio. Nothing here ever throws: with no audio the game is just silent.
+// audio.js: every sound effect, and who plays when. The band is js/band.js, the songs are js/songs*.js. All synthesised with WebAudio. Nothing here ever throws: with no audio the game is just silent.
 (function () {
   const MC = (globalThis.MC = globalThis.MC || {});
   const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-
-  // ---------- the tunes (original). One line per bar, eight eighth-notes; 0 is a rest; numbers are MIDI notes. ----------
-  const RACE = {
-    bpm: 128, swing: 0.12, bars: 32,
-    chords: [ // bass root, then the chord plucked on the off-beats
-      [48, 64, 67, 72], [45, 64, 67, 73], [50, 65, 69, 74], [43, 62, 67, 71], [52, 64, 67, 71], [45, 64, 69, 72], [50, 66, 69, 72], [43, 65, 67, 71],
-      [41, 65, 69, 72], [43, 62, 67, 71], [40, 64, 67, 71], [45, 64, 69, 72], [41, 65, 69, 72], [41, 65, 68, 72], [48, 64, 67, 72], [43, 65, 67, 71],
-    ],
-    lead: [
-      [76, 0, 79, 0, 81, 79, 76, 0], [73, 76, 81, 0, 79, 0, 76, 0], [74, 0, 77, 0, 79, 77, 74, 0], [0, 71, 74, 77, 0, 76, 74, 0],
-      [71, 0, 76, 0, 79, 0, 78, 79], [81, 0, 79, 76, 0, 72, 0, 74], [78, 0, 74, 78, 81, 0, 78, 0], [79, 0, 0, 74, 76, 77, 79, 0],
-      [81, 0, 0, 84, 0, 81, 77, 0], [83, 0, 0, 79, 0, 74, 79, 0], [79, 0, 76, 0, 71, 76, 79, 0], [84, 83, 81, 0, 76, 0, 0, 0],
-      [77, 0, 81, 0, 84, 0, 81, 77], [80, 0, 77, 0, 72, 0, 77, 80], [79, 0, 76, 72, 0, 76, 79, 84], [83, 0, 79, 0, 77, 74, 71, 0],
-    ],
-  };
-  const MENU = {
-    bpm: 92, swing: 0.2, bars: 16,
-    chords: [[48, 64, 67, 71], [45, 64, 67, 72], [50, 65, 69, 72], [43, 64, 67, 71], [40, 62, 67, 71], [45, 64, 67, 72], [41, 64, 69, 72], [43, 62, 65, 71]],
-    lead: [
-      [79, 0, 0, 76, 0, 0, 74, 0], [72, 0, 0, 0, 0, 76, 0, 0], [77, 0, 0, 74, 0, 0, 72, 0], [71, 0, 0, 0, 0, 0, 67, 0], [0, 0, 71, 0, 74, 0, 79, 0], [76, 0, 0, 0, 72, 0, 0, 0], [0, 0, 69, 0, 72, 0, 76, 0], [74, 0, 0, 0, 0, 0, 0, 0],
-      [0, 0, 84, 0, 0, 79, 0, 0], [81, 0, 0, 79, 0, 0, 0, 0], [0, 0, 81, 0, 0, 77, 0, 0], [79, 0, 0, 76, 0, 0, 74, 0], [79, 0, 83, 0, 0, 0, 79, 0], [81, 0, 0, 0, 76, 0, 0, 0], [77, 0, 76, 0, 72, 0, 69, 0], [71, 0, 74, 0, 79, 0, 0, 0],
-    ],
-  };
 
   MC.createAudio = function () {
     let ctx = null, dead = false, muted = false, master, sfx, tunes, noiseBuf, rollN = null, wokenAt = -9;
@@ -38,7 +15,7 @@
       master = ctx.createGain(); master.gain.value = muted ? 0 : 1;
       const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.14;
       const trim = ctx.createGain(); trim.gain.value = 1; // the compressor adds make-up gain: keep clear of full scale
-      sfx = ctx.createGain(); sfx.gain.value = 0.85; tunes = ctx.createGain(); tunes.gain.value = 0.3;
+      sfx = ctx.createGain(); sfx.gain.value = 0.85; tunes = ctx.createGain(); tunes.gain.value = LOUD;
       sfx.connect(lim); tunes.connect(lim); lim.connect(trim); trim.connect(master); master.connect(ctx.destination);
       const n = ctx.sampleRate * 2; noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     }
@@ -116,42 +93,24 @@
     };
 
     // ---------- music: a look-ahead timer books notes a little early, so a busy frame cannot trip the beat ----------
-    function book(s, step, t, len) {
-      const bar = Math.floor(step / 8) % s.def.bars, e = step % 8, B = s.bus;
-      const ch = s.def.chords[bar % s.def.chords.length], ld = s.def.lead[bar % s.def.lead.length][e];
-      if (s.name === 'race') {
-        const again = bar >= 16; // the second time round the lead is plucked, with sparkle above it
-        if (ld) { if (!again) { marimba(t, ld, 0.3, B, 0.36); pluck(t, ld, 0.1, B, 0.2); } else { pluck(t, ld, 0.33, B, 0.3); if (e % 4 === 0) marimba(t, ld + 12, 0.07, B, 0.3); } }
-        const bass = [0, null, 7, 12, 0, null, 7, bar % 4 === 3 ? 11 : 12][e]; // springy: root, fifth, octave
-        if (bass !== null) tone({ t, f: hz(ch[0] - 12 + (bass === 11 ? 11 : bass)) , type: 'triangle', v: e % 4 ? 0.3 : 0.42, dur: len * (e % 4 ? 0.8 : 1.5), lp: [900, 260], to: B });
-        if (e % 2) for (let i = 1; i < 4; i++) pluck(t, ch[i], 0.085, B, 0.11);
-        if (again && e === 6 && bar % 2) marimba(t + len / 2, ch[3] + 12, 0.08, B, 0.25);
-        if (e === 0 || e === 4 || (e === 7 && bar % 4 === 3)) tone({ t, f: [[0, 125], [0.09, 46]], v: 0.5, dur: 0.15, to: B });
-        if (e === 2 || e === 6) { hiss({ t, f: 1900, q: 0.8, v: 0.2, dur: 0.1, to: B }); tone({ t, f: 330, type: 'triangle', v: 0.1, dur: 0.06, to: B }); }
-        hiss({ t, f: 7600, type: 'highpass', v: e % 2 ? 0.085 : 0.045, dur: 0.045, to: B });
-        if (bar % 8 === 7 && e >= 5) tone({ t, f: [[0, 900 + e * 60], [0.03, 820 + e * 60]], type: 'triangle', v: 0.14, dur: 0.08, to: B });
-      } else {
-        if (ld) { marimba(t, ld, 0.34, B, 0.95); tone({ t: t + len * 1.5, f: hz(ld), v: 0.07, dur: 0.6, to: B }); } // a quiet echo
-        if (e === 0) for (let i = 1; i < 4; i++) tone({ t, f: hz(ch[i]), type: 'triangle', v: 0.085, a: 0.18, hold: len * 3, dur: len * 7.6, lp: [1500, 700], to: B });
-        if (e === 0 || e === 3 || e === 5) tone({ t, f: hz(ch[0] - (e === 5 ? 5 : 0)), v: e ? 0.24 : 0.36, dur: len * 1.9, a: 0.01, to: B });
-        if (e === 2 || e === 6) { hiss({ t, f: 3400, q: 0.9, v: 0.06, dur: 0.07, to: B }); pluck(t, ch[1 + ((bar + e) % 3)] + 12, 0.07, B, 0.3); }
-        if (e % 2) hiss({ t, f: 8200, type: 'highpass', v: 0.03, dur: 0.04, to: B });
-      }
-    }
+    const LOUD = 0.42; let band = null, turn = 0, starting = null;
     function pump() {
-      if (!song || !ctx || ctx.state !== 'running') return;
-      const len = 30 / song.def.bpm; if (song.at < ctx.currentTime) song.at = ctx.currentTime + 0.05; // after a long stall carry on, do not catch up
-      while (song.at < ctx.currentTime + 0.4) { if (!muted) book(song, song.step, song.at + (song.step % 2 ? len * song.def.swing : 0), len); song.step++; song.at += len; }
+      if (!song || song.def.led || !ctx || ctx.state !== 'running') return;
+      if (song.at < ctx.currentTime) song.at = ctx.currentTime + 0.05; // after a long stall carry on, do not catch up
+      song.book(ctx.currentTime + 0.45, muted);
     }
-    function playSong(name) {
-      if (song && song.name === name) return;
-      if (song) { const old = song.bus, t = ctx.currentTime; old.gain.cancelScheduledValues(t); old.gain.setValueAtTime(old.gain.value, t); old.gain.linearRampToValueAtTime(0, t + 0.45); setTimeout(() => { try { old.disconnect(); } catch (e) { /* gone */ } }, 1500); song = null; }
-      if (!name) { clearInterval(timer); timer = 0; return; }
-      const bus = ctx.createGain(), t = ctx.currentTime; bus.gain.setValueAtTime(0.0001, t); bus.gain.linearRampToValueAtTime(1, t + 0.35); bus.connect(tunes);
-      song = { name, def: name === 'race' ? RACE : MENU, bus, step: 0, at: t + 0.12 };
-      if (!timer) timer = setInterval(safe(pump), 90); pump();
+    // full: 0 the song's quiet mix (race map) .. 1 the whole band. The same song simply goes on; `again` starts it from the top
+    function playSong(id, full, again) {
+      if (song && song.def.id === id && !again) { song.level(full); return; } if (!song && starting === id && id && !again) return; // already on its way
+      if (song) { song.stop(again ? 0.15 : 0.45); song = null; }
+      starting = id; const mine = ++turn; if (!id) { clearInterval(timer); timer = 0; return; }
+      band = band || MC.createBand(ctx, tunes); const def = MC.SONGS[id], room = MC.SONGS[id.replace(/-\d+$/, '')] || def;
+      const begin = safe(() => { if (mine !== turn || song) return; band.keep([MC.SONGS.menu, room, def]); song = band.open(def, want ? want.full : full); song.at = ctx.currentTime + 0.18; if (!timer) timer = setInterval(safe(pump), 90); pump(); });
+      if (band.real(def)) { begin(); return; }
+      // the recorded instruments are on their way: better a moment of silence than the electronic ones; those only stand in when something does not load
+      band.load(def).then(begin, begin); setTimeout(begin, def.led ? 3000 : 9000);
     }
-    const duck = (len) => { const g = tunes.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.06, t, 0.05); g.setTargetAtTime(0.3, t + len, 0.35); };
+    const duck = (len) => { const g = tunes.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(LOUD * 0.2, t, 0.05); g.setTargetAtTime(LOUD, t + len, 0.35); };
 
     function startRoll() {
       const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter(), g = ctx.createGain(), am = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
@@ -164,7 +123,7 @@
     const unlock = safe(() => {
       if (!ctx) { build(); if (!ctx) return; const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(); } // iOS wants a sound inside the first tap
       if (ctx.state !== 'running' && !document.hidden) { wokenAt = performance.now(); wake(); }
-      if (want && !(song && song.name === want)) playSong(want);
+      if (want && !(song && song.def.id === want.id) && !(turn && starting === want.id)) playSong(want.id, want.full);
     });
     // The first touch anywhere is enough to start the music asked for earlier.
     if (typeof document !== 'undefined') {
@@ -174,21 +133,16 @@
     }
 
     // ---------- the band of a beat race: one call per eighth note or drum beat, booked `ahead` seconds before it sounds ----------
-    const RIFF = { root: [45, 41, 48, 43, 45, 41, 48, 40], third: [60, 57, 64, 59, 60, 57, 64, 56], lead: [[69, 0, 72, 0, 74, 72, 69, 0], [72, 0, 69, 67, 0, 69, 72, 0], [76, 0, 74, 72, 0, 74, 76, 0], [74, 0, 71, 0, 67, 71, 74, 0], [69, 72, 76, 0, 81, 0, 79, 76], [77, 0, 76, 72, 0, 69, 72, 0], [79, 0, 76, 79, 0, 76, 74, 72], [71, 74, 76, 0, 80, 0, 76, 0]] };
-    const band = safe((o, ahead) => {
+    const beat = safe((o, ahead) => {
       if (!ctx) return; const t = ctx.currentTime + Math.max(0.005, ahead), to = sfx;
       if (o.drum) { // the big drums he runs about on
         const D = [(k) => { tone({ t, f: [[0, 150 * k], [0.05, 88 * k], [0.3, 58 * k]], v: 0.62, dur: 0.4, to }); hiss({ t, f: 500, q: 0.6, v: 0.2, dur: 0.06, type: 'lowpass', to }); }, () => { tone({ t, f: [[0, 260], [0.05, 180]], type: 'triangle', v: 0.36, dur: 0.16, to }); hiss({ t, f: 2600, q: 0.5, v: 0.34, dur: 0.17, to }); }, () => { tone({ t, f: [[0, 330], [0.06, 215], [0.25, 170]], v: 0.5, dur: 0.3, to }); hiss({ t, f: 900, q: 0.6, v: 0.16, dur: 0.05, to }); }];
         for (const l of o.drum) D[l](1); if (o.all) { hiss({ t, f: 6500, f1: 3800, q: 0.4, v: 0.3, dur: 1.1, type: 'highpass', to }); tone({ t, f: [[0, 120], [0.08, 52]], v: 0.6, dur: 0.35, to }); } return;
       }
-      const q = o.q, k = q.k, b = q.bar % 8, e = q.e, p = q.intro ? 0 : q.part, up = p >= 5 ? 1 : 0; if (q.intro) { if (k % 2 === 0) { tone({ t, f: k ? 1150 : 1500, type: 'square', v: 0.07, dur: 0.05, lp: [5000, 2500], to }); hiss({ t, f: 5000, q: 2, v: 0.12, dur: 0.03, to }); } return; }
-      hiss({ t, f: k % 2 ? 8200 : 6800, q: 0.7, v: (k % 2 ? 0.045 : 0.075) + p * 0.004, dur: k % 4 === 2 && p > 2 ? 0.13 : 0.04, type: 'highpass', to: tunes }); if (k % 4 === 0) tone({ t, f: [[0, 105], [0.07, 48]], v: 0.55, dur: 0.16, to: tunes });
-      const r = RIFF.root[b], bass = [1, 0, 1, 1, 1, 0, 1, 1][k] || p > 3; if (bass) tone({ t, f: hz(r - 12 + (k === 7 && p > 2 ? 12 : 0)), type: 'sawtooth', v: 0.5, dur: e * 0.92, lp: [900, 260], q: 3, to: tunes });
-      if (p >= 2 && (p > 4 ? k !== 1 && k !== 5 : k === 0 || k === 3 || k === 6)) for (const n of [r, r + 7, RIFF.third[b]]) tone({ t, f: hz(n + (n < 52 ? 12 : 0)), type: 'sawtooth', v: 0.17, dur: k === 0 ? e * 1.9 : e * 0.8, lp: [2600, 900], q: 1.4, to: tunes }); // the guitar
-      const n = RIFF.lead[b][k]; if (n && p >= 1) { tone({ t, f: hz(n + 12 * up * (b > 3 ? 1 : 0)), type: 'square', v: 0.13 + 0.01 * p, dur: e * 1.5, a: 0.006, vib: [6, 4], lp: [3800, 1500], to: tunes }); if (p >= 6) tone({ t, f: hz(n - 5), type: 'square', v: 0.07, dur: e * 1.2, lp: [3000, 1200], to: tunes }); }
+      if (song && song.def.led && !muted) { const q = o.q, i = (q.bar * 8 + q.k) * 2; song.play(i, t, q.e / 2); song.play(i + 1, t + q.e / 2, q.e / 2); }
     });
     return {
-      band,
+      band: beat,
       unlock,
       mute(on) { muted = !!on; try { if (ctx) { const g = master.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(muted ? 0 : 1, t); } } catch (e) { /* silent anyway */ } },
       play: safe((name, value) => {
@@ -202,7 +156,10 @@
         }
         FX[name](t, typeof value === 'number' && isFinite(value) ? value : undefined, to);
       }),
-      music: safe((name) => { want = name === 'menu' || name === 'race' ? name : null; /* null: silence, a race with a band of its own */ if (ctx) playSong(want); }),
+      // which song: 'menu', a room's id or a key race's id (MC.SONGS); null = silence
+      music: safe((id, full = 1, again = false) => { if (id && !MC.SONGS[id]) id = 'bedroom'; want = id ? { id, full } : null; if (ctx) playSong(id, full, again); }),
+      // fetch the instruments of these songs ahead of time, one song after the other
+      ready: (ids) => { (async () => { for (const id of ids) if (MC.SONGS[id]) try { await MC.fetchSong(id); if (band) await band.load(MC.SONGS[id]); } catch (e) { /* later, then */ } })(); },
       roll: safe((speed, ground) => {
         if (!ctx) return; const k = ground ? clamp(speed || 0, 0, 1) : 0;
         if (!rollN) { if (k < 0.02) return; startRoll(); }

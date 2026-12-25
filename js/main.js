@@ -120,11 +120,13 @@
   const canFull = () => !!document.fullscreenEnabled && !matchMedia('(display-mode: fullscreen)').matches || !!document.fullscreenElement;
   function full(on) { try { if (on && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' })?.catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen()?.catch(() => {}); } catch { /* not allowed here */ } }
   document.addEventListener('fullscreenchange', () => { R.resize(); ui.setFull(!!document.fullscreenElement); if (!document.fullscreenElement && (mode === 'race' || mode === 'count')) pause(); });
+  // a key race has a song of its own (MC.SONGS under its level id); every other race, the map and Free Roam share the room's song
+  const songOf = (m) => (MC.SONGS[m.id] ? m.id : m.theme);
   function start(id, brief = false) { // brief: a side race first says how it is won
     audio.unlock(); load(id); prize = null;
     ui.hint(null); hintName = null; held = steered = jumped = 0;
-    if (roam) { sim.go(); go('race'); ui.screen('race'); audio.play('go'); audio.music('race'); ui.tally(count(), roam.crumbs.length); return; }
-    audio.music(map.drums ? null : 'race'); ui.hearts(null); if (brief && map.how) { go('brief'); ui.screen('brief'); ui.brief({ name: map.name, key: map.key, ...map.how }); return; }
+    if (roam) { sim.go(); go('race'); ui.screen('race'); audio.play('go'); audio.music(map.id, 0.6); ui.tally(count(), roam.crumbs.length); return; }
+    audio.music(songOf(map), 1, !!MC.SONGS[map.id]); ui.hearts(null); if (brief && map.how) { go('brief'); ui.screen('brief'); ui.brief({ name: map.name, key: map.key, ...map.how }); return; }
     set();
   }
   const set = () => { go('count'); countN = 4; if (map.foot) ui.foot(true, !!map.drums); ui.screen('count'); };
@@ -132,7 +134,7 @@
   // ---------- the map of a theme ----------
   function openAtlas(id, at) {
     at = at || (pending[0] ? map.id : nextOf(id).id); load('roam:' + id); /* what is behind the menu too */ const T = MC.themes.find((q) => q.id === id); if (!atlas || atlasId !== id) { atlas?.dispose(); atlas = MC.createAtlas(T, has, { pick: (q) => { audio.unlock(); choose(q); }, look: () => MC.FURS.find((f) => f.id === actor.look.fur) || MC.FURS[0] }); atlasId = id; }
-    atlas.place(at); if (pending.length) atlas.reveal(pending); pending = []; pick = atlas.cur; prize = null; cam.ready = false; go('atlas'); ui.mount(atlas.el); atlas.choose(pick); atlas.paint(); ui.meter(null); ui.hint(null); ui.screen('atlas'); showPick(); audio.music('menu'); audio.roll(0, false);
+    atlas.place(at); if (pending.length) atlas.reveal(pending); pending = []; pick = atlas.cur; prize = null; cam.ready = false; go('atlas'); ui.mount(atlas.el); atlas.choose(pick); atlas.paint(); ui.meter(null); ui.hint(null); ui.screen('atlas'); showPick(); audio.music(id, 0); setTimeout(() => audio.ready([...MC.levelsOf(id)].filter((q) => isOpen(q)).map((q) => q.id)), 2500); audio.roll(0, false);
   }
   function showPick() {
     const m = pick.m, n = atlas.need(pick), L = MC.levelsOf(atlasId);
@@ -270,12 +272,12 @@
     coached = true; store.set('coached', true);
     ui.hint(null); ui.meter(null); audio.roll(0, false); if (isBest) audio.play('best');
     go('finish'); ui.over(); const m = map.medals || {}, medal = time <= m.gold ? 'gold' : time <= m.silver ? 'silver' : time <= m.bronze ? 'bronze' : null;
-    result = { map, time, best: Math.min(time, old ?? time), isBest, falls, medal, key: first ? map.key : null, opens: pending.length, all: T && first && MC.levelsOf(T.id).every((m) => has(m.id)) }; prize = result.key; if (prize) { audio.play('key'); }
+    result = { map, time, best: Math.min(time, old ?? time), isBest, falls, medal, key: first ? map.key : null, opens: pending.length, all: T && first && MC.levelsOf(T.id).every((m) => has(m.id)) }; prize = result.key; if (prize) { audio.play('key'); } audio.music(map.theme, 0);
     const a = course.at(course.finishS + 5);
     for (let i = 0; i < 90; i++) dots.push({ x: a.x + (Math.random() - 0.5) * 9, y: a.y + 5 + Math.random() * 5, z: a.z + (Math.random() - 0.5) * 9, vx: (Math.random() - 0.5) * 2, vy: 1.5 * Math.random(), vz: (Math.random() - 0.5) * 2, g: 1.6, life: 4, max: 4, size: 0.13, color: PARTY[i % PARTY.length], shape: 4, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 9 });
   }
   // a race that can be lost (the vacuum caught him, a marble was first): it ends here and now, he is sad, and only a new start helps
-  function lose(q) { if (mode !== 'race') return; ui.hint(null); ui.meter(null); audio.roll(0, false); buzz([40, 40, 90]); go('finish'); ui.over(); audio.play('lose'); prize = null; result = { map, lost: true, ...q }; }
+  function lose(q) { if (mode !== 'race') return; ui.hint(null); ui.meter(null); audio.roll(0, false); buzz([40, 40, 90]); go('finish'); ui.over(); audio.play('lose'); audio.music(null); prize = null; result = { map, lost: true, ...q }; }
   let result = null;
   const PARTY = ['#ff5a5f', '#ffd23f', '#3ddc97', '#3fa7ff', '#ff8fd0', '#ffffff'];
 
@@ -434,6 +436,7 @@
   canvas.addEventListener('webglcontextrestored', () => location.reload());
 
   // ---------- go ----------
+  setTimeout(() => audio.ready(['menu', ...MC.themes.map((q) => q.id)]), 400);
   load(real(picked())); ui.screen('menu'); audio.music('menu'); $('loading')?.remove();
   addEventListener('resize', () => R.resize());
   if (/[#&]test/.test(location.hash)) MC.test = { best, opened, openAtlas, choose, back, get atlas() { return atlas; }, get place() { return place; }, get haz() { return haz; }, tick, start, menu, R, get sim() { return sim; }, get course() { return course; }, get roam() { return roam; }, found, cam, get mode() { return mode; }, actor, custom, dress, get world() { return world; }, set coached(v) { coached = v; } };
