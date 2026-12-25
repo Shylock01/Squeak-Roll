@@ -7,8 +7,7 @@
   MC.maps = MC.maps || [];
   MC.themes = [
     // the race map of a room is drawn in js/drawn-<id>.js
-    { id: 'bedroom', name: 'The Big Bedroom', room: true, blurb: 'Ten races through a giant bedroom. The side races hide four keys!' },
-    { id: 'classic', name: 'The First Three', maps: ['meadow', 'candy', 'moon'] },
+    { id: 'bedroom', name: 'The Big Bedroom', room: true, blurb: 'Ten races, four keys and a whole room to explore!' },
   ];
   MC.level = function (m) {
     const c = MC.buildCourse(m), gold = m.par || (c.length / 12) * 1.25; m.finishS = c.length - RUN_OUT; m.medals = { gold: half(gold), silver: half(gold * 1.3), bronze: half(gold * 1.7) }; m.length = c.length;

@@ -41,9 +41,8 @@
     store.set('map', map.id); course = MC.buildCourse(map); course.map = map; if (T) room(T.id); if (T || map.hazards) haz = MC.createHazards(course, map.hazards || []);
     world = MC.createWorld(R, course, T ? place : null, haz); reset();
   }
-  let caughtT = 0; // s until a race with one life starts over
   function reset() {
-    here = ''; caughtT = 0;
+    here = '';
     if (roam) { sim = MC.createRoamSim(roam); for (const c of roam.crumbs) if (found.has(c.id)) sim.collected.add(c.id); } else sim = MC.createSim(course, haz, themeOf(map) ? (x, z, y) => { const g = place.collider.ground(x, z, y); return g ? g.y : -99; } : null);
     dots.length = 0; acc = 0; cam.ready = false; press = null; ui?.meter(null); ui?.pad(null); ui?.foot(false); ui?.act(null); look = null;
   }
@@ -80,9 +79,9 @@
     if (drop > 80) press.y0 = press.y - 80;
     knob();
   }
-  const afoot = () => !!roam && /walk|climb|stun/.test(sim.st.phase); let look = null;
+  const afoot = () => /walk|climb|stun/.test(sim.st.phase) || !!(map && map.foot && (mode === 'race' || mode === 'count')); let look = null;
   // on foot the stick is an ordinary one: from the middle of the circle, any direction, further is faster
-  const stick = () => { const k = press.r * 0.72; let x = (press.x - press.cx) / k, y = (press.cy - press.y) / k; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } return [x, y]; };
+  const stick = () => { const k = press.r * 0.72; if (course?.drums) return [clamp((press.x - press.cx) / k, -1, 1), 0]; /* left and right only */ let x = (press.x - press.cx) / k, y = (press.cy - press.y) / k; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } return [x, y]; };
   function knob() { if (!press) return ui.pad(null); if (press.foot) { const [x, y] = stick(); return ui.pad({ x: x * (press.r - 16), y: -y * (press.r - 16) }); } if (press.back) backed = true; let x = press.x - press.x0, y = press.y - press.y0; /* the knob stays inside the drop: a circle that narrows towards its tip */ const k = clamp(-y / 66, 0, 1), cy = -66 * k, m = lerp(press.r - 14, 12, k), l = Math.hypot(x, y - cy); if (l > m) { x *= m / l; y = cy + ((y - cy) * m) / l; } ui.pad({ x, y, back: press.back > 0 }); }
   const lift = (e) => { if (orbit && e.pointerId === orbit.id) orbit = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press = null; knob(); } };
   const cancel = (e) => { orbit = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press.up = false; writeInput(); sim.step(STEP); press = null; knob(); } }; // a system gesture must not fire a jump
@@ -94,7 +93,7 @@
   addEventListener('contextmenu', (e) => e.preventDefault());
   // keyboard, for playing on a computer: arrows to lean, Up or W to roll, Space to charge
   const keys = new Set(); let kLean = 0, kUp = false;
-  addEventListener('keydown', (e) => { if (mode !== 'race' && mode !== 'count') return; if (/^(Arrow|Space|Key[WASD])/.test(e.code)) { keys.add(e.code); e.preventDefault(); } if (e.code === 'Escape' && mode === 'race') pause(); if (roam && mode === 'race' && !e.repeat) { if (e.code === 'KeyE') sim.tap('act'); if (e.code === 'Space' && afoot()) sim.tap('jump'); } });
+  addEventListener('keydown', (e) => { if (mode !== 'race' && mode !== 'count') return; if (/^(Arrow|Space|Key[WASD])/.test(e.code)) { keys.add(e.code); e.preventDefault(); } if (e.code === 'Escape' && mode === 'race') pause(); if (roam && mode === 'race' && !e.repeat) { if (e.code === 'KeyE') sim.tap('act'); if (e.code === 'Space' && afoot()) sim.tap('jump'); } if (map?.foot && mode === 'race' && !e.repeat && e.code === 'Space') sim.tap('jump'); });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
 
@@ -121,25 +120,27 @@
   const canFull = () => !!document.fullscreenEnabled && !matchMedia('(display-mode: fullscreen)').matches || !!document.fullscreenElement;
   function full(on) { try { if (on && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' })?.catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen()?.catch(() => {}); } catch { /* not allowed here */ } }
   document.addEventListener('fullscreenchange', () => { R.resize(); ui.setFull(!!document.fullscreenElement); if (!document.fullscreenElement && (mode === 'race' || mode === 'count')) pause(); });
-  function start(id) {
+  function start(id, brief = false) { // brief: a side race first says how it is won
     audio.unlock(); load(id); prize = null;
     ui.hint(null); hintName = null; held = steered = jumped = 0;
     if (roam) { sim.go(); go('race'); ui.screen('race'); audio.play('go'); audio.music('race'); ui.tally(count(), roam.crumbs.length); return; }
-    go('count'); countN = 4; ui.screen('count'); audio.music('race');
+    audio.music(map.drums ? null : 'race'); ui.hearts(null); if (brief && map.how) { go('brief'); ui.screen('brief'); ui.brief({ name: map.name, key: map.key, ...map.how }); return; }
+    set();
   }
+  const set = () => { go('count'); countN = 4; if (map.foot) ui.foot(true, !!map.drums); ui.screen('count'); };
   const count = (id = placeId) => [...found].filter((q) => q.startsWith(id + ':')).length;
   // ---------- the map of a theme ----------
   function openAtlas(id, at) {
-    if (!themeOf(map) || map.theme !== id) load(nextOf(id).id); else reset(); room(id); const T = MC.themes.find((q) => q.id === id); if (!atlas || atlasId !== id) { atlas?.dispose(); atlas = MC.createAtlas(T, has, { pick: (q) => { audio.unlock(); choose(q); }, look: () => MC.FURS.find((f) => f.id === actor.look.fur) || MC.FURS[0] }); atlasId = id; }
-    atlas.place(at || (pending[0] ? map.id : nextOf(id).id)); if (pending.length) atlas.reveal(pending); pending = []; pick = atlas.cur; prize = null; cam.ready = false; go('atlas'); ui.mount(atlas.el); atlas.choose(pick); atlas.paint(); ui.meter(null); ui.hint(null); ui.screen('atlas'); showPick(); audio.music('menu'); audio.roll(0, false);
+    at = at || (pending[0] ? map.id : nextOf(id).id); load('roam:' + id); /* what is behind the menu too */ const T = MC.themes.find((q) => q.id === id); if (!atlas || atlasId !== id) { atlas?.dispose(); atlas = MC.createAtlas(T, has, { pick: (q) => { audio.unlock(); choose(q); }, look: () => MC.FURS.find((f) => f.id === actor.look.fur) || MC.FURS[0] }); atlasId = id; }
+    atlas.place(at); if (pending.length) atlas.reveal(pending); pending = []; pick = atlas.cur; prize = null; cam.ready = false; go('atlas'); ui.mount(atlas.el); atlas.choose(pick); atlas.paint(); ui.meter(null); ui.hint(null); ui.screen('atlas'); showPick(); audio.music('menu'); audio.roll(0, false);
   }
   function showPick() {
     const m = pick.m, n = atlas.need(pick), L = MC.levelsOf(atlasId);
-    ui.atlas({ title: MC.themes.find((q) => q.id === atlasId).name, done: L.filter((q) => has(q.id)).length, of: L.length, keys: L.filter((q) => q.key).map((q) => ({ id: q.key, have: has(q.id) })), map: m, best: best[m.id] ?? null, lock: atlas.open(pick) ? null : `Finish ${n.m.name} first`, i: pick.i, count: atlas.nodes.length });
+    ui.atlas({ title: MC.themes.find((q) => q.id === atlasId).name, done: L.filter((q) => has(q.id)).length, of: L.length, keys: L.filter((q) => q.key).map((q) => ({ id: q.key, have: has(q.id) })), map: m, best: best[m.id] ?? null, crumbs: m.roam ? `${count(atlasId)} / ${MC.ROOMS[atlasId].crumbs}` : null, lock: atlas.open(pick) ? null : `Finish ${n.m.name} first`, i: pick.i, count: atlas.nodes.length });
   }
   function choose(q) { if (!q) return; audio.play('tap'); pick = q; atlas.choose(q); if (atlas.open(q)) atlas.go(q); else atlas.seek(q); showPick(); }
-  function back() { const T = themeOf(map); if (T && mode !== 'atlas') openAtlas(T.id, map.id); else menu(); }
-  function menu() { if (mode !== 'custom') reset(); cam.a = cam.show = 2.6; go('menu'); ui.meter(null); ui.hint(null); ui.screen('menu'); audio.music('menu'); audio.roll(0, false); }
+  function back() { const T = themeOf(map); if (mode === 'atlas' || mode === 'custom' || !(T || roam)) menu(); else openAtlas(T ? T.id : map.id, roam ? map.at : map.id); } // from a race or Free Roam to the map of its room, standing where he was
+  function menu() { if (mode !== 'custom') load(real(picked())); cam.a = cam.show = 2.6; go('menu'); ui.meter(null); ui.hint(null); ui.screen('menu'); audio.music('menu'); audio.roll(0, false); }
   // customize screen: the camera shows off the part being changed
   function custom(tab) { if (mode !== 'custom') go('custom'); cam.turn = 0; cam.show = tab === 'wheel' ? 1.75 : tab === 'acc' && actor.look.acc === 'cape' ? 0.75 : 2.6; ui.screen('custom'); }
   function dress(part, id) { actor.setLook({ [part]: id }); store.set('look', { fur: actor.look.fur, acc: actor.look.acc, wheel: actor.look.wheel }); custom(part); for (let i = 0; i < 10; i++) { const st = sim.st; spark(st.x, st.y + (part === 'wheel' ? 0.9 : 2.3), st.z, 2.6, ['#ffffff', '#fff2a8', '#ffd23f'], 1); } }
@@ -160,20 +161,22 @@
   let pausedFrom = 'race';
   let wanted = null; // map picked in the carousel, loaded on the next frame
   function resume() { if (mode !== 'pause') return; if (pausedFrom === 'count') { countN = 4; go('count'); ui.screen('count'); } else { go('race'); ui.screen('race'); } }
-  const real = (id) => (id.startsWith('theme:') ? nextOf(id.slice(6)).id : id); // the race behind the menu for a theme's card
+  const real = (id) => (id.startsWith('theme:') && MC.ROOMS[id.slice(6)] ? 'roam:' + id.slice(6) : id); // behind the menu: the same view of the room for its races and for Free Roam
+  const picked = () => { /* the room whose card is in the middle */ const p = store.get('pick', ''), L = allThemes().map((q) => 'theme:' + q.id); return L.includes(p) ? p : L[0]; };
   const ui = MC.createUI({
     gfx: store.get('gfx', 'high'), onGfx: (k) => { audio.play('tap'); store.set('gfx', k); store.set('gfxSet', true); setGfx(k); R.scale = 1; MC.worldDetail = 1; },
     view: store.get('view', 'normal'), onView: (k) => { audio.play('tap'); store.set('view', k); view = k; cam.ready = false; }, // shows at once behind the sheet
     side: store.get('side', 'right'), onSide: (k) => { audio.play('tap'); store.set('side', k); },
-    maps: [...allThemes().map((q) => ({ ...q, id: 'theme:' + q.id, tally: () => { const L = MC.levelsOf(q.id); return { n: L.filter((m) => has(m.id)).length, of: L.length, keys: L.filter((m) => m.key).map((m) => ({ id: m.key, have: has(m.id) })) }; } })), ...MC.maps.filter((m) => !m.n)],
-    sound, rooms: Object.values(MC.ROOMS), room: store.get('room', 'bedroom'), mode: store.get('mode', 'race'), crumbs: count, where: () => (roam ? 'roam' : themeOf(map) ? 'theme' : 'race'),
+    maps: [...allThemes().map((q) => ({ ...q, id: 'theme:' + q.id, tally: () => { const L = MC.levelsOf(q.id); return { crumbs: `${count(q.id)} / ${MC.ROOMS[q.id].crumbs}`, n: L.filter((m) => has(m.id)).length, of: L.length, keys: L.filter((m) => m.key).map((m) => ({ id: m.key, have: has(m.id) })) }; } }))],
+    sound, rooms: Object.values(MC.ROOMS), room: () => placeId, crumbs: count, where: () => (roam ? 'roam' : themeOf(map) ? 'theme' : 'race'),
     keys: (id) => MC.levelsOf(id).filter((m) => m.key).map((m) => ({ id: m.key, have: has(m.id) })),
-    onStep: (d) => { audio.unlock(); choose(atlas.nodes[(pick.i + d + atlas.nodes.length) % atlas.nodes.length]); }, onPlay: () => { if (!atlas.open(pick) || atlas.busy && pick !== atlas.cur && !atlas.open(pick)) return; audio.unlock(); audio.play('tap'); start(pick.m.id); }, onHome: () => { audio.play('tap'); menu(); },
-    onMode: (m, id) => { audio.unlock(); audio.play('tap'); store.set('mode', m); wanted = m === 'roam' ? id : real(id); if (id.startsWith('roam:')) store.set('room', id.slice(5)); if (wanted === map.at) wanted = null; if (mode === 'menu') audio.music('menu'); }, selected: store.get('pick', 'theme:bedroom'), best: (id) => best[id] ?? null,
+    onReady: () => { audio.play('tap'); if (mode === 'brief') set(); },
+    onStep: (d) => { audio.unlock(); choose(atlas.nodes[(pick.i + d + atlas.nodes.length) % atlas.nodes.length]); }, onPlay: () => { if (!atlas.open(pick) || atlas.busy && pick !== atlas.cur && !atlas.open(pick)) return; audio.unlock(); audio.play('tap'); start(pick.m.id, true); }, onHome: () => { audio.play('tap'); menu(); },
+    selected: picked(),
     onSelect: (id) => { audio.unlock(); audio.play('tap'); store.set('pick', id); wanted = map && real(id) !== map.at ? real(id) : null; if (mode === 'menu') audio.music('menu'); },
     onStart: (id) => { audio.unlock(); audio.play('tap'); wanted = null; if (canFull() && store.get('full', matchMedia('(pointer: coarse)').matches)) full(true); if (id.startsWith('theme:')) openAtlas(id.slice(6)); else start(id); },
     canFull: canFull(), onFull: () => { const on = !document.fullscreenElement; audio.unlock(); audio.play('tap'); store.set('full', on); full(on); },
-    onJump: () => { if (roam && mode === 'race') sim.tap('jump'); }, onAct: () => { if (roam && mode === 'race') sim.tap('act'); },
+    onJump: () => { if ((roam || map.foot) && mode === 'race') sim.tap('jump'); }, onAct: () => { if (roam && mode === 'race') sim.tap('act'); },
     onPause: pause, onReset: () => { audio.play('tap'); start(map.at); }, onResume: () => { audio.play('tap'); resume(); }, onRestart: () => { audio.play('tap'); start(map.at); },
     look: actor.look, onCustom: (tab) => { audio.unlock(); audio.play('tap'); custom(tab); }, onDress: (part, id) => { audio.play('mount'); dress(part, id); }, onSnap: (part, id, cv) => jobs.push([part, id, cv]),
     onMenu: () => { audio.play('tap'); back(); },
@@ -181,6 +184,7 @@
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'race' || mode === 'count') pause(); } });
 
+  const songs = []; // notes to be played, collected in one tick
   const buzz = (ms) => { try { if (sound) navigator.vibrate?.(ms); } catch { /* not allowed here */ } };
   function handle(ev) {
     const st = sim.st;
@@ -203,7 +207,12 @@
       case 'bounce': puff(st, 10, 2.2); buzz(14); break;
       case 'hit': for (let i = 0; i < 9; i++) spark(ev.x, ev.y + 1.6, ev.z, 5, ['#ffffff', '#ffe25a', '#ff7a5c'], 1); break;
       case 'knock': { const k = Math.min(1, ev.impact / 8); for (let i = 0; i < 3 + 5 * k; i++) spark(ev.x, ev.y + 1.2, ev.z, 3 + 2 * k, ['#ffffff', '#ffe25a'], 1); puff(st, 4, 1); buzz(12 + 14 * k); cam.shake = 0.7 * k; break; }
-      case 'caught': caughtT = 1.3; ui.toast('Caught! Back to the start'); buzz([40, 40, 90]); break; // the run is over: see tick()
+      case 'caught': lose({ why: 'The vacuum caught you!' }); break;
+      case 'beaten': lose({ why: `The ${ev.name} marble got there first!`, place: ev.place }); break;
+      case 'song': songs.push(ev); break;
+      case 'boom': cam.shake = Math.max(cam.shake || 0, ev.all ? 0.8 : 0.3); if (ev.all) buzz(10); break;
+      case 'ouch': audio.play('bump'); buzz([30, 30, 60]); if (ev.left > 0) ui.toast(ev.left === 1 ? 'Last heart!' : `${ev.left} hearts left`); break;
+      case 'flop': lose({ why: `The drums got you! You made it through ${ev.part}% of the song.` }); break;
       case 'thump': cam.shake = 1; break;
       case 'star': for (let i = 0; i < 12; i++) spark(ev.x, ev.y, ev.z, 4, ['#ffe25a', '#ffffff', '#ffb52e'], 1); buzz(8); break;
       case 'unlock': ui.toast('The way is open!'); break;
@@ -265,6 +274,8 @@
     const a = course.at(course.finishS + 5);
     for (let i = 0; i < 90; i++) dots.push({ x: a.x + (Math.random() - 0.5) * 9, y: a.y + 5 + Math.random() * 5, z: a.z + (Math.random() - 0.5) * 9, vx: (Math.random() - 0.5) * 2, vy: 1.5 * Math.random(), vz: (Math.random() - 0.5) * 2, g: 1.6, life: 4, max: 4, size: 0.13, color: PARTY[i % PARTY.length], shape: 4, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 9 });
   }
+  // a race that can be lost (the vacuum caught him, a marble was first): it ends here and now, he is sad, and only a new start helps
+  function lose(q) { if (mode !== 'race') return; ui.hint(null); ui.meter(null); audio.roll(0, false); buzz([40, 40, 90]); go('finish'); ui.over(); audio.play('lose'); prize = null; result = { map, lost: true, ...q }; }
   let result = null;
   const PARTY = ['#ff5a5f', '#ffd23f', '#3ddc97', '#3fa7ff', '#ff8fd0', '#ffffff'];
 
@@ -303,16 +314,17 @@
       cam.eye = [px - Math.sin(a) * r, eyeY, pz + Math.cos(a) * r]; cam.at = [px, st.y + lerp(1.3, 0.35 - 1.25 * squat, tall), pz]; cam.fov = fov * 0.86; cam.ready = false; return;
     }
     if (mode === 'menu' || (mode === 'finish' && modeT > 1.4)) { // in front of the mouse, swaying gently from side to side
-      cam.spin += dt * 0.25; const menu = mode === 'menu'; let a = st.h + (menu ? 2.6 + Math.sin(cam.spin) * 0.55 : Math.PI + Math.sin(cam.spin + 0.6) * 0.4), squat = clamp((asp - 0.46) / 0.1, 0, 1) * tall, r = menu ? lerp(6.6, 7.2 + 1.5 * squat, tall) : lerp(4.4, 6.4, tall), around = swing(st, a, r), b0 = a; a = b0 + around;
-      cam.eye = [st.x - Math.sin(a) * r, st.y + 2.3, st.z + Math.cos(a) * r];
-      cam.at = [st.x, st.y + (menu ? lerp(1.35, 1.62 + 0.3 * squat, tall) : lerp(0.9, -0.05, tall)), st.z]; cam.fov = fov * 0.86; cam.ready = false; return;
+      cam.spin += dt * 0.25; const menu = mode === 'menu'; let a = st.h + (menu ? 2.6 + Math.sin(cam.spin) * 0.55 : Math.PI + Math.sin(cam.spin + 0.6) * (map.foot ? 0.16 : 0.4)), squat = clamp((asp - 0.46) / 0.1, 0, 1) * tall, r = menu ? lerp(6.6, 7.2 + 1.5 * squat, tall) : lerp(4.4, 6.4, tall), around = course?.drums ? 0 : swing(st, a, r), b0 = a; a = b0 + around; const low = map.foot && !menu; if (low) r *= 0.68;
+      cam.eye = [st.x - Math.sin(a) * r, st.y + (low ? 1.5 : 2.3), st.z + Math.cos(a) * r];
+      cam.at = [st.x, st.y + (menu ? lerp(1.35, 1.62 + 0.3 * squat, tall) : lerp(0.9, -0.05, tall)), st.z]; cam.fov = fov * 0.86; cam.ready = false; if (!menu && tall < 1) { const q = (low ? 1.15 : 1.7) * (1 - tall), x = Math.cos(a) * q, z = Math.sin(a) * q; cam.eye[0] += x; cam.eye[2] += z; cam.at[0] += x; cam.at[2] += z; } /* phone on its side: he stands beside the card, not behind it */ return;
     }
+    if (course?.drums) { const q = course.drums.view(st, asp); cam.eye = q.eye; cam.at = q.at; cam.fov = q.fov; cam.h = 0; cam.ready = true; if (cam.shake > 0.01) { cam.shake *= Math.exp(-9 * dt); cam.eye[1] += Math.sin(t * 70) * 0.09 * cam.shake; } return; } // a beat race: the whole stage from behind
     const wide = fov + lerp(0.12, 0.1, tall) + VIEWS[view][2]; // Free Roam sits further back with a wider lens; races keep a closer view
     if (roam) return roamCamera(st, dt, wide, tall);
     const falling = st.phase === 'fall';
-    if (!cam.ready) { cam.h = st.h; cam.y = st.y; cam.x = st.x; cam.z = st.z; cam.ready = true; cam.dy = cam.side = 0; }
+    const first = !cam.ready; if (first) { cam.h = st.h; cam.y = st.y; cam.x = st.x; cam.z = st.z; cam.ready = true; cam.dy = cam.side = 0; }
     cam.side = damp(cam.side, /tip|dizzy|lift/.test(st.phase) ? st.tipDir : 0, 5, dt); // toppled: shift a little so he stays in view
-    if (!falling) { cam.x = st.x; cam.z = st.z; cam.h = st.h; cam.y = damp(cam.y, st.y, st.air ? 9 : 14, dt); }
+    if (!falling) { cam.x = st.x; cam.z = st.z; if (map.foot) { const h = course.at(Math.min(st.s + 2.5, course.length)).h, q = Math.atan2(Math.sin(h - cam.h), Math.cos(h - cam.h)); cam.h += q * (first ? 1 : 1 - Math.exp(-5 * dt)); } /* on foot the view follows the road, not where he turns */ else cam.h = st.h; cam.y = damp(cam.y, st.y, st.air ? 9 : 14, dt); }
     const own = map.cam, s = Math.sin(cam.h), c = Math.cos(cam.h); let back = (own ? own.back : lerp(6.3, 7, tall)) + Math.abs(cam.side) * 0.7, up = own ? own.up : lerp(3.3, 4.05, tall); const off = cam.side * 0.75 * tall;
     if (own && place) { // a race with a view of its own: come closer where the furniture would be in the way
       const l = Math.hypot(back, up - 2); let k = 1; for (const w of [-0.12, 0, 0.12]) { const a = cam.h + w, q = place.collider.ray(cam.x, cam.y + 2, cam.z, (-Math.sin(a) * back) / l, (up - 2) / l, (Math.cos(a) * back) / l, l + 1.5); k = Math.min(k, Math.max(0.36, (q - 1.5) / l)); }
@@ -364,7 +376,7 @@
   }
 
   // ---------- coaching on the very first race ----------
-  function coach(dt) {
+  function coach(dt) { if (map.foot) return;
     if (coached) return; const st = sim.st; if (sim.input.hold) held += dt; if (Math.abs(sim.input.lean) > 0.25) steered += dt;
     if (roam) { const h = held < 0.8 ? 'hold' : steered < 0.8 && modeT < 12 && modeT > 1.5 ? 'steer' : jumped < 1 && modeT > 8 && modeT < 26 ? 'jump' : null; if (h !== hintName) { hintName = h; ui.hint(h); } if (modeT > 30 && !coached) { coached = true; store.set('coached', true); } return; }
     let h = null; const ahead = [...course.steps.filter((q) => q.y1 > q.y0).map((q) => q.s), ...course.gaps.map((q) => q.s0)].filter((q) => q > st.s)[0];
@@ -383,20 +395,20 @@
   }
   function tick(dt) {
     t += dt;
-    if (mode === 'atlas') { atlas.tick(dt, (type, x) => { if (type === 'ready') { choose(atlas.nodes.find((q) => !q.side && atlas.open(q) && !atlas.has(q)) || x); return; } audio.play(type === 'open' ? 'unlock' : type, x); if (type === 'open') { buzz(15); pick = x; atlas.choose(x); showPick(); } }); }
+    if (mode === 'atlas') { atlas.tick(dt, (type, x) => { if (type === 'ready') { choose(atlas.nodes.find((q) => !q.side && !q.roam && atlas.open(q) && !atlas.has(q)) || x); return; } audio.play(type === 'open' ? 'unlock' : type, x); if (type === 'open') { buzz(15); pick = x; atlas.choose(x); showPick(); } }); }
     if (wanted && mode === 'menu') { modeT = 0; const id = wanted; wanted = null; load(id); }
     if (mode !== 'pause') modeT += dt;
-    if (caughtT > 0 && mode === 'race') { caughtT -= dt; if (caughtT <= 0) { start(map.at); return; } }
     if (mode === 'count') { const n = 3 - Math.floor(modeT / 0.85); if (n < countN && n >= 0) { countN = n; ui.count(n); audio.play(n ? 'count' : 'go'); if (!n) { sim.go(); go('race'); ui.screen('race'); if (press) { press.x0 = press.x; press.y0 = press.y; press.up = false; press.back = 0; knob(); } } } }
     if (mode === 'custom' || studio) snapNext();
     const st = sim.st;
     if (mode !== 'pause' && mode !== 'menu' && mode !== 'custom' && mode !== 'atlas') {
       acc = Math.min(acc + dt, 0.1);
       while (acc >= STEP) { acc -= STEP; writeInput(); sim.step(STEP); for (const e of sim.events.splice(0)) handle(e); }
+      if (songs.length) { for (const e of songs.splice(0)) if (mode === 'race') audio.band(e, e.at - sim.T - acc); }
     }
     if (roam?.gates) gates(mode === 'pause' ? 0 : dt);
     if (roam && mode === 'race') { ui.act(st.can); whereami(st); comboT -= dt; if (comboT < 0) combo = 0; audio.roll(clamp(Math.abs(st.speed) / 12, 0, 1), !st.air && st.phase === 'ride'); coach(dt); }
-    else if (mode === 'race') { if (haz) { let k = 0; for (const h of haz.things) { const q = h.chaser?.(); if (q !== null && q !== undefined) k = Math.max(k, clamp(1 - (st.s - q - 4) / 12, 0.12, 1)); } ui.danger(k); } ui.hud({ time: st.time, progress: st.progress, speed: st.speed, falls: st.falls }); audio.roll(clamp(st.speed / 12, 0, 1), !st.air && st.phase === 'ride'); coach(dt); }
+    else if (mode === 'race') { if (haz) { let k = 0; for (const h of haz.things) { const q = h.chaser?.(); if (q !== null && q !== undefined) k = Math.max(k, clamp(1 - (st.s - q - 4) / 12, 0.12, 1)); } ui.danger(k); const m = haz.things.find((h) => h.rank); ui.rank(m ? m.rank(st) : 0, m ? m.race.length + 1 : 0); } ui.hearts(st.hearts ?? null, course.drums?.hearts); ui.hud({ time: st.time, progress: st.progress, speed: st.speed, falls: st.falls }); audio.roll(clamp(st.speed / 12, 0, 1), !st.air && st.phase === 'ride'); coach(dt); }
     if (mode === 'finish' && modeT > 2.6 && result) { ui.results(result); ui.screen('results'); result = null; }
     draw(mode === 'pause' ? 0 : dt);
   }
@@ -409,7 +421,7 @@
     if (mode === 'atlas') return; /* the race map is a drawing: nothing to render */
     R.begin({ eye: cam.eye, at: cam.at, fov: cam.fov, near: roam && mode !== 'menu' && mode !== 'custom' ? cam.near : mode === 'menu' || mode === 'custom' ? 0.2 : 0.45, far: roam || themed ? 420 : 1000, focus: [st.x + Math.sin(cam.h) * 9, st.y, st.z - Math.cos(cam.h) * 9], shadowSize: roam ? 46 : 34 }, roam?.ambient ? roam.ambient(st) || world.env : themed ? dusk(place.ambient?.(st) || place.env) : world.env);
     if (themed) place.draw(R, t, st); world.draw(R, t, st); crumbs(st); markers(st); if (roam?.gates) { MC.drawGates(R, roam.gates, t, (k) => hasKey(placeId, k)); }
-    if (prize && mode === 'finish' && modeT > 0.5) { const k = Math.min(1, (modeT - 0.5) / 0.5); MC.drawKey(R, prize, st.x, st.y + 4.1 + Math.sin(t * 3) * 0.12, st.z, t * 2.2, 0.95 * k * (1 + 0.4 * Math.sin(k * Math.PI))); }
+    if (prize && mode === 'finish' && modeT > 0.5) { const k = Math.min(1, (modeT - 0.5) / 0.5); MC.drawKey(R, prize, st.x, st.y + (map.foot ? 2.7 : 4.1) + Math.sin(t * 3) * 0.12, st.z, t * 2.2, 0.95 * k * (1 + 0.4 * Math.sin(k * Math.PI))); }
     const blink = st.invuln > 0 ? (Math.sin(st.invuln * Math.PI * (st.invuln < 1.2 ? 9 : 6)) > 0 ? 0.8 : 0) : 0;
     actor.draw(R, st, t, dt, { menu: mode === 'menu' || mode === 'custom', speedMax: 12, flash: blink });
     particles(dt); R.end();
@@ -422,7 +434,7 @@
   canvas.addEventListener('webglcontextrestored', () => location.reload());
 
   // ---------- go ----------
-  load(store.get('mode', 'race') === 'roam' ? 'roam:' + (MC.ROOMS[store.get('room', 'bedroom')] ? store.get('room', 'bedroom') : 'bedroom') : real(store.get('pick', 'theme:bedroom'))); ui.screen('menu'); audio.music('menu'); $('loading')?.remove();
+  load(real(picked())); ui.screen('menu'); audio.music('menu'); $('loading')?.remove();
   addEventListener('resize', () => R.resize());
   if (/[#&]test/.test(location.hash)) MC.test = { best, opened, openAtlas, choose, back, get atlas() { return atlas; }, get place() { return place; }, get haz() { return haz; }, tick, start, menu, R, get sim() { return sim; }, get course() { return course; }, get roam() { return roam; }, found, cam, get mode() { return mode; }, actor, custom, dress, get world() { return world; }, set coached(v) { coached = v; } };
   else { last = performance.now(); requestAnimationFrame(frame); }

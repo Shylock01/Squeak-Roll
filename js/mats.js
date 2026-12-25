@@ -43,9 +43,10 @@
     ['FURS', L.FUR, 1.5, 0.2, 0.85, 0, 0.6, 0.2, 0],
     ['PLUSH', L.FUR, 0.3, 0.6, 0.9, 0, 0.6, 0.6, 0],
     ['MATTE', L.PLASTIC, 0.3, 0.35, 0.6, 0, 0.05, 0.25, 0],
+    ['TOYSHINE', L.PLASTIC, 0.08, 0, 0.1, 0, 0, 0, 0, 0, 1], // new, shiny plastic: perfectly smooth, one even colour
   ];
   const MAT = (MC.MAT = {}); MC.MATN = 32; const A = new Float32Array(40 * 4), B = new Float32Array(40 * 4), C = new Float32Array(40 * 4);
-  LIST.forEach((m, k) => { const i = k + 1; MAT[m[0]] = i; A.set([m[1], m[2], m[3], m[4]], i * 4); B.set([m[5], m[6], m[7], m[8]], i * 4); C.set([m[9] || 0, 0, 0, 0], i * 4); });
+  LIST.forEach((m, k) => { const i = k + 1; MAT[m[0]] = i; A.set([m[1], m[2], m[3], m[4]], i * 4); B.set([m[5], m[6], m[7], m[8]], i * 4); C.set([m[9] || 0, m[10] || 0, 0, 0], i * 4); });
   MC.MATDATA = { A, B, C };
   MC.as = (id, c) => { c = MC.col(c); return [c[0], c[1], c[2], -(typeof id === 'string' ? MAT[id] : id)]; };
   MC.tagGeom = (g, id, only) => { const c = g && g.c; if (!c) return g; for (let i = 3; i < c.length; i += 4) if (!c[i] && (!only || only(c[i - 3], c[i - 2], c[i - 1]))) c[i] = -id; return g; };

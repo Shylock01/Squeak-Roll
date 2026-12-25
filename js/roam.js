@@ -227,7 +227,7 @@
       // quarter pipe alley: one ramp against the chair, one against the bean bag
       for (const [x, z, r, c] of [[-25, -48.3, 0, '#ffb55e'], [-24, -13.5, PI, '#ff9f7d']]) { prop('miniRamp', { w: 13, h: 5, l: 8.5, color: c }, at(x, 0, z, r)); shadowBox(x - 6.5, z - 4.2, x + 6.5, z + 4.2); }
       // book hill: a stack of books with two wide roads up, built up against the orange road
-      const bk = (x0, z0, x1, z1, y, h, c, o = {}) => { box(x0, y, z0, x1, y + 0.35, z1, c, { r: 0.15, fin: 'gloss' }); box(x0 + 0.5, y + 0.3, z0 + 0.5, x1 - 0.5, y + h - 0.3, z1 - 0.2, '#fff6e0', { r: 0, solid: false, ...o }); box(x0, y + h - 0.35, z0, x1, y + h, z1, c, { r: 0.15, fin: 'gloss' }); box(x0, y, z0 - 0.15, x1, y + h, z0 + 0.4, darker(c, 0.1), { r: 0.15, fin: 'gloss' }); };
+      const bk = (x0, z0, x1, z1, y, h, c, o = {}) => { box(x0, y, z0, x1, y + 0.35, z1, c, { r: 0.15, fin: 'gloss' }); box(x0 + 0.5, y + 0.3, z0 + 0.5, x1 - 0.5, y + h - 0.3, z1 - 0.2, '#fff6e0', { r: 0, solid: false, ...o }); box(x0, y + h - 0.35, z0, x1, y + h, z1, c, { r: 0.15, fin: 'gloss' }); box(x0, y, z0 - 0.15, x1, y + h, z0 + 0.4, darker(c, 0.1), { r: 0.15, fin: 'gloss' }); collider.add(G.xf(G.box(x1 - x0 - 0.1, h - 0.1, z1 - z0 - 0.1, c), M.t((x0 + x1) / 2, y + h / 2, (z0 + z1) / 2))); /* solid all the way through, pages too */ };
       shadowBox(-49, 39, -29, 60); bk(-48, 40, -30, 58, 0, 2.6, C.violet); box(-48, 0, 57.5, -39, 2.4, 64.5, C.orange, { r: 0.15, fin: 'gloss' }); bk(-47.7, 40.2, -30.3, 58, 2.6, 2.6, C.teal); wedge(-40, 0, 32.2, PI, 6, 16, 5.2, [C.yellow, C.cream]);
       wedge(-22.7, 0, 47, PI / 2, 7, 15.4, 5.2, [C.pink, C.cream]); cbox(-38, 5.2, 57, 9, 0.9, 1.1, C.yellow, { fin: 'gloss' }); for (const x of [-41, -35]) cbox(x, 5.2, 57, 1.4, 0.35, 2, '#ff8ab0');
       // dominoes marching along the edge of the top book
@@ -290,7 +290,7 @@
       // blanket fort inside
       box(54.4, 0, z0, 55.2, 11.4, z1, '#b58cff', { r: 0 }); lights([57, 9.6, 21], [72, 10, 45], 1.4, 7); lights([72, 10, 21], [57, 9.6, 45], 1.2, 7); prop('pillow', { color: C.yellow }, at(58.8, 0, 33, PI / 2, 0.5), { kind: 'bounce' }); patch(57.5, 23, 72, 43, 0.05, '#9d7bff'); lamp(64, 6, 33, 9, '#ffd873', 0.22); 
       // pillow hills
-      const pil = (x, y, z, ry, c, s = 1, rx = 0) => prop('pillow', { color: c }, at(x, y, z, ry, s, rx), { kind: 'bounce' }); pil(93, 22.2, 80, 0.04, '#ffffff', 0.92); pil(102.4, 22.2, 80.4, -0.06, C.pink, 0.95); pil(95.4, 26.8, 82, -0.1, '#ffe08a', 0.9); pil(91.5, 22.2, 64, PI / 2 + 0.08, '#9bc7ff', 0.8); 
+      const pil = (x, y, z, ry, c, s = 1, rx = 0) => prop('pillow', { color: c }, at(x, y, z, ry, s, rx), { kind: 'bounce' }); pil(90.5, 22.2, 80, 0.04, '#ffffff', 0.92); pil(99.9, 22.2, 80.4, -0.06, C.pink, 0.95); pil(92.9, 26.8, 82, -0.1, '#ffe08a', 0.9); pil(91.5, 22.2, 64, PI / 2 + 0.08, '#9bc7ff', 0.8); 
       // headboard ledge
       box(78, 39.6, 87.6, 119.6, 40.4, 95, '#ffd195', { fin: 'gloss' }); for (const x of [80, 99, 117]) box(x - 0.7, 34.5, 90, x + 0.7, 39.6, 93, C.wood);
       // a race track along the wall up to it
@@ -668,7 +668,7 @@
     // ---- ladders and ropes to climb on foot: x, z = open air in front of the ledge, h = the way he faces, y0 and y1 = foot and top ----
     const climbs = [];
     function ladder(kind, x, z, h, y0, y1, colors = [C.yellow, C.red]) {
-      const fx = sin(h), fz = -cos(h), rx = cos(h), rz = sin(h); let near = 9; for (let k = 0.08; k < 1; k += 0.12) near = min(near, collider.ray(x, MC.lerp(y0, y1, k), z, fx, 0, fz, 3)); if (near > 3) near = 1.3; // to the face
+      const fx = sin(h), fz = -cos(h), rx = cos(h), rz = sin(h); let near = 9; /* the foremost thing anywhere over its height and width (drawer fronts, the edge of the ledge): the rungs stand just in front of that */ for (let y = y0 + 0.7; y < y1 + 0.35; y += 0.3) for (const s of kind === 'rope' ? [-0.3, 0, 0.3] : [-1.15, -0.6, 0, 0.6, 1.15]) near = min(near, collider.ray(x + rx * s - fx * 2.2, y, z + rz * s - fz * 2.2, fx, 0, fz, 6) - 2.2); if (near > 3) near = 1.3;
       const d = near - 0.2, X = x + fx * d, Z = z + fz * d, top = y1 + (kind === 'rope' ? 0 : 1.1), g = G.empty(), e = { solid: false, layer: y1 > 40 ? 'h' : undefined }; if (!e.layer) delete e.layer;
       const at2 = (s, y, o = 0) => [X + rx * s - fx * o, y, Z + rz * s - fz * o];
       if (kind === 'rope') { // knotted cord, tied to a peg on the ledge
@@ -679,19 +679,21 @@
         for (let y = y0 + 0.7; y < y1 + 0.2; y += 0.95) G.into(g, G.xf(G.box(2.3, 0.26, 0.1, colors[1 + (Math.round(y / 0.95) % (colors.length - 1))]), M.mul(M.t(...at2(0, y, 0.12)), M.ry(-h))));
       }
       add('matte', g, null, e);
-      const land = [0.9, 1.3, 1.7].map((q) => [x + fx * (near + q), z + fz * (near + q)]).find(([a, b]) => { const q = collider.ground(a, b, y1 + 0.6, 1.4); return q && collider.ceiling(a, b, y1 + 0.7) > y1 + 2; }) || [x + fx * (near + 1), z + fz * (near + 1)], q = collider.ground(land[0], land[1], y1 + 0.6, 1.4);
-      climbs.push({ kind, x: x + fx * (near - 0.62), z: z + fz * (near - 0.62), h, y0, y1: q ? q.y : y1, tx: land[0], tz: land[1] });
+      const clear = (a, y, b) => [0.55, 1.1].every((o) => { for (let i = 0; i < 12; i++) if (collider.ray(a, y + o, b, sin(i * PI / 6), 0, cos(i * PI / 6), 0.42) < 0.42) return false; return true; }), spots = [0.9, 1.3, 1.7, 2.1].map((q) => [x + fx * (near + q), z + fz * (near + q)]), fits = ([a, b]) => { const q = collider.ground(a, b, y1 + 0.6, 1.4); return q && collider.ceiling(a, b, y1 + 0.7) > y1 + 2 && q; };
+      const land = spots.find((p) => { const q = fits(p); return q && clear(p[0], q.y, p[1]); }) || spots.find(fits) || [x + fx * (near + 1), z + fz * (near + 1)], q = collider.ground(land[0], land[1], y1 + 0.6, 1.4);
+      const top1 = q ? q.y : y1, X1 = x + fx * (near - 0.62), Z1 = z + fz * (near - 0.62); let rise = 0.15; for (let k = 0; k <= 1; k += 0.05) { const p = collider.ground(MC.lerp(X1, land[0], k), MC.lerp(Z1, land[1], k), top1 + 1.8, 2); if (p) rise = max(rise, p.y - top1 + 0.15); } // how high he has to lift his feet over the edge
+      climbs.push({ kind, x: X1, z: Z1, h, y0, y1: top1, tx: land[0], tz: land[1], rise });
     }
     { const N = 0, E = PI / 2, S = PI, W = -PI / 2, K2 = [C.yellow, C.cream, C.sky], K3 = [C.sky, C.cream, C.pink], K4 = [C.green, C.cream, C.orange];
-      ladder('ladder', -41.5, -70, N, 0, 29, K2);
-      ladder('ladder', -75, -80, W, 0, 34, K4);
-      ladder('ladder', 75.4, 60, E, 0, 21.7, K2); ladder('ladder', 107.5, 86.8, S, 22.2, 40.4, K3);
-      ladder('ladder', -97, 15, W, 0, 14, K4);
-      ladder('ladder', -17, -55, W, 0, 18, K3);
+      ladder('ladder', -46, -69, N, 0, 29, K2);
+      ladder('ladder', -75, -78, W, 0, 34, K4);
+      ladder('ladder', 75.4, 60, E, 0, 21.7, K2); ladder('ladder', 110.2, 86.4, S, 22.2, 40.4, K3);
+      ladder('ladder', -97, 19, W, 0, 14, K4);
+      ladder('ladder', -36, -57, E, 0, 20, K3);
       ladder('ladder', -73.7, -1, W, 0, 12.5, K2);
       ladder('ladder', 23, -88, N, 48, 56.2, K4);
       ladder('ladder', -29, 78, S, 0, 10.3, K3);
-      ladder('rope', 97, -83, W, 9.6, 50.3, [C.cream, C.green]);
+      ladder('rope', 94.5, -85.6, 2.513, 9, 30.7, [C.cream, C.green]); // outside the helter-skelter: one loop up
     }
 
     // ---- the 25 crumbs: K(area, x, z, looked for from this height down, height above the ground there) ----

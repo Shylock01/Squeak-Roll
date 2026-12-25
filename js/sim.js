@@ -74,7 +74,7 @@
     return out;
   }
 
-  MC.createSim = function (course, haz = null, floor = null) { // haz: the moving things of this race (hazards.js), if any; floor(x, z, y): what he lands on below the road
+  MC.createSim = function (course, haz = null, floor = null) { if (course.maze) return MC.createMazeSim(course, haz, floor); if (course.drums) return MC.createDrumSim(course, haz); // haz: the moving things of this race (hazards.js), if any; floor(x, z, y): what he lands on below the road
     const ledges = findLedges(course), events = [], endA = 1.2, endB = course.length - 1.2;
     const begin = course.at(course.startS);
     const st = {
@@ -95,7 +95,7 @@
     const emit = (type, more) => events.push(Object.assign({ type }, more));
     const setPhase = (p, len = 0) => { st.phase = p; st.phaseT = 0; st.phaseLen = len; };
 
-    function go() { if (st.phase !== 'ready') return; setPhase('ride'); emit('go'); }
+    function go() { if (st.phase !== 'ready') return; setPhase(foot ? 'walk' : 'ride'); emit('go'); }
 
     // ---------- where is the ground? ----------
     // Height of the road under the wheel, or -Infinity over nothing. Close to a ledge that is low enough to climb,
@@ -215,6 +215,10 @@
       }
       if (!st.air && course.isSolid(st.s)) safeS = st.s;
     }
+    // a race on foot (map.foot): no wheel, the stick walks him every way, tap('jump') jumps
+    const foot = !!course.map.foot, F = { run: 8, accel: 46, airAccel: 18, gravity: 23, jump: 10.6, ...(foot && course.map.foot.run ? { run: course.map.foot.run } : {}) }; let runX = 0, runZ = 0, jumpWish = 0;
+    if (foot) { st.nowheel = true; st.step = 0; if (haz) haz.body = [[0.45, 0.4], [1, 0.36]]; } else if (haz) haz.body = null;
+    sim.tap = (what) => { if (foot && what === 'jump' && st.phase === 'walk') jumpWish = 0.13; };
     const knock = { x: 0, z: 0 }; let knockT = 9; // speed an obstacle gave him, on top of his own rolling
     let slideV = 0; // sideways speed on something slippery
     let climbV = 0; // how fast the road itself lifts him, added to a jump
@@ -283,7 +287,7 @@
       if (haz) { haz.mods(st, dt); if (st.cap !== undefined) { if (st.speed > st.cap) st.speed += (st.cap - st.speed) * ease(9, dt); st.cap = undefined; } if (st.launch) { const l = st.launch; st.launch = null; st.vy = l.vy; st.speed = Math.max(st.speed, l.fwd); st.air = true; st.airT = 0; jumped = true; st.charge = 0; st.charging = false; emit('bounce', { power: 0.5 }); } }
       move(dt, safe, false);
       if (reachedFinish()) return;
-      if (haz && !safe) { const k = haz.fatal({ x: st.x, y: st.y, z: st.z }, st.s, st); if (k) { emit('hit', { x: st.x, y: st.y, z: st.z }); if (course.map.oneLife) emit('caught'); startFall(k); return; } bumped(dt); }
+      if (haz && !safe) { const k = haz.fatal({ x: st.x, y: st.y, z: st.z }, st.s, st); if (k) { emit('hit', { x: st.x, y: st.y, z: st.z }); if (course.map.oneLife) { sim.lost = sim.lost || {}; emit('caught'); } startFall(k); return; } bumped(dt); }
       if (!st.air) return;
       const g = ground(st.s, st.d, st.y), level = roadLevel(st.s);
       const lost = st.y < level - T.fallDepth || (g > st.y + T.lip); // below the road, or inside it from the side
@@ -355,7 +359,41 @@
     }
 
     // Off the road: mouse and wheel part ways, each on its own little arc. st.x,y,z stay where he left the road.
+    function walk(dt) {
+      const inp = sim.input, num = (v) => (Number.isFinite(v) ? v : 0); let mx = clamp(num(inp.mx), -1, 1), my = clamp(num(inp.my), -1, 1), m = Math.min(1, Math.hypot(mx, my)); if (m < 0.12) m = 0;
+      const a = num(inp.cam) + Math.atan2(mx, my), tx = Math.sin(a) * F.run * m, tz = -Math.cos(a) * F.run * m, k = (st.air ? F.airAccel : F.accel) * dt, ex = tx - runX, ez = tz - runZ, el = Math.hypot(ex, ez);
+      if (el > k) { runX += (ex / el) * k; runZ += (ez / el) * k; } else { runX = tx; runZ = tz; } if (m) st.h = wrap(st.h + wrap(a - st.h) * ease(14, dt));
+      if (haz) { haz.mods(st, dt); st.cap = undefined; st.slick = 0; if (st.launch) { st.vy = st.launch.vy; st.air = true; st.airT = 1; st.launch = null; emit('bounce', { power: 0.5 }); } }
+      jumpWish = Math.max(0, jumpWish - dt); if (jumpWish > 0 && (!st.air || st.airT < 0.1)) { jumpWish = 0; st.vy = F.jump; st.air = true; st.airT = 1; emit('jump', { power: 0.15 }); }
+      const was = st.s, wasD = st.d, old = st.y, on = haz && !st.air ? haz.carry(st, dt) : null, road = course.at(st.s), wind = st.shove || 0; st.shove = 0;
+      st.x += (runX + knock.x + Math.cos(road.h) * wind) * dt; st.z += (runZ + knock.z + Math.sin(road.h) * wind) * dt; { const q = 1 - ease(st.air ? T.knockAir : T.knockDrag, dt); knock.x *= q; knock.z *= q; }
+      const p = course.project(st.x, st.z, st.s, 4); st.s = p.s; st.d = p.d; if (on) { place(st.s + on.s, st.d + on.d); if (Math.abs(on.y - st.y) < 0.3) st.y = on.y; }
+      if (st.s < endA || st.s > endB) place(clamp(st.s, endA, endB), st.d); if (haz && haz.wall(st.s, st.d, st.y) && !haz.wall(was, wasD, st.y)) { place(was, wasD); runX *= -0.2; runZ *= -0.2; }
+      if (st.air) { st.vy = Math.max(-42, st.vy - F.gravity * dt); st.y += st.vy * dt; st.airT += dt; }
+      const g = ground(st.s, st.d, Math.max(old, st.y));
+      if (st.air) { if (st.vy <= 0 && st.y <= g + 0.02 && old >= g - 0.5) { const hit = -st.vy; st.y = g; st.vy = 0; st.air = false; st.landT = 0; emit('land', { impact: Math.min(5, hit * 0.4) }); } }
+      else if (g > st.y + 0.45) place(was, wasD); // the side of a step: he has to jump
+      else if (g > st.y - 0.45) st.y = g; else { st.air = true; st.airT = 0; st.vy = 0; }
+      if (!st.air && course.isSolid(st.s)) safeS = st.s; st.speed = Math.hypot(runX, runZ); st.step += st.speed * dt * 1.75;
+      if (st.s >= course.finishS && Math.abs(st.d) < course.halfW(st.s) + T.sideSlack) { setPhase('finish'); emit('finish', { time: st.time }); return; }
+      if (haz && st.invuln <= 0) { const f = haz.fatal({ x: st.x, y: st.y, z: st.z }, st.s, st); if (f) { emit('hit', { x: st.x, y: st.y, z: st.z }); if (course.map.oneLife) { sim.lost = sim.lost || {}; emit('caught'); } return startFall(f); } shoved(dt); }
+      if (st.air && st.y < roadLevel(st.s) - 1.4) startFall();
+    }
+    function shoved(dt) { // on foot: an obstacle pushes him, with a small hop
+      knockT += dt; let impact = 0, up = 0; for (const q of haz.touches(st)) {
+        let nx = q.nx, nz = q.nz, v = 6; if (q.shove) { if (knockT < 0.6) continue; const l = Math.hypot(q.shove.x, q.shove.z) || 1; nx = q.shove.x / l; nz = q.shove.z / l; }
+        else { let l = Math.hypot(nx, nz); if (l < 0.3) { nx = st.x - q.o.x; nz = st.z - q.o.z; l = Math.hypot(nx, nz) || 1; } nx /= l; nz /= l; v = clamp(q.v[0] * nx + q.v[2] * nz, -T.knockPush, T.knockPush); const out = Math.min(q.depth, 9 * dt); st.x += nx * out; st.z += nz * out; }
+        const rel = v - (runX + knock.x) * nx - (runZ + knock.z) * nz; if (rel <= 0) continue; const j = rel * (1 + T.knockBounce); knock.x += nx * j; knock.z += nz * j; const k = Math.hypot(knock.x, knock.z); if (k > T.knockMax) { knock.x *= T.knockMax / k; knock.z *= T.knockMax / k; } impact = Math.max(impact, rel); if (v > 2) up = Math.max(up, Math.min(4.6, 1.8 + v * 0.26));
+      }
+      const p = course.project(st.x, st.z, st.s, 4); st.s = p.s; st.d = p.d; if (impact > 1.2) { if (knockT > 0.3) { emit('knock', { impact, x: st.x, y: st.y, z: st.z }); if (up && !st.air) { st.vy = up; st.air = true; st.airT = 1; } } knockT = 0; }
+    }
+    function walkOut(dt) { // over the line: a few steps more, then he stands and cheers
+      const left = Math.min(course.finishS + 6, endB - 0.8) - st.s, v = Math.min(F.run, Math.max(0, left) * 3), a = course.at(Math.min(st.s + 3, course.length), 0), h = Math.atan2(a.x - st.x, -(a.z - st.z)); st.speed = left > 0.1 ? Math.max(0.8, v) : 0;
+      if (st.speed) { st.h = wrap(st.h + wrap(h - st.h) * ease(8, dt)); st.x += Math.sin(st.h) * st.speed * dt; st.z -= Math.cos(st.h) * st.speed * dt; const p = course.project(st.x, st.z, st.s, 4); st.s = p.s; st.d = p.d; } st.step += st.speed * dt * 1.75;
+      const g = ground(st.s, st.d, st.y + 0.3); if (st.y > g + 0.05) { st.vy -= F.gravity * dt; st.y = Math.max(g, st.y + st.vy * dt); st.air = st.y > g + 0.05; } else { st.y = g; st.vy = 0; st.air = false; }
+    }
     function startFall(knock) {
+      if (foot) { const k = knock && knock.x !== undefined ? knock : null; st.mouse = { x: st.x, y: st.y, z: st.z, vx: k ? k.x * 7 : runX * 0.6, vy: k ? 4.6 : st.vy * 0.5, vz: k ? k.z * 7 : runZ * 0.6, spin: 0 }; st.wheel = { ...st.mouse, y: st.y - 60 }; st.falls++; st.air = true; setPhase('fall', T.tFall); emit('fall'); return; }
       const road = course.at(st.s), off = st.h - road.h, overSide = Math.abs(st.d) > road.halfW, side = st.d < 0 ? -1 : 1;
       let along = st.speed * Math.cos(off) * 0.5, across = st.speed * Math.sin(off) * 0.5;
       if (overSide) across = side * Math.max(1.8, across * side); // clear of the road's edge
@@ -396,13 +434,14 @@
     }
     function respawn() {
       let s = respawnSpot(); const after = haz ? Math.max(-1, ...haz.things.map((h) => h.chaser?.() ?? -1)) : -1;
-      if (after >= 0 && s < after + 9) { // whatever chases him has stopped here: he comes back in front of it, on road from which he can carry on
-        s = after + 9; for (; s < course.finishS - 4; s += 0.5) { const q = course.span(s); if (q && s > q[0] + 1.2 && (q[1] - s > 7 || q[1] >= course.length - 1)) break; } s = standAt(Math.min(s, course.finishS - 4));
+      const gap = sim.lost ? 5.5 : 9; if (after >= 0 && s < after + gap) { // whatever chases him has stopped here: he comes back in front of it, on road from which he can carry on
+        s = after + gap; for (; s < course.finishS - 4; s += 0.5) { const q = course.span(s); if (q && s > q[0] + 1.2 && (q[1] - s > (sim.lost ? 1.4 : 7) || q[1] >= course.length - 1)) break; } s = standAt(Math.min(s, course.finishS - 4));
       }
       const p = course.at(s);
       place(s, 0); st.y = p.y; st.h = wrap(p.h); st.speed = 0; st.vy = 0; st.lean = 0; st.crouch = 0; st.air = false; st.airT = 0; st.landT = 10;
-      st.tip = 0; st.charge = 0; st.charging = false; st.invuln = T.invuln; knock.x = knock.z = 0; safeS = s; jumped = wobbled = nudged = false; climbV = 0;
-      setPhase('ride'); emit('respawn');
+      st.tip = 0; st.charge = 0; st.charging = false; st.invuln = foot ? 2.2 : T.invuln; runX = runZ = jumpWish = 0; knock.x = knock.z = 0; safeS = s; jumped = wobbled = nudged = false; climbV = 0;
+      if (sim.lost) { st.invuln = 0; setPhase('lost'); return; } // the race is lost: he only sits there, with whatever caught him behind him
+      setPhase(foot ? 'walk' : 'ride'); emit('respawn');
     }
 
     // Blinking and about to drop into a gap: float him softly to the nearest edge.
@@ -427,7 +466,7 @@
       st.phaseT += dt;
       if (st.phase === 'ready') return;
       if (haz) haz.step(dt, sim);
-      if (st.phase !== 'finish') st.time += dt;
+      if (st.phase !== 'finish' && !sim.lost) st.time += dt;
       st.landT += dt;
       if (st.invuln > 0) { // protection never runs out over thin air
         const left = st.invuln - dt, floating = st.phase === 'rescue' || (st.phase === 'ride' && st.air && !Number.isFinite(ground(st.s, st.d, st.y)));
@@ -435,15 +474,16 @@
       }
       switch (st.phase) {
         case 'ride': ride(dt); break;
-        case 'tip': case 'dizzy': case 'lift': case 'mount': toppled(dt); break;
+        case 'walk': walk(dt); break;
+        case 'tip': case 'dizzy': case 'lift': case 'mount': toppled(dt); if (haz && st.invuln <= 0 && st.phase !== 'ride') { const k = haz.fatal({ x: st.x, y: st.y, z: st.z }, st.s, st); if (k) { emit('hit', { x: st.x, y: st.y, z: st.z }); if (course.map.oneLife) { sim.lost = sim.lost || {}; emit('caught'); } startFall(k); } } break; // lying on the road he can be caught too
         case 'fall': falling(dt); break;
         case 'rescue': rescuing(dt); break;
-        case 'finish': finishRoll(dt); break;
+        case 'finish': (foot ? walkOut : finishRoll)(dt); break;
       }
       st.crouch += ((st.charging ? 1 : 0) - st.crouch) * ease(st.charging ? 9 : 12, dt);
       st.progress = clamp((st.s - course.startS) / (course.finishS - course.startS), 0, 1);
       if (st.phase !== 'fall') { // keep the loose pieces with him until they are needed
-        Object.assign(st.mouse, { x: st.x, y: st.y + 2 * R, z: st.z, vx: 0, vy: 0, vz: 0, spin: 0 });
+        Object.assign(st.mouse, { x: st.x, y: st.y + (foot ? 0 : 2 * R), z: st.z, vx: 0, vy: 0, vz: 0, spin: 0 });
         Object.assign(st.wheel, { x: st.x, y: st.y + R, z: st.z, vx: 0, vy: 0, vz: 0, spin: 0 });
       }
     }
@@ -469,6 +509,10 @@
   };
   // For a level's own bot: roll towards road position s, sideways d, no faster than pace; stop: come to rest there. Returns true once there.
   MC.steer = function (sim, s, d = 0, pace = 8, stop = false) {
+    if (sim.course.map.foot) { // on foot: point the stick there
+      const { st, course, input } = sim, left = s - st.s, h = course.at(st.s).h, look = clamp(left, 1.2, 4), a = course.at(clamp(st.s + look, 0, course.length), st.d + (d - st.d) * Math.min(1, 2.5 / Math.max(1, Math.abs(d - st.d)))), w = wrap(Math.atan2(a.x - st.x, -(a.z - st.z)) - h), v = clamp((stop ? Math.min(pace, Math.max(0, left) * 5) : pace) / 8, 0, 1), go = pace <= 0 || (stop && left < 0.15) ? 0 : v;
+      input.cam = h; input.mx = Math.sin(w) * go; input.my = Math.cos(w) * go; return left < 0.4;
+    }
     const { st, course, input } = sim, left = s - st.s; input.hold = input.up = false; input.lean = 0; input.back = 0; if (st.phase !== 'ride') return false;
     const look = clamp(left, 2.5, 3 + st.speed * 0.4), aim = course.at(clamp(st.s + look, 0, course.length), st.d + (d - st.d) * Math.min(1, look / Math.max(2.5, left))), err = wrap(Math.atan2(aim.x - st.x, -(aim.z - st.z)) - st.h); input.lean = clamp((err * 2 * Math.max(st.speed, 2)) / look / T.yawMax * 1.25, -0.78, 0.78);
     const v = stop ? Math.min(pace, Math.sqrt(Math.max(0, left - 0.15) * 7)) : pace; if (st.speed > v + 0.5) { input.hold = true; input.back = 0.8; } else input.hold = st.speed < v && (!stop || left > 0.25); return left < 0.4 && (!stop || Math.abs(st.speed) < 0.6);

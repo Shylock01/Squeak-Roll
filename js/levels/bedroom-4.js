@@ -1,4 +1,4 @@
-// Race 4: Bedspring Bounce. A spiral over the bed: springs throw him over gaps, pillows flop down, cushions sway and the satin is slippery.
+// Race 4: Bedspring Bounce. A spiral over the bed: springs throw him over gaps, pillows flop down, cushions sway and the satin is slippery. (race 3 on the map since 1.5.12)
 (() => {
   const PI = Math.PI, SOFT = { gloss: 0.12, shine: 12, rim: 0.5 };
   // how far up a thing that stamps is: up, wait (it trembles before it drops), down, stay
@@ -38,7 +38,7 @@
   };
   const PADS = [[28, 5, 0.3], [66, 9.5, 0], [162, 9.5, 1], [246, 9.5, 1]], SWAY = [103, 12], STOPS = [[40, 47.5], [48.5, 57.5], [180, 192], [194.5, 211], [269, 279], [286, 296]], drive = careful(STOPS); // [start of the gap, length, higher after it]
   MC.level({
-    id: 'bedroom-4', theme: 'bedroom', n: 4, level: 3, width: 7,
+    id: 'bedroom-4', theme: 'bedroom', n: 3, level: 2, width: 7,
     name: 'Bedspring Bounce', blurb: 'Boing! No jumping on the bed? Oh yes.',
     pts: [[14, 27, 4], [32, 28.5, 13], [52, 31.5, 19], [74, 34.2, 19], [94, 34.6, 21], [106, 35, 34], [107, 35.5, 54], [102, 37, 70], [90, 38.5, 77], [72, 39.5, 78], [55, 40, 75], [47, 40.5, 60], [47, 41, 46], [57, 41.5, 35], [74, 42, 34], [89, 42.5, 40], [92, 43.5, 56], [81, 44.5, 66], [68, 45.5, 60], [66, 46.5, 51]],
     gaps: [...PADS.map((q) => [q[0], q[1]]), SWAY], steps: PADS.filter((q) => q[2]).map((q) => [q[0] + q[1] / 2, q[2]]),

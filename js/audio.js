@@ -105,6 +105,7 @@
       key: (t, v, to) => { [[0.25, 79], [0.36, 84], [0.47, 88], [0.58, 91], [0.8, 88], [0.92, 91], [1.04, 96]].forEach(([d, m]) => { marimba(t + d, m, 0.16, to, 0.6); pluck(t + d, m, 0.06, to, 0.5); }); },
       gate: (t, v, to) => { thud(t, 0.4, 120); tone({ t, f: [[0, 120], [0.8, 210]], type: 'sawtooth', v: 0.05, dur: 0.9, lp: [600, 1000] }); [[0.1, 67], [0.22, 72], [0.34, 76], [0.46, 79], [0.62, 84], [0.62, 76], [0.86, 79], [0.98, 84], [0.98, 88], [0.98, 72]].forEach(([d, m]) => { marimba(t + d, m, 0.18, to, d > 0.9 ? 0.95 : 0.45); pluck(t + d, m, 0.08, to, 0.5); }); },
       nudge: (t) => { tone({ t, f: [[0, 300], [0.05, 470], [0.17, 350]], v: 0.15, dur: 0.18, vib: [22, 22] }); },
+      lose: (t, v, to) => { [[0.35, 67, 0.42], [0.8, 66, 0.42], [1.25, 65, 0.42], [1.7, 64, 1.3]].forEach(([d, m, l], i) => { const f = hz(m - 12); tone({ t: t + d, f: i < 3 ? [[0, f * 1.03], [l, f * 0.97]] : [[0, f], [0.3, f * 1.03], [0.6, f * 0.98], [0.9, f * 1.01], [l, f * 0.86]], type: 'triangle', v: 0.17, dur: l, a: 0.03, to }); marimba(t + d, m, 0.1, to, l * 0.8); }); }, // wah, wah, wah, waaah
       finish: (t, v, to) => { [[0, 72], [0.11, 76], [0.22, 79], [0.36, 84], [0.36, 76], [0.58, 81], [0.7, 83], [0.84, 84], [0.84, 79], [0.84, 76], [0.84, 60]].forEach(([d, m]) => { marimba(t + d, m, 0.17, to, d > 0.8 ? 0.95 : 0.4); pluck(t + d, m, 0.08, to, 0.3); }); },
       best: (t, v, to) => {
         [[0, 72], [0.1, 76], [0.2, 79], [0.3, 84], [0.45, 81], [0.55, 84], [0.65, 88], [0.8, 86], [0.9, 83], [1, 79], [1.1, 83], [1.25, 84], [1.4, 88], [1.55, 91], [1.75, 96]].forEach(([d, m], i, all) => { const end = i === all.length - 1; marimba(t + d, m, 0.17, to, end ? 1.3 : 0.45); pluck(t + d, m - 12, 0.08, to, 0.3); });
@@ -172,7 +173,22 @@
       document.addEventListener('visibilitychange', vis);
     }
 
+    // ---------- the band of a beat race: one call per eighth note or drum beat, booked `ahead` seconds before it sounds ----------
+    const RIFF = { root: [45, 41, 48, 43, 45, 41, 48, 40], third: [60, 57, 64, 59, 60, 57, 64, 56], lead: [[69, 0, 72, 0, 74, 72, 69, 0], [72, 0, 69, 67, 0, 69, 72, 0], [76, 0, 74, 72, 0, 74, 76, 0], [74, 0, 71, 0, 67, 71, 74, 0], [69, 72, 76, 0, 81, 0, 79, 76], [77, 0, 76, 72, 0, 69, 72, 0], [79, 0, 76, 79, 0, 76, 74, 72], [71, 74, 76, 0, 80, 0, 76, 0]] };
+    const band = safe((o, ahead) => {
+      if (!ctx) return; const t = ctx.currentTime + Math.max(0.005, ahead), to = sfx;
+      if (o.drum) { // the big drums he runs about on
+        const D = [(k) => { tone({ t, f: [[0, 150 * k], [0.05, 88 * k], [0.3, 58 * k]], v: 0.62, dur: 0.4, to }); hiss({ t, f: 500, q: 0.6, v: 0.2, dur: 0.06, type: 'lowpass', to }); }, () => { tone({ t, f: [[0, 260], [0.05, 180]], type: 'triangle', v: 0.36, dur: 0.16, to }); hiss({ t, f: 2600, q: 0.5, v: 0.34, dur: 0.17, to }); }, () => { tone({ t, f: [[0, 330], [0.06, 215], [0.25, 170]], v: 0.5, dur: 0.3, to }); hiss({ t, f: 900, q: 0.6, v: 0.16, dur: 0.05, to }); }];
+        for (const l of o.drum) D[l](1); if (o.all) { hiss({ t, f: 6500, f1: 3800, q: 0.4, v: 0.3, dur: 1.1, type: 'highpass', to }); tone({ t, f: [[0, 120], [0.08, 52]], v: 0.6, dur: 0.35, to }); } return;
+      }
+      const q = o.q, k = q.k, b = q.bar % 8, e = q.e, p = q.intro ? 0 : q.part, up = p >= 5 ? 1 : 0; if (q.intro) { if (k % 2 === 0) { tone({ t, f: k ? 1150 : 1500, type: 'square', v: 0.07, dur: 0.05, lp: [5000, 2500], to }); hiss({ t, f: 5000, q: 2, v: 0.12, dur: 0.03, to }); } return; }
+      hiss({ t, f: k % 2 ? 8200 : 6800, q: 0.7, v: (k % 2 ? 0.045 : 0.075) + p * 0.004, dur: k % 4 === 2 && p > 2 ? 0.13 : 0.04, type: 'highpass', to: tunes }); if (k % 4 === 0) tone({ t, f: [[0, 105], [0.07, 48]], v: 0.55, dur: 0.16, to: tunes });
+      const r = RIFF.root[b], bass = [1, 0, 1, 1, 1, 0, 1, 1][k] || p > 3; if (bass) tone({ t, f: hz(r - 12 + (k === 7 && p > 2 ? 12 : 0)), type: 'sawtooth', v: 0.5, dur: e * 0.92, lp: [900, 260], q: 3, to: tunes });
+      if (p >= 2 && (p > 4 ? k !== 1 && k !== 5 : k === 0 || k === 3 || k === 6)) for (const n of [r, r + 7, RIFF.third[b]]) tone({ t, f: hz(n + (n < 52 ? 12 : 0)), type: 'sawtooth', v: 0.17, dur: k === 0 ? e * 1.9 : e * 0.8, lp: [2600, 900], q: 1.4, to: tunes }); // the guitar
+      const n = RIFF.lead[b][k]; if (n && p >= 1) { tone({ t, f: hz(n + 12 * up * (b > 3 ? 1 : 0)), type: 'square', v: 0.13 + 0.01 * p, dur: e * 1.5, a: 0.006, vib: [6, 4], lp: [3800, 1500], to: tunes }); if (p >= 6) tone({ t, f: hz(n - 5), type: 'square', v: 0.07, dur: e * 1.2, lp: [3000, 1200], to: tunes }); }
+    });
     return {
+      band,
       unlock,
       mute(on) { muted = !!on; try { if (ctx) { const g = master.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(muted ? 0 : 1, t); } } catch (e) { /* silent anyway */ } },
       play: safe((name, value) => {
@@ -186,7 +202,7 @@
         }
         FX[name](t, typeof value === 'number' && isFinite(value) ? value : undefined, to);
       }),
-      music: safe((name) => { want = name === 'menu' || name === 'race' ? name : null; if (ctx) playSong(want); }),
+      music: safe((name) => { want = name === 'menu' || name === 'race' ? name : null; /* null: silence, a race with a band of its own */ if (ctx) playSong(want); }),
       roll: safe((speed, ground) => {
         if (!ctx) return; const k = ground ? clamp(speed || 0, 0, 1) : 0;
         if (!rollN) { if (k < 0.02) return; startRoll(); }

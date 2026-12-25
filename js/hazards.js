@@ -69,7 +69,7 @@
     H.touches = (st) => {
       const out = []; for (const h of hitters(st.s, 0)) {
         const P = H.solid(h); if (!P.length) { const k = h.hit({ x: st.x, y: st.y, z: st.z }, H.t, st); if (k) out.push({ shove: k, thing: h }); continue; }
-        for (const o of P) { const up = top(o, st.x, st.z); if (up > -1e6 && up <= st.y + 0.32) continue; /* he is on it or above it */ let b = null; for (const [e, r] of BODY) { const c = closest(o, st.x, st.y + e, st.z), depth = r - c.gap; if (depth > 0 && (!b || depth > b.depth)) b = { ...c, depth, v: speedAt(o), o, thing: h }; } if (b) out.push(b); }
+        for (const o of P) { const up = top(o, st.x, st.z); if (up > -1e6 && up <= st.y + 0.32) continue; /* he is on it or above it */ let b = null; for (const [e, r] of H.body || BODY) { const c = closest(o, st.x, st.y + e, st.z), depth = r - c.gap; if (depth > 0 && (!b || depth > b.depth)) b = { ...c, depth, v: speedAt(o), o, thing: h }; } if (b) out.push(b); }
       } return out;
     };
     H.fatal = (q, s, st) => { for (const h of H.things) if (h.deadly && h.hit && s > h.s0 && s < h.s1) { const k = h.hit(q, H.t, st); if (k) return k; } return null; };
@@ -204,7 +204,7 @@
   // ---- stars to collect ----  { t:'stars', at: [[s, d, up], ...] }  haz.items counts them; doors with `need` wait for them
   KINDS.stars = (H, o, c) => {
     const P = o.at.map(([s, d = 0, up = 0], i) => ({ s, d, up, p: H.spot(s, d, 1.5 + up), id: (o.id || 'star') + s + '/' + d, i }));
-    return { s0: Math.min(...P.map((q) => q.s)) - 3, s1: Math.max(...P.map((q) => q.s)) + 3, far: 200, stars: P, step(dt, t, sim) { const st = sim.st; if (st.phase !== 'ride') return; for (const q of P) if (!H.got.has(q.id) && Math.hypot(st.x - q.p[0], st.y + 1.3 - q.p[1], st.z - q.p[2]) < 1.9) { H.got.add(q.id); H.items++; H.emit('star', { x: q.p[0], y: q.p[1], z: q.p[2], n: H.items }); } },
+    return { s0: Math.min(...P.map((q) => q.s)) - 3, s1: Math.max(...P.map((q) => q.s)) + 3, far: 200, stars: P, step(dt, t, sim) { const st = sim.st; if (st.phase !== 'ride' && st.phase !== 'walk') return; for (const q of P) if (!H.got.has(q.id) && Math.hypot(st.x - q.p[0], st.y + 1.3 - q.p[1], st.z - q.p[2]) < 1.9) { H.got.add(q.id); H.items++; H.emit('star', { x: q.p[0], y: q.p[1], z: q.p[2], n: H.items }); } },
       draw(R, t) { const { G, M } = MC; for (const q of P) if (!H.got.has(q.id)) { const y = q.p[1] + 0.15 * Math.sin(t * 2.4 + q.i); R.draw(H.model(R, 'star3d', () => { const pts = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.34 : 0.78, a = PI / 2 + (i * PI) / 5; pts.push([Math.cos(a) * r, Math.sin(a) * r]); } return G.extrude(pts, 0.3, '#ffd84a', '#ffb52e'); }), M.mul(M.t(q.p[0], y, q.p[2]), M.ry(t * 2 + q.i)), { gloss: 0.6, rim: 0.6, cast: false }); R.sprite(q.p[0], y, q.p[2], 1.4, '#ffe88a', 0.35, 0); R.light(q.p[0], y, q.p[2], 7, '#ffd45a', 1); } } };
   };
 
@@ -213,7 +213,7 @@
     let at = o.from ?? o.s - 14, on = false, done = false, pause = 0; const v = o.speed ?? 8.5, r = o.r ?? 2.2;
     return { s0: Math.min(o.s, o.from ?? o.s - 14) - 4, s1: (o.until ?? c.finishS) + 4, far: 400, deadly: true, chaser: () => (on && !done ? at : null),
       reset() { at = o.from ?? o.s - 14; on = done = false; pause = 0; },
-      step(dt, t, sim) { const st = sim.st; if (!on && st.s > o.s) { on = true; H.emit('chase'); } if (!on || done) return; if (st.phase !== 'ride') pause = o.grace ?? 0.7; else if (pause > 0) pause -= dt; else at += (typeof v === 'function' ? v(at, st) : v) * dt; /* he fell: it stays right where it is and waits until he is back */ if (at > (o.until ?? c.finishS)) { done = true; H.emit('chaseEnd'); } },
+      step(dt, t, sim) { const st = sim.st; if (!on && st.s > o.s) { on = true; H.emit('chase'); } if (!on || done || sim.lost) return; if (st.phase === 'fall' || st.phase === 'rescue') pause = o.grace ?? 0.7; else if (pause > 0) pause -= dt; else at += (typeof v === 'function' ? v(at, st) : v) * dt; /* he fell off the road: it stays right where it is and waits until he is back. Toppled over on the road: it keeps coming */ if (at > (o.until ?? c.finishS)) { done = true; H.emit('chaseEnd'); } },
       hit(q, t, st) { if (!on || done || !st) return false; return st.s - at < r && H.along(at, 1); },
       draw(R, t) { if (done) return; const { G, M } = MC, m = M.mul(H.at(cl(at, 0, c.length), Math.sin(t * 3) * 0.2)); if (o.draw) return o.draw(R, m, t, H); if (o.look === 'ball') return R.draw(H.model(R, 'boulder', () => G.sphere(r, (x, y, z) => col(Math.sin(x * 2) * Math.sin(z * 2.2 + y) > 0.2 ? '#ff8f5a' : '#ffb87a'), 32, 22)), M.mul(m, M.t(0, r, 0), M.rx(-at / r)), H.look);
         R.draw(H.model(R, 'robovac', () => G.merge(G.lathe([[2, 0.15], [2.15, 0.35], [2.15, 0.95], [1.95, 1.2], [0, 1.3]].reverse(), '#e9eef6', 44), G.xf(G.cyl(0.75, 0.8, 0.22, '#3b4a78', 28), M.t(0, 1.3, 0)), G.xf(G.torus(2.13, 0.12, '#ff5a7a', 44, 10), M.t(0, 0.62, 0)))), m, H.look); for (const s of [1, -1]) { const p = M.pt(m, s * 0.7, 1.05, -2.0); R.sprite(p[0], p[1], p[2], 0.42, '#ff4a4a', 1, 3); R.sprite(p[0], p[1], p[2], 1.2, '#ff6a5a', 0.4, 0); R.light(p[0], p[1], p[2], 10, '#ff5a4a', 0.8); } } };

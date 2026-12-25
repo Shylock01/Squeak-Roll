@@ -34,6 +34,8 @@
   }
 
   MC.buildCourse = function (map) {
+    if (map.maze) return MC.buildMaze(map); // js/maze.js
+    if (map.drums) return MC.buildDrums(map); // js/drums.js
     const px = [0], pz = [0], ph = [0], pw = [(map.width || 6) / 2]; // points
     const y0 = [], y1 = [], solid = []; // cells: cell i spans points i..i+1
     const steps = [], gaps = [];

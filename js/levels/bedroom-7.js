@@ -48,7 +48,7 @@
   const A0 = 126, A1 = 138, B0 = 308, B1 = 324, FULL = [146, 244, 338]; // cracker bridges; rows of dust over the whole road
   const LANES = [[22, 32, 1.3], [33, 47, -1.3], [63, 81, 2], [82, 96, 1], [96, 106, -1], [106, 116, 1], [176, 192, 1.4], [211, 223, -1.8], [223, 238, 1.8], [270, 277, 1], [277, 287, -1], [287, 298, 1], [341, 354, -1.3], [354, 367, 1.3]], HOPS = [[58, 0.2], [204, 0.24], [262, 0.24]];
   MC.level({
-    id: 'bedroom-7', theme: 'bedroom', n: 7, side: true, after: 2, key: 'red', level: 4, cam: { back: 19, up: 13, want: 0.06 }, oneLife: true, /* seen from high up and far back, so that the vacuum behind him is in view; caught = start again */ width: W, par: 39,
+    id: 'bedroom-7', theme: 'bedroom', n: 7, side: true, how: { win: 'Outrun the vacuum! Keep your speed up, take smooth turns and hop over the dust bunnies.', twist: 'It chases you the whole way. If it catches you, the race is over!' }, after: 2, key: 'red', level: 4, cam: { back: 19, up: 13, want: 0.06 }, oneLife: true, /* seen from high up and far back, so that the vacuum behind him is in view; caught = start again */ width: W, par: 39,
     name: 'Runaway Robo-Vac', blurb: 'It wants to tidy you up. Never stop rolling!',
     pts: [[12, 10, 86], [15, 9, 66], [2, 8, 46], [-18, 8, 39], [-29, 9, 27], [-19, 11.5, 14], [0, 11, 9], [12, 10, -5], [14, 11, -20], [23, 13, -33], [21, 14, -48], [6, 14.5, -53], [-12, 13.8, -46], [-30, 12.5, -44], [-54, 13.5, -34], [-56, 11, -8], [-52, 12.5, 18], [-54, 12, 42], [-38, 10, 60], [-18, 8, 68], [-2, 8, 78]],
     gaps: [[58, 4], [A0, A1 - A0], [204, 5], [262, 5], [B0, B1 - B0]], steps: [[206, -1], [264, -0.8]], widths: [[270, 5.8], [330, 6.5]],

@@ -456,13 +456,15 @@
       st.roll = r.roll + d * wrap(h - r.h); px = r.cx + 0.35 * a; pz = r.cz + 0.35 * b; Y = r.y; st.h = h; st.tipDir = d; st.rest = null; st.can = null; st.speed = st.vy = slip = 0; st.air = false; st.tip = 1; frame(); setPhase('lift', T.tLift); emit('lift');
     }
     const hopTo = (x, y, z, len, then) => { hopT = { x0: px, y0: Y, z0: pz, x, y, z, t: 0, len, then }; };
-    function grab(c) { const top = Y > c.y1 - 1.2; st.climb = c; st.h = c.h; runX = runZ = st.vy = 0; st.air = false; st.can = null; hopTo(c.x, top ? c.y1 - 1.1 : clamp(Y + 0.3, c.y0 + 0.15, c.y1 - 1.1), c.z, 0.22); setPhase('climb'); emit('grab'); }
+    function grab(c) { const top = Y > c.y1 - 1.2; st.climb = c; st.h = c.h; runX = runZ = st.vy = 0; st.air = false; st.can = null; hopTo(c.x, top ? c.y1 - 1.1 : clamp(Y + 0.3, c.y0 + 0.15, c.y1 - 1.1), c.z, top ? 0.46 : 0.22); if (top) { hopT.over = 'down'; hopT.rise = c.rise || 0.2; } setPhase('climb'); emit('grab'); }
     function letGo(back, up) { const c = st.climb; if (!c || hopT) return; runX = -Math.sin(c.h) * back; runZ = Math.cos(c.h) * back; st.vy = up; st.air = true; st.airT = 1; st.climb = null; setPhase('walk'); if (up) emit('jump', { power: 0.15 }); }
-    function hopping(dt) { const q = hopT; q.t += dt; const k = Math.min(1, q.t / q.len), e = k * k * (3 - 2 * k); px = lerp(q.x0, q.x, e); pz = lerp(q.z0, q.z, e); Y = lerp(q.y0, q.y, Math.min(1, e * 1.35)) + (q.y >= q.y0 ? 0.35 * Math.sin(k * Math.PI) : 0); if (k >= 1) { Y = q.y; hopT = null; if (q.then) q.then(); } }
+    function hopping(dt) { const q = hopT, S = (v) => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }; q.t += dt; const k = Math.min(1, q.t / q.len), e = k * k * (3 - 2 * k);
+      if (q.over) { /* round the edge of the ledge, never through it: up and then in, or out and then down */ const up = q.over === 'up', m = up ? S((k - 0.42) / 0.5) : S(k / 0.56), hi = (up ? q.y : q.y0) + q.rise; px = lerp(q.x0, q.x, m); pz = lerp(q.z0, q.z, m); Y = up ? (k < 0.45 ? lerp(q.y0, hi, S(k / 0.45)) : lerp(hi, q.y, S((k - 0.75) / 0.25))) : k < 0.14 ? lerp(q.y0, hi, k / 0.14) : lerp(hi, q.y, S((k - 0.54) / 0.46)); if (k >= 1) { Y = q.y; hopT = null; } return; }
+      px = lerp(q.x0, q.x, e); pz = lerp(q.z0, q.z, e); Y = lerp(q.y0, q.y, Math.min(1, e * 1.35)) + (q.y >= q.y0 ? 0.35 * Math.sin(k * Math.PI) : 0); if (k >= 1) { Y = q.y; hopT = null; if (q.then) q.then(); } }
     function climb(dt) {
       const c = st.climb, my = clamp(finite(sim.input.my), -1, 1); st.can = 'drop'; if (hopT) { hopping(dt); return; }
       const v = Math.abs(my) < 0.15 ? 0 : my * F.climb; Y += v * dt; st.speed = Math.abs(v); st.step += Math.abs(v) * dt * 1.7;
-      if (Y > c.y1 - 0.95 && v > 0) { Y = c.y1 - 0.95; st.climb = null; st.speed = 0; setPhase('walk'); hopTo(c.tx, c.y1, c.tz, 0.3); }
+      if (Y > c.y1 - 0.95 && v > 0) { Y = c.y1 - 0.95; st.climb = null; st.speed = 0; setPhase('walk'); hopTo(c.tx, c.y1, c.tz, 0.4); hopT.over = 'up'; hopT.rise = c.rise || 0.2; }
       else if (Y < c.y0) { Y = c.y0; if (v < 0) { st.climb = null; setPhase('walk'); } }
     }
     function footGround(top) { // the floor under him, or the wheel lying on it

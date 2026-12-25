@@ -98,6 +98,7 @@
     open: () => pair(G.merge(ball(0.064, 0.084, 0.04, C.dark, 0, 0, 0, 18, 12), ball(0.024, 0.029, 0.012, glow(C.white, 1), 0.018, 0.033, -0.034, 10, 8), ball(0.012, 0.014, 0.01, glow(C.white, 1), -0.022, -0.03, -0.034, 8, 6))),
     wide: () => pair(G.merge(ball(0.088, 0.108, 0.04, glow(C.white, 0.35), 0, 0.012, 0.004, 18, 12), ball(0.036, 0.044, 0.02, C.dark, -0.008, 0.008, -0.03, 14, 10), ball(0.012, 0.014, 0.01, glow(C.white, 1), 0.004, 0.026, -0.047, 8, 6))),
     happy: () => pair(G.tube([-1, -0.7, -0.35, 0, 0.35, 0.7, 1].map((k) => [k * 0.064, 0.036 - k * k * 0.05, -0.028 + k * k * 0.012]), 0.0145, C.dark, 7)),
+    sad: () => pair(G.merge(ball(0.07, 0.082, 0.04, C.dark, 0, -0.004, 0, 18, 12), ball(0.03, 0.033, 0.012, glow(C.white, 1), 0.016, 0.026, -0.036, 10, 8), ball(0.02, 0.018, 0.01, glow(C.white, 0.9), -0.02, -0.036, -0.034, 8, 6), G.tube([[0.066, 0.092, -0.022], [0.0, 0.122, -0.03], [-0.062, 0.146, -0.022]], 0.013, C.furDark, 7))),
     swirl() { const p = []; for (let i = 0; i <= 30; i++) { const a = i * 0.42, r = 0.004 + 0.0024 * i; p.push([cos(a) * r, sin(a) * r, -0.026]); } return G.merge(ball(0.092, 0.1, 0.03, glow(C.white, 0.35), 0, 0, 0.004, 18, 10), G.xf(G.tube(p, 0.0095, C.dark, 6), M.s(1, 1.06, 1))); },
   };
   const mouthGeom = () => G.merge(ball(0.07, 0.075, 0.03, '#8c1f4a', 0, -0.05, 0, 16, 10), ball(0.045, 0.034, 0.018, '#ff7a9c', 0, -0.092, -0.02, 12, 8), G.xf(G.rbox(0.052, 0.045, 0.02, 0.01, C.white, 3), M.t(0, -0.008, -0.026)));
@@ -146,7 +147,7 @@
   const shared = new WeakMap(); // static meshes, one set per renderer
   function parts(R) {
     let p = shared.get(R); if (p) return p;
-    p = { mouth: mouthGeom(), foot: footGeom(), stars: starRing(), bubble: G.sphere(1, '#c9f2ff', 32, 20) };
+    p = { mouth: mouthGeom(), frown: G.tube([-1, -0.6, -0.2, 0.2, 0.6, 1].map((k) => [k * 0.052, -0.03 - k * k * 0.03, 0.004 * k * k]), 0.0125, C.dark, 7), foot: footGeom(), stars: starRing(), bubble: G.sphere(1, '#c9f2ff', 32, 20) };
     for (const k in eyeGeoms) if (k !== 'swirl') p['eye_' + k] = G.xf(eyeGeoms[k](), M.id()); p.eye_swirl = eyeGeoms.swirl();
     for (const k in p) p[k] = R.mesh(p[k]);
     shared.set(R, p); return p;
@@ -165,6 +166,7 @@
   const KEYS = Object.keys(REST);
   const BELLY = { by: 0.03, bz: 0.32, tp: 1.42, hp: 0, hdy: -0.085, hdz: 0.03, lhx: -0.405, lhy: -0.2, lhz: -0.2, rhx: 0.405, rhy: -0.2, rhz: -0.2, lfx: -0.4, lfy: -0.2, lfz: 0.34, lfp: -1.1, lfr: 1.35, rfx: 0.4, rfy: -0.2, rfz: 0.34, rfp: -1.1, rfr: 1.35, splay: 0, ear: 0.45 };
   const SIT = { by: 0, bz: 0.06, tp: -0.12, lhx: -0.34, lhy: 0.125, lhz: -0.12, rhx: 0.34, rhy: 0.125, rhz: -0.12, lfx: -0.2, lfy: 0.1, lfz: -0.33, lfp: 1.15, rfx: 0.2, rfy: 0.1, rfz: -0.33, rfp: 1.15, splay: 0.45 };
+  const SAD = { by: 0, bz: 0.03, tp: 0.2, tr: 0, roll: 0, yaw: 0, lhx: -0.2, lhy: 0.15, lhz: -0.3, rhx: 0.2, rhy: 0.15, rhz: -0.3, lfx: -0.18, lfy: 0.0, lfz: -0.42, lfp: 0.5, rfx: 0.18, rfy: 0.0, rfz: -0.42, rfp: 0.5, splay: 0.4, hp: 0.12, ear: -0.35, ears: 0.62, mouth: 0, wide: 0, tail: -0.5 }; // sits on his wheel, all hope gone
   const mixIn = (p, q, k) => { if (k > 0) for (const n in q) p[n] += (q[n] - p[n]) * k; };
   const wheelTop = (z) => sqrt(max(0, RAD * RAD - z * z)) - RAD; // height of the tread below the summit
   const cheeseTop = (x) => { const e = max(0, abs(x) - FLAT); return R_EDGE + sqrt(max(0, EDGE * EDGE - e * e)); }, R_EDGE = RAD - EDGE;
@@ -362,7 +364,7 @@
       // wheel
       const fat = 1 + (1 - p.wsq) * 0.5;
       const away = st.rest && (phase === 'walk' || phase === 'climb' || phase === 'stun') ? st.rest : null, WR = away ? M.mul(M.t(away.x, away.y, away.z), M.ry(-away.h)) : FR; // on foot the wheel stays where it fell
-      put(A.wheel, M.mul(WR, M.t(p.wx, p.wy + (phase === 'fall' ? 0 : wheelLift(p.wa)) + 0.002 + 0.01 * abs(sin(p.wa)), p.wz), M.rz(-p.wa), M.s(fat, p.wsq, fat), M.t(0, RAD, 0), M.rz(-p.wt * 0.35), M.rx(-((away ? away.roll : st.roll) % T) - p.wt)), opt.wheel);
+      if (!st.nowheel || ex.menu) put(A.wheel, M.mul(WR, M.t(p.wx, p.wy + (phase === 'fall' ? 0 : wheelLift(p.wa)) + 0.002 + 0.01 * abs(sin(p.wa)), p.wz), M.rz(-p.wa), M.s(fat, p.wsq, fat), M.t(0, RAD, 0), M.rz(-p.wt * 0.35), M.rx(-((away ? away.roll : st.roll) % T) - p.wt)), opt.wheel);
       // mouse root
       const MR = M.mul(FR, M.t(p.mx, p.my, p.mz), M.ry(p.yaw), M.rz(-p.roll), M.t(0, 0.5, 0), M.rx(-p.tum), M.t(0, -0.5, 0)); mid = M.pt(MR, 0, 0.5, 0);
       const wide = 1 / sqrt(max(0.4, p.sy)), TM = M.mul(M.t(p.bx, p.by, p.bz), M.rx(-p.tp), M.rz(-p.tr), M.ry(p.ty), M.s(wide, p.sy, wide));
@@ -375,8 +377,12 @@
       // face
       const ef = (sd) => M.mul(HM, M.t(0, EYE_Y, 0), eyeAt(sd));
       if (s.diz > 0.5) for (const sd of [1, -1]) put(A.eye_swirl, M.mul(ef(sd), M.rz(sd * t * 5)), opt.eye);
-      else { const joy = s.joy > 0.5 || (ex.menu && s.wave > 0.6), kind = p.wide > 0.5 ? 'wide' : joy ? 'happy' : 'open', b = kind === 'open' ? max(0.08, 1 - smooth(1 - abs(s.blinkK))) : 1; put(A['eye_' + kind], M.mul(HM, M.t(0, EYE_Y, 0), M.s(1, b, 1)), opt.eye); }
+      else { const joy = s.joy > 0.5 || (ex.menu && s.wave > 0.6), kind = p.wide > 0.5 ? 'wide' : joy ? 'happy' : s.sad > 0.4 ? 'sad' : 'open', b = kind === 'open' || kind === 'sad' ? max(0.08, 1 - smooth(1 - abs(s.blinkK))) : 1; put(A['eye_' + kind], M.mul(HM, M.t(0, EYE_Y, 0), M.s(1, b, 1)), opt.eye); }
       if (p.mouth > 0.04) { const q = min(1.2, p.mouth); put(A.mouth, M.mul(HM, M.t(0, 0.088, -0.352), M.rx(0.12), M.s(0.7 + 0.3 * q, 0.25 + 0.9 * q, 1)), opt.eye); }
+      if (s.sad > 0.4) { // a trembling lip and tears
+        put(A.frown, M.mul(HM, M.t(0, 0.088 + 0.004 * sin(t * 22), -0.352), M.rx(0.12)), opt.eye);
+        for (const sd of [1, -1]) for (const o of [0, 0.5]) { const q = (t * 0.62 + o + (sd > 0 ? 0.21 : 0)) % 1, a = M.pt(HM, sd * (0.155 + 0.05 * q), EYE_Y - 0.09 - 0.26 * q * q - 0.04 * q, -0.335 - 0.02 * q); R.sprite(a[0], a[1], a[2], 0.034 + 0.02 * min(1, q * 3), '#7fd0ff', 0.95 * min(1, q * 6) * min(1, (1 - q) * 5) * s.sad, 0); }
+      }
       // arms and legs
       const lhand = [p.lhx, p.lhy, p.lhz], rhand = [p.rhx, p.rhy, p.rhz], grab = smooth(s.crouch) * (phase === 'ride' || phase === 'finish' || phase === 'ready' ? 1 : 0);
       for (const [k, sd, h] of [['L', -1, lhand], ['R', 1, rhand]]) {
@@ -435,7 +441,7 @@
 
     // ---- per frame ----
     function draw(R, st, t, dt, ex) {
-      ex = ex || {}; HW = wh.half || HALF; let ph = ex.menu ? 'ready' : st.phase; const T0 = st.phaseT || 0, len = st.phaseLen > 0 ? st.phaseLen : { tip: 0.8, dizzy: 1, stun: 1.5, lift: 1.1, mount: 0.6 }[ph] || 1, u = clamp(T0 / len, 0, 1);
+      ex = ex || {}; HW = wh.half || HALF; let ph = ex.menu ? 'ready' : st.phase; const bare = st.nowheel && !ex.menu, cheer = bare && ph === 'finish'; const gloom = ph === 'lost'; if (bare && (ph === 'ready' || ph === 'finish' || gloom)) ph = 'walk'; /* a race on foot */ const T0 = st.phaseT || 0, len = st.phaseLen > 0 ? st.phaseLen : { tip: 0.8, dizzy: 1, stun: 1.5, lift: 1.1, mount: 0.6 }[ph] || 1, u = clamp(T0 / len, 0, 1);
       const jump = prev && hypot(st.x - lastX, st.z - lastZ) > 3, cut = !prev || jump || (prev === 'fall' && ph !== 'fall') || (ex.menu && prev !== 'ready');
       if (cut) { Object.assign(s, { sp: st.speed || 0, lean: st.lean || 0, crouch: st.crouch || 0, tip: st.tip || 0, air: st.air ? 1 : 0, vy: 0, sway: 0, swayV: 0, land: 9, ear: 0, earV: 0, acc: 0, h: st.h, joy: 0, bub: 0 }); s.age = 9; }
       if (ph !== prev) {
@@ -462,7 +468,7 @@
       // springs: the tail and ears swing after the body
       const h = min(dt, 0.033), goal = -s.lean * 0.75 - s.turn * 0.16; s.swayV += ((goal - s.sway) * 60 - s.swayV * 6) * h; s.sway += s.swayV * h; void ol;
       const eg = 0.3 * clamp(s.sp / 12, 0, 1); s.earV += ((eg + s.acc * 0.02 - s.ear) * 130 - s.earV * 12) * h; s.ear = clamp(s.ear + s.earV * h, -0.6, 0.8);
-      const joy = ph === 'finish' && s.sp < 4 ? 1 : 0; s.joy = damp(s.joy, joy, 6, dt); s.bub = damp(s.bub, ph === 'rescue' ? 1 : 0, 9, dt);
+      const joy = (ph === 'finish' || cheer) && s.sp < 4 ? 1 : 0; s.joy = damp(s.joy, joy, 6, dt); s.bub = damp(s.bub, ph === 'rescue' ? 1 : 0, 9, dt); s.sad = damp(s.sad || 0, gloom && abs(s.sp) < 1.6 && !(bare && st.air) ? 1 : 0, 5, dt);
       // blinking, glancing about, waving
       s.blink -= dt; if (s.blink < -0.16) s.blink = 1.4 + ((t * 7.31) % 2.6); s.blinkK = s.blink < 0 ? abs(s.blink + 0.08) / 0.08 : 1;
       const lk = t % 6.4; s.look = damp(s.look, ex.menu ? 0 : lk < 2 ? 0 : lk < 3.4 ? 0.85 : lk < 4.2 ? 0 : lk < 5.5 ? -0.75 : 0, 6, dt); s.lookP = damp(s.lookP, lk > 2 && lk < 3.4 ? 0.12 : 0, 6, dt); s.twitch = lk > 4.3 && lk < 4.6 ? lk - 4.3 : 0;
@@ -475,11 +481,12 @@
       else if (ph === 'dizzy') dizzyPose(p, st, u, t, T0);
       else if (ph === 'lift') { liftPose(p, st, u, t); if (s.fromFoot) mixT = 0.28; }
       else if (ph === 'mount') mountPose(p, st, u, t);
-      else if (ph === 'walk') { walkPose(p, st, t); if (st.flail > 0) flail(p, st, t, smooth(st.flail), 0); mixT = 0.2; }
+      else if (ph === 'walk') { walkPose(p, st, t); if (st.flail > 0) flail(p, st, t, smooth(st.flail), 0); if (cheer && s.joy > 0.02) { const b = abs(sin(t * 5.2)); p.my += 0.34 * b * s.joy; mixIn(p, { lhx: -0.4, rhx: 0.4, lhy: 0.98 + 0.08 * sin(t * 10), rhy: 0.98 - 0.08 * sin(t * 10), mouth: 0.9, hp: -0.12, hy: s.camYaw * 0.7 }, s.joy); } if (s.sad > 0.001) { const sob = max(0, sin(t * 2.6)) ** 6; mixIn(p, { ...SAD, lfy: 0.1, rfy: 0.1, lfp: 1.1, rfp: 1.1, hr: 0.09 * sin(t * 0.9), hp: SAD.hp + 0.05 * sob, sy: 0.95 + 0.05 * sob, my: 0 }, s.sad); } mixT = 0.2; }
       else if (ph === 'stun') { stunPose(p, st, u, t, T0); mixT = 0.08; }
       else if (ph === 'climb') climbPose(p, st, t);
       else if (ph === 'fall') { fallPose(p, st, t, T0); mixT = 0; if (s.age < 0.15) blendLimbs(p, s.age / 0.15); }
-      else { if (ph === 'rescue') { p.roll = 0.05 * sin(t * 1.7); } ridePose(p, st, t, dt, ex); if (st.flail > 0) flail(p, st, t, smooth(st.flail), 0.42); if (ph === 'rescue') mixIn(p, { lhx: -0.44, rhx: 0.44, lhy: 0.6 + 0.04 * sin(t * 2.2), rhy: 0.6 - 0.04 * sin(t * 2.2), hp: -0.08 }, 0.8); }
+      else { if (ph === 'rescue') { p.roll = 0.05 * sin(t * 1.7); } ridePose(p, st, t, dt, ex); if (st.flail > 0) flail(p, st, t, smooth(st.flail), 0.42); if (ph === 'rescue') mixIn(p, { lhx: -0.44, rhx: 0.44, lhy: 0.6 + 0.04 * sin(t * 2.2), rhy: 0.6 - 0.04 * sin(t * 2.2), hp: -0.08 }, 0.8);
+        if (s.sad > 0.001) { const sob = max(0, sin(t * 2.6)) ** 6; mixIn(p, { ...SAD, hr: 0.09 * sin(t * 0.9), hp: SAD.hp + 0.05 * sob, sy: 0.95 + 0.05 * sob, my: TOP - 0.02 }, s.sad); } }
       if (mixT && s.age < mixT) { const k = smooth(s.age / mixT); for (const n of KEYS) if (n !== 'wide') p[n] = lerp(F[n], p[n], k); }
       Object.assign(P, p); build(R, st, P, t, dt, ex, ph);
     }

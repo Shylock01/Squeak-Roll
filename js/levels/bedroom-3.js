@@ -1,4 +1,4 @@
-// Race 3: Desk Dash. Homework that fights back: round the chair, along the desk between stamps, staplers and rulers, and out over the sticker shelf.
+// Race 3: Desk Dash. Homework that fights back: round the chair, along the desk between stamps, staplers and rulers, and out over the sticker shelf. (race 4 on the map since 1.5.12: it is harder than the bedspring race)
 (() => {
   const PI = Math.PI, SHINE = { gloss: 0.55, shine: 50, rim: 0.4 };
   // how far up a thing that stamps is: up, wait (it trembles before it drops), down, stay
@@ -23,7 +23,7 @@
         R.draw(H.model(R, 'stapler-jaw' + W + C, () => { const g = G.xf(G.rbox(L + 1.4, 0.85, 1.9, 0.36, C, 6), M.t(L / 2 - 0.1, 0.35, 0)); G.into(g, G.xf(G.box(L + 0.5, 0.36, 1.2, '#dfe6ee'), M.t(L / 2 + 0.1, -0.2, 0))); G.into(g, G.xf(G.rbox(2.2, 0.16, 1.2, 0.07, '#ffffff', 3), M.t(L - 1.4, 0.8, 0))); for (const z of [-0.62, 0.62]) G.into(g, G.xf(G.sphere(0.24, '#ffffff', 12, 8), M.t(L - 0.2, 0.62, z))), G.into(g, G.xf(G.sphere(0.13, '#2b2340', 10, 6), M.t(L + 0.02, 0.66, z))); return g; }), M.mul(m, M.t(0, 1.15, 0), M.rz(k(t))), { ...SHINE, cast: true });
         const p = 1 - k(t) / 0.62; if (p > 0.02 && p < 0.98) R.draw(H.model(R, 'mark' + s, () => G.quad([-W, 0.05, 1.1], [W, 0.05, 1.1], [W, 0.05, -1.1], [-W, 0.05, -1.1], [1, 0.25, 0.25, 0.5])), H.at(s), { alpha: 0.15 + 0.4 * p, cast: false, noShadow: true }); } };
   };
-  const pencil = (len, r, C) => { const { G, M } = MC, g = G.xf(G.cyl(r, r, len - 1.9 * r - 1, C, 6), M.t(0, len / 2 + 0.1 - r * 0.95, 0)); G.into(g, G.xf(G.cyl(r * 0.98, r * 0.98, 0.4, '#ff8fb0', 16), M.t(0, 0.1, 0))); G.into(g, G.xf(G.cyl(r * 1.05, r * 1.05, 0.35, '#dfe6ee', 16), M.t(0, 0.42, 0))); G.into(g, G.xf(G.cyl(r * 0.32, r, r * 1.6, '#ffe2bd', 6), M.t(0, len - r * 1.2, 0))); G.into(g, G.xf(G.cyl(0.01, r * 0.32, r * 0.6, C, 6), M.t(0, len - r * 0.12, 0))); return g; };
+  const pencil = (len, r, C) => { const { G, M } = MC, g = G.xf(G.cyl(r, r, len - 2 * r - 0.5, C, 6), M.t(0, 0.55 + (len - 2 * r - 0.5) / 2, 0)); /* right up to the sharpened wood */ G.into(g, G.xf(G.cyl(r * 0.98, r * 0.98, 0.4, '#ff8fb0', 16), M.t(0, 0.1, 0))); G.into(g, G.xf(G.cyl(r * 1.05, r * 1.05, 0.35, '#dfe6ee', 16), M.t(0, 0.42, 0))); G.into(g, G.xf(G.cyl(r * 0.32, r, r * 1.6, '#ffe2bd', 6), M.t(0, len - r * 1.2, 0))); G.into(g, G.xf(G.cyl(0.01, r * 0.32, r * 0.6, C, 6), M.t(0, len - r * 0.12, 0))); return g; };
   // pencils rolling down the slope towards him, now left, now right: go round, or hop over
   const pencils = (s, from, o = {}) => (H, c) => {
     const every = o.every ?? 2.6, v = o.speed ?? 6, r = 0.42, len = o.len ?? 3.9, run = (from - s) / v, cols = ['#ffc629', '#5ad1ff', '#ff6b8a', '#8be36b'];
@@ -45,7 +45,7 @@
   };
   const GAP = [86, 8.4], STOPS = [[22, 37.5], [44.5, 52], [55.5, 63], [141.5, 149], [158, 169], [174.5, 187.5], [210, 225.5], [235, 243]], drive = careful(STOPS);
   MC.level({
-    id: 'bedroom-3', theme: 'bedroom', n: 3, level: 2, par: 40, width: 6.6,
+    id: 'bedroom-3', theme: 'bedroom', n: 4, level: 3, par: 40, width: 6.6,
     name: 'Desk Dash', blurb: 'Homework first! Mind the stapler.',
     pts: [[36, 20, -24], [10, 20, -30], [-14, 24.5, -40], [-36, 28.4, -49], [-56, 28.6, -53], [-68, 31, -59], [-72, 33, -69], [-65, 34.5, -79], [-46, 34, -80], [-29, 33.7, -77], [-14.5, 34.2, -69], [-2, 35, -60], [14, 35, -53], [34, 35, -58], [51, 37, -50], [55, 39, -31], [42, 41, -16], [20, 41, -12]],
     gaps: [GAP, [196, 5], [254, 3.5]], steps: [[120, 0.6], [222, -0.8]], widths: [[140, 7], [205, 6.6]],

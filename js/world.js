@@ -412,10 +412,10 @@
   MC.createWorld = function (R, course, room = null, haz = null) {
     const name = room ? 'bedroom' : THEMES[course.map.theme] ? course.map.theme : 'meadow', th = { ...THEMES[name], ...course.map.skin, flags: [...(course.map.skin?.flags || []), ...THEMES[name].flags].slice(0, Math.max(5, course.map.skin?.flags?.length || 0)) }, night = name === 'moon', c = course, rnd = MC.rng({ meadow: 11, candy: 23, moon: 37 }[name] || 5);
     const env = { ...th.env }, own = [], keep = (m) => (own.push(m), m), mesh = (g) => keep(R.mesh(g));
-    const laid = buildRoad(c, th), road = laid.main.map(mesh), roadFine = laid.fine.map(mesh), roadFar = buildRoad(c, th, true).main.map(mesh);
+    const laid = c.maze || c.drums ? { main: [], fine: [], piers: [] } : buildRoad(c, th), road = laid.main.map(mesh), roadFine = laid.fine.map(mesh), roadFar = c.maze || c.drums ? [] : buildRoad(c, th, true).main.map(mesh);
     const S = new Stage(c, rnd, GROUND[name] || (() => -99)), glows = []; if (SCENES[name]) SCENES[name](S);
     if (course.map.decor) { let n = 0; const add = (fin, g, m, mat) => { if (mat && MC.tagGeom) mat === 'WOOD' ? MC.tagWood(g) : MC.tagGeom(g, MC.MAT[mat]); const p = m || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; S.B.add(fin, g, m, { group: 'M' + Math.floor((p[12] + 200) / 45) + '/' + Math.floor((p[14] + 200) / 45) }); n++; };
-      course.map.decor({ G, M, V, P: MC.props, course: c, haz, rnd, add, prop: (nm, o, m) => { const p = MC.props[nm](o || {}); for (const f of ['matte', 'gloss', 'metal']) if (p[f]) add(f, p[f], m); }, light: (x, y, z, range, color, power = 1, halo = 0) => glows.push({ x, y, z, range, color, power, halo, p: rnd() * 6 }), at: (s, d = 0, up = 0, turn = 0) => { const a = c.at(s, d); return M.mul(M.t(a.x, a.y + up, a.z), M.ry(-a.h - turn)); } }); }
+      course.map.decor({ G, M, V, P: MC.props, course: c, room, haz, rnd, add, prop: (nm, o, m) => { const p = MC.props[nm](o || {}); for (const f of ['matte', 'gloss', 'metal']) if (p[f]) add(f, p[f], m); }, light: (x, y, z, range, color, power = 1, halo = 0) => glows.push({ x, y, z, range, color, power, halo, p: rnd() * 6 }), at: (s, d = 0, up = 0, turn = 0) => { const a = c.at(s, d); return M.mul(M.t(a.x, a.y + up, a.z), M.ry(-a.h - turn)); } }); }
 
     // ----- start and finish -----
     const aS = c.at(c.startS + 11), aF = c.at(c.finishS), wS = aS.halfW + 0.95, wF = aF.halfW + 1.05, place = (a, y = 0) => at(a.x, a.y + y, a.z, -a.h), inFront = (m, y, z, f = 0) => M.mul(m, M.t(0, y, z), M.ry(f)), mS = place(aS), mF = place(aF), party = new Part();
@@ -429,7 +429,7 @@
 
     // ----- upload: solid scenery by group, one sheet of labels and soft shadows, glass last -----
     if (night) for (const l of S.lights) if (l.kind === 'flame' || l.kind === 'lamp') { const y = GROUND[name](l.x, l.z); if (l.y - y < 30 && l.y > y) S.blob('glow', l.x, y + 0.16 + rnd() * 0.05, l.z, -14 - l.r, 14 + l.r, -14 - l.r, 14 + l.r); else if (l.y - y < 90 && l.r > 15) S.blob('glow', l.x, FLOORGLOW(name) + 0.4, l.z, -46, 46, -46, 46); }
-    const reach = { B: 460, C: 172, N: 48, W: 900, G: 900, M: 125, F: 64, p: 260, g: 110 }; // how far away each kind of group is still drawn
+    const reach = { B: 460, C: 172, N: 48, W: 900, G: 900, M: c.maze || c.drums ? 420 : 125, F: 64, p: 260, g: 110 }; // how far away each kind of group is still drawn
     const built = S.B.finish(R), sets = built.list.filter((q) => q.opts.alpha === undefined), glass = built.list.filter((q) => q.opts.alpha !== undefined); for (const q of built.list) own.push(q.mesh);
     const decals = []; { const { cv, uv } = P2.sheet(night), tmp = R.sign(cv, 1, 1), tex = tmp.tex; tmp.tex = null; if (tmp.bufs) R.free(tmp); for (const key in S.decals) { const d = S.decals[key], n = d.p.length / 3, g = { p: d.p, n: new Float32Array(n * 3), c: new Float32Array(n * 4).fill(1) }, u = new Float32Array(n * 2); for (let i = 0; i < n; i++) { g.n[i * 3 + 1] = 1; const [cell, a, b] = d.uv[i], q = uv[cell] || uv.shadow; u[i * 2] = lerp(q[0], q[2], a); u[i * 2 + 1] = lerp(q[1], q[3], b); } const m = R.mesh(g, u, tex); m.shared = decals.length > 0; decals.push([keep(m), key === 'all' ? 1e9 : reach.M * 0.8]); } }
 

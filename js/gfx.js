@@ -196,6 +196,7 @@
       if(dist<16.&&uFur.x<=0.){ vec3 g2; vec4 t2=lay(A.x,q*4.3+.37,dx*4.3,dy*4.3,vM,uMC[id].x,g2); float k=.45*smoothstep(16.,5.,dist); g+=g2*k; alb*=1.+(t2.b-.5)*B.z*k*1.1; }
   #endif
       n=normalize(n*1.0001+uN*g*A.z*(uFur.x>0.?.35:1.)); if(uFur.w>.5) alb*=uFur.y<.02?mix(.94,1.06,uFur.x):mix(.72,1.22,uFur.x); }
+    float mi=id>0?uMC[id].y:0.; if(mi>.5){ n=normalize(vN); ro=.1; } // like a mirror: no grain at all
     float nv=clamp(dot(n,v),.001,1.),d=dot(n,uSun),sd=mix(shade(),1.,uMat.w),l=clamp((d+.16)/1.16,0.,1.)*mix(1.,smoothstep(-.1,.25,dot(normalize(vN),uSun)),.7)*sd;
   #if QL>0
     if(uGobo>0.){ vec2 q=(vP.xz-uSun.xz/max(uSun.y,.2)*vP.y)*.0105; float s=textureLod(uMT,vec3(q+vec2(sin(uTime*.31)*.012+uTime*.0015,sin(uTime*.23)*.014),15.),1.).b*.6+textureLod(uMT,vec3(q*.63+vec2(sin(uTime*.47)*.02,uTime*.002),15.),1.).b*.4; l*=mix(1.,smoothstep(.12,.62,s)*1.18,uGobo); }
@@ -204,7 +205,8 @@
     vec3 c=dif*(amb*cav+uSunC*l),h=normalize(v+uSun); float al=max(ro*ro,.012); { vec3 nx=dFdx(n),ny=dFdy(n); al=sqrt(min(1.,al*al+min((dot(nx,nx)+dot(ny,ny))*.55,.3))); ro=max(ro,sqrt(al)*.9); }
     { float nh=clamp(dot(n,h),0.,1.); c+=uSunC*l*min(ggx(nh,al)*.25/max(.15,mix(nv,1.,.35)),14.)*(F0+(1.-F0)*pow(1.-clamp(dot(v,h),0.,1.),5.)); }
     // the room mirrored in the surface: a soft sky, a dim floor and the bright window
-    { vec3 r=reflect(-v,n); float w=mix(.12,1.1,ro); vec3 e=mix(uRB,uRT,smoothstep(-w,w,r.y+.05)); float k=clamp(dot(r,uSun),0.,1.); e+=uSunC*(pow(k,mix(90.,3.,sqrt(ro)))*mix(1.5,.25,ro))*mix(.35,1.,sd); vec2 ab=vec2(-1.04,1.04)*(min((1.-ro)*(1.-ro),exp2(-9.28*nv))*(1.-ro)+(.0425-.0275*ro))+vec2(-.572*ro+1.04,.022*ro-.04)*vec2(1.,1.); float fr=pow(1.-nv,5.); vec3 F=F0+(max(vec3(1.-ro),F0)-F0)*fr; c+=e*F*mix(1.,1.9,me)*mix(.95,.3,smoothstep(.15,.75,ro))*cav*mix(.75,1.,sd); }
+    { vec3 r=reflect(-v,n); float w=mix(.12,1.1,ro); vec3 e=mix(uRB,uRT,smoothstep(-w,w,r.y+.05)); float k=clamp(dot(r,uSun),0.,1.); e+=uSunC*(pow(k,mix(90.,3.,sqrt(ro)))*mix(1.5,.25,ro))*mix(.35,1.,sd); vec2 ab=vec2(-1.04,1.04)*(min((1.-ro)*(1.-ro),exp2(-9.28*nv))*(1.-ro)+(.0425-.0275*ro))+vec2(-.572*ro+1.04,.022*ro-.04)*vec2(1.,1.); float fr=pow(1.-nv,5.); vec3 F=F0+(max(vec3(1.-ro),F0)-F0)*fr; c+=e*F*mix(1.,1.9,me)*mix(.95,.3,smoothstep(.15,.75,ro))*cav*mix(.75,1.,sd);
+      if(mi>.5&&r.y>.02){ vec2 p=r.xz/(r.y+.22), f=abs(fract(p*.42+vec2(.3,.12))-.5); float b=(1.-smoothstep(.17,.215,f.x))*(1.-smoothstep(.27,.315,f.y))*smoothstep(.012,.03,f.y)*smoothstep(.01,.024,f.x)*(1.-smoothstep(1.6,3.4,length(p))); c+=vec3(1.,.98,.95)*b*mix(.36,.95,fr)*mix(.6,1.,sd); } } // shiny plastic mirrors soft window panes
     for(int i=0;i<NL;i++){ vec4 P=uLP[i]; if(P.w<=0.) continue; vec3 L=P.xyz-vP; float d2=dot(L,L),x=d2/(P.w*P.w); if(x>=1.) continue; float at=(1.-x)*(1.-x)/(1.+d2*12./(P.w*P.w)); L*=inversesqrt(d2+1e-4); float nl=clamp((dot(n,L)+.25)/1.25,0.,1.); vec3 H=normalize(v+L); c+=uLC[i].rgb*at*nl*(dif+min(ggx(clamp(dot(n,H),0.,1.),max(al,.03))*.2,6.)*F0); }
     float rim=pow(1.-nv,3.)*(.4+.6*l); c+=amb*alb*rim*sh*2.4+uAS*rim*uMat.z*(id>0?.06:.16);
     vec3 base=lin(b.rgb); float gw=max(b.a,own); c=mix(c,(b.a>=own?base:alb),gw)+base*max(b.a-.6,0.)*1.1; c=mix(c,uFlash.rgb,uFlash.a);
