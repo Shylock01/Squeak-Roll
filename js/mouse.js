@@ -95,7 +95,6 @@
   // where the cream of his muzzle and cheeks begins: up to the nose in the middle, higher beside it, lower towards the back
   const cream = (x, y, z) => { x = abs(x); const edge = 0.168 + 0.05 * smooth((x - 0.035) / 0.07) - 0.075 * smooth((x - 0.13) / 0.12) - 0.34 * max(0, z + 0.17); return smooth((edge - y) / 0.022 + 0.5) * smooth((0.075 - z) / 0.05); };
   const EYE_Y = 0.292, EYE_X = 0.112, EYE_Z = facePt(EYE_X, EYE_Y)[2], eyeAt = (sd) => M.mul(M.t(sd * EYE_X, 0, EYE_Z - 0.008), M.ry(-sd * 0.36), M.rx(0.1));
-  const MOUTH_Z = facePt(0, 0.1)[2] + 0.008;
   const LIP = [[0, 0.127], [0.022, 0.111], [0.05, 0.107], [0.08, 0.117], [0.104, 0.139], [0.112, 0.153]]; // half of his double lip; the smile is drawn along it and the open mouth hangs from it
   function headGeom(tuft) {
     const g = trim(G.grid(72, 52, (u, v) => { const b = PI * v ** 1.18, a = u * T, d = [sin(b) * cos(a), sin(b) * sin(a), -cos(b)], p = cast(HC, d); return [p, slope(p)]; }, (x, y, z) => { const c = MC.mix(C.fur, furry(C.cream), cream(x, y, z)); return [c[0], c[1], c[2], MC.col(C.fur)[3] || 0]; }), (x, y, z) => z < -0.04 && (hypot((abs(x) - EYE_X) / 0.12, (y - EYE_Y) / 0.15) < 1 || (abs(x) < 0.24 && y < 0.25)));
@@ -104,7 +103,7 @@
     { const p = facePt(0.186, 0.176), n = slope(p), o = 0.0035; G.into(g, mirror(surf(20, 3, (u, v) => facePt(p[0] + cos(u * T) * v * 0.044, p[1] + sin(u * T) * v * 0.032, o), C.blush, () => n))); }
     // the smile: from under his nose down, then up to both cheeks
     const mark = (pts, r, c = C.line, seg = 8) => cord(pts.map(([x, y]) => facePt(x, y, 0.002)), r, c, seg);
-    G.into(g, mark([[0, 0.158], [0, 0.142], [0, 0.127]], 0.0062)); G.into(g, mirror(mark(LIP, (t) => 0.0068 * (1.12 - 0.45 * t))));
+    G.into(g, mark([[0, 0.158], [0, 0.142], [0, 0.127]], 0.0062)); // the lips themselves are lipsGeom: they bend
     // brows, whiskers, tufts at the cheeks and by the ears
     G.into(g, mirror(mark([[0.07, 0.416], [0.098, 0.433], [0.132, 0.431], [0.158, 0.414]], (t) => 0.0088 * (1 - 0.3 * abs(t - 0.45) * 2), C.line)));
     for (const [y, dy] of [[0.168, 0.022], [0.128, -0.034]]) { const a = facePt(0.17, y); G.into(g, mirror(cord([a, [0.285, y + dy * 0.55, a[2] - 0.004], [0.385, y + dy - 0.006, a[2] + 0.05]], (t) => 0.0072 * (1 - 0.22 * t), C.line, 8))); } // two on each side, round at the ends
@@ -126,6 +125,9 @@
   const swirlGeom = () => { const p = []; for (let i = 0; i <= 30; i++) { const a = i * 0.42, r = 0.004 + 0.0019 * i; p.push([cos(a) * r, sin(a) * r, -0.004]); } return G.xf(G.tube(p, 0.0075, C.dark, 6), M.s(1, 1.15, 0.5)); };
   // The open mouth is part of his face: it lies on the skin, its top edge IS the double lip line (LIP, drawn on the head, always in front of it), and the jaw drops from there. q: 0 closed .. 1.2 wide
   const lipY = (() => { const L = []; for (let i = 0; i < 5; i++) for (let k = 0; k < 12; k++) { const t = k / 12, a = i ? LIP[i - 1] : [-0.022, 0.111], b = LIP[i], c = LIP[i + 1], d = LIP[min(5, i + 2)]; L.push([0, 1].map((n) => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t ** 3))); } return (x) => { x = abs(x); let i = 0; while (i < L.length - 2 && L[i + 1][0] < x) i++; const a = L[i], b = L[i + 1]; return lerp(a[1], b[1], clamp((x - a[0]) / (b[0] - a[0]), 0, 1)); }; })();
+  // his double lip, k: 0 smiling .. 1 hanging down in a frown
+  const FROWN = [[0, 0.127], [0.023, 0.127], [0.049, 0.121], [0.074, 0.107], [0.093, 0.087], [0.099, 0.074]], LIPS = 12;
+  const lipsGeom = (k) => mirror(cord(LIP.map((a, i) => facePt(lerp(a[0], FROWN[i][0], k), lerp(a[1], FROWN[i][1], k), 0.002)), (t) => 0.0068 * (1.12 - 0.45 * t), C.line, 8));
   const MOUTHS = 18, mouthGeom = (q) => {
     const g = G.empty(), W = 0.05 + 0.017 * min(1, q), D = 0.082 * q ** 0.85, low = (x) => lipY(x) + (0.107 - lipY(x)) * (1 - (x / W) ** 2) - D * max(0, 1 - abs(x / W) ** 2.3) ** 0.62, out = () => [0, 0, -1];
     const px = (u) => W * sin((u - 0.5) * PI); // close together at the corners
@@ -184,8 +186,8 @@
   const shared = new WeakMap(); // static meshes, one set per renderer
   function parts(R) {
     let p = shared.get(R); if (p) return p;
-    p = { frown: cord([-1, -0.6, -0.2, 0.2, 0.6, 1].map((k) => [k * 0.052, -0.03 - k * k * 0.03, 0.004 * k * k]), 0.0125, C.dark, 7), foot: G.xf(footGeom(), M.mul(M.t(0, 0.005, 0), M.s(1.24, 1.12, 1.22))), hand: handGeom(0), paw: handGeom(0.6), stars: starRing(), bubble: G.sphere(1, '#c9f2ff', 32, 20) };
-    p.eye_swirl = swirlGeom(); for (let i = 1; i <= MOUTHS; i++) p['mouth' + i] = mouthGeom((i / MOUTHS) * 1.2);
+    p = { foot: G.xf(footGeom(), M.mul(M.t(0, 0.005, 0), M.s(1.24, 1.12, 1.22))), hand: handGeom(0), paw: handGeom(0.6), stars: starRing(), bubble: G.sphere(1, '#c9f2ff', 32, 20) };
+    p.eye_swirl = swirlGeom(); for (let i = 1; i <= MOUTHS; i++) p['mouth' + i] = mouthGeom((i / MOUTHS) * 1.2); for (let i = 0; i <= LIPS; i++) p['lips' + i] = lipsGeom(i / LIPS);
     for (const k in p) p[k] = R.mesh(p[k]);
     shared.set(R, p); return p;
   }
@@ -512,13 +514,14 @@
       if (A.hat) { const m = M.mul(HM, M.t(...acc.pos), M.rx(-acc.tilt[1]), M.rz(-acc.tilt[0]), M.s(acc.size || 1)); put(A.hat, m, opt.hat); if (A.spin) { whirl = (whirl + dt * (2.5 + s.sp * 2.4 + 14 * s.air)) % T; put(A.spin, M.mul(m, M.t(0, acc.spinY, 0), M.ry(whirl)), opt.hat); } }
       // face
       const ef = (sd) => M.mul(HM, M.t(0, EYE_Y, 0), eyeAt(sd));
-      { const dizzy = s.diz > 0.5, joy = !dizzy && (s.joy > 0.5 || p.glad > 0.5), wide = !dizzy && p.wide > 0.5, sad = clamp(s.sad || 0, 0, 1), E = opt.eyes, close = smooth(1 - abs(s.blinkK)); // the lid comes down over the eye, lash line and all
+      { const dizzy = s.diz > 0.5, joy = !dizzy && !(s.sad > 0.15) && (s.joy > 0.5 || p.glad > 0.5), wide = !dizzy && p.wide > 0.5, sad = clamp(s.sad || 0, 0, 1), E = opt.eyes, close = smooth(1 - abs(s.blinkK)); // the lid comes down over the eye, lash line and all
         const open = dizzy || wide ? 1 : lerp(lerp(0.98 + 0.05 * min(0, s.gy || 0) * 3, 0.64, sad), -1, close);
         E.iris = [s.gx || 0, s.gy || 0, wide ? 0.58 : 1 + 0.06 * sad, open]; E.lid = [0.5 * sad, wide ? 1.08 : 1, joy ? 1 : 0, dizzy ? 1 : 0]; put(A.eyes, M.mul(HM, M.t(0, EYE_Y, 0)), E);
         if (dizzy) for (const sd of [1, -1]) put(A.eye_swirl, M.mul(ef(sd), M.rz(sd * t * 5)), opt.eye); }
-      if (p.mouth > 0.04) put(A['mouth' + clamp(Math.round((p.mouth / 1.2) * MOUTHS), 1, MOUTHS)], HM, opt.eye);
-      if (s.sad > 0.4) { // a trembling lip and tears
-        put(A.frown, M.mul(HM, M.t(0, 0.126 + 0.004 * sin(t * 22), MOUTH_Z - 0.012), M.rx(0.12)), opt.eye);
+      { const sad = clamp(s.sad || 0, 0, 1), k = smooth((sad - 0.15) / 0.75), open = p.mouth * (1 - smooth(sad / 0.35)); // sad: the mouth closes and the lips themselves bend down and tremble
+        put(A['lips' + Math.round(k * LIPS)], k > 0.9 ? M.mul(HM, M.t(0, 0.127, 0), M.s(1, 1 + 0.045 * sin(t * 22), 1), M.t(0, -0.127, 0)) : HM, opt.eye);
+        if (open > 0.04) put(A['mouth' + clamp(Math.round((open / 1.2) * MOUTHS), 1, MOUTHS)], HM, opt.eye); }
+      if (s.sad > 0.4) { // tears
         for (const sd of [1, -1]) for (const o of [0, 0.5]) { const q = (t * 0.62 + o + (sd > 0 ? 0.21 : 0)) % 1, a = M.pt(HM, sd * (0.145 + 0.06 * q), EYE_Y - 0.09 - 0.26 * q * q - 0.04 * q, EYE_Z - 0.05 - 0.02 * q); R.sprite(a[0], a[1], a[2], 0.034 + 0.02 * min(1, q * 3), '#7fd0ff', 0.95 * min(1, q * 6) * min(1, (1 - q) * 5) * s.sad, 0); }
       }
       // arms and legs
