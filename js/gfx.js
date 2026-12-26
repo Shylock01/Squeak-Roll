@@ -224,7 +224,7 @@
     float ink=AA(line); vec3 INK=vec3(.135,.07,.055); if(joy>.5){ cov=ink; return vec4(INK,0.); }
     // the white, a little blue in the shadow of the lid
     vec3 c=mix(vec3(1.,.995,.98),vec3(.70,.76,.88),.75*smoothstep(-.034,.0,t)); c=mix(c,vec3(.86,.87,.92),smoothstep(-.02,0.,o)*.6); float gl=.34;
-    if(uLid.w<.5){ vec2 G=vec2(-.0085+sd*uIris.x*.0215,-.006+uIris.y*(uIris.y<0.?.02:.024)),I=vec2(.0455,.0685)*uIris.z; vec2 d=(p-G)/I; float r=length(d),ie=(r-1.)*I.x;
+    if(uLid.w<.5){ float L=sd*uIris.x; /* looking straight ahead both irises rest against the inner edge, as on the character sheet */ vec2 G=vec2(-.0185+L*.0215+L*L*.0085,-.0095+uIris.y*(uIris.y<0.?.02:.024)),I=vec2(.0455,.0685)*uIris.z; vec2 d=(p-G)/I; float r=length(d),ie=(r-1.)*I.x;
       vec3 i=mix(vec3(.52,.27,.115),vec3(.25,.115,.055),smoothstep(-.95,-.1,d.y)); i=mix(i,vec3(.115,.05,.032),smoothstep(-.15,.75,d.y)); i+=vec3(.20,.12,.045)*smoothstep(.55,0.,length((d-vec2(0.,-.62))*vec2(.95,1.25)));
       i=mix(i,vec3(.075,.032,.024),smoothstep(.80,.93,r)); vec2 u=(d-vec2(0.,.06))/vec2(.53,.56); i=mix(i,vec3(.045,.02,.02),smoothstep(1.10,.92,length(u)));
       i*=mix(1.,.62,smoothstep(-.03,0.,t)); float in_=AA(ie); c=mix(c,i,in_); gl=mix(gl,.30,in_);
