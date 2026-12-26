@@ -74,7 +74,7 @@
     return out;
   }
 
-  MC.createSim = function (course, haz = null, floor = null) { if (course.maze) return MC.createMazeSim(course, haz, floor); if (course.drums) return MC.createDrumSim(course, haz); // haz: the moving things of this race (hazards.js), if any; floor(x, z, y): what he lands on below the road
+  MC.createSim = function (course, haz = null, floor = null) { if (course.maze) return MC.createMazeSim(course, haz, floor); if (course.drums) return MC.createDrumSim(course, haz); if (course.party && course.party.sim) return course.party.sim(course, haz, floor); // haz: the moving things of this race (hazards.js), if any; floor(x, z, y): what he lands on below the road
     const ledges = findLedges(course), events = [], endA = 1.2, endB = course.length - 1.2;
     const begin = course.at(course.startS);
     const st = {
@@ -87,6 +87,9 @@
       wheel: { x: begin.x, y: begin.y + R, z: begin.z, vx: 0, vy: 0, vz: 0, spin: 0 },
     };
     const sim = { input: { hold: false, lean: 0, up: false }, st, events, course, ledges, step, go, haz }; if (haz) { haz.reset(); haz.emit = (type, more) => events.push(Object.assign({ type }, typeof more === 'number' ? { power: more } : more)); }
+    // a party game (js/party.js) on an open floor says itself when it is won or lost
+    sim.win = (time) => { if (sim.lost || st.phase === 'finish') return; st.charging = false; st.charge = 0; st.tip = 0; setPhase('finish'); emit('finish', { time }); };
+    sim.fail = (why, more) => { if (sim.lost || st.phase === 'finish') return; sim.lost = {}; emit('gameover', { why, ...more }); if (st.phase !== 'fall') { st.charging = false; st.charge = 0; st.speed = 0; st.tip = 0; setPhase('lost'); } };
     // private bits
     let safeS = st.s;       // last place he was properly on the road
     let jumped = false;     // the current flight began with a jump (so no second one from coyote time)
@@ -241,7 +244,7 @@
     function steer(dt, input, turnScale) {
       st.lean += (input * (T.leanMax / 1.25) - st.lean) * ease(1 / T.leanTime * 1.6, dt);
       const grip = lerp(T.yawSlow, 1, clamp(Math.abs(st.speed) / 3, 0, 1));
-      st.h = wrap(st.h + (st.lean / T.leanMax) * T.yawMax * grip * turnScale * dt);
+      st.h = wrap(st.h + (st.lean / T.leanMax) * T.yawMax * grip * turnScale * (st.nimble || 1) * dt);
     }
 
     // ---------- phases ----------
@@ -317,7 +320,7 @@
     }
 
     function reachedFinish() {
-      if (st.s < course.finishS || Math.abs(st.d) > course.halfW(st.s) + T.sideSlack) return false;
+      if (st.s < course.finishS || (haz && haz.holds()) || Math.abs(st.d) > course.halfW(st.s) + T.sideSlack) return false;
       st.charging = false; st.charge = 0; st.tip = 0; setPhase('finish'); emit('finish', { time: st.time }); return true;
     }
 
@@ -375,7 +378,7 @@
       else if (g > st.y + 0.45) place(was, wasD); // the side of a step: he has to jump
       else if (g > st.y - 0.45) st.y = g; else { st.air = true; st.airT = 0; st.vy = 0; }
       if (!st.air && course.isSolid(st.s)) safeS = st.s; st.speed = Math.hypot(runX, runZ); st.step += st.speed * dt * 1.75;
-      if (st.s >= course.finishS && Math.abs(st.d) < course.halfW(st.s) + T.sideSlack) { setPhase('finish'); emit('finish', { time: st.time }); return; }
+      if (st.s >= course.finishS && !(haz && haz.holds()) && Math.abs(st.d) < course.halfW(st.s) + T.sideSlack) { setPhase('finish'); emit('finish', { time: st.time }); return; }
       if (haz && st.invuln <= 0) { const f = haz.fatal({ x: st.x, y: st.y, z: st.z }, st.s, st); if (f) { emit('hit', { x: st.x, y: st.y, z: st.z }); if (course.map.oneLife) { sim.lost = sim.lost || {}; emit('caught'); } return startFall(f); } shoved(dt); }
       if (st.air && st.y < roadLevel(st.s) - 1.4) startFall();
     }
@@ -387,8 +390,8 @@
       }
       const p = course.project(st.x, st.z, st.s, 4); st.s = p.s; st.d = p.d; if (impact > 1.2) { if (knockT > 0.3) { emit('knock', { impact, x: st.x, y: st.y, z: st.z }); if (up && !st.air) { st.vy = up; st.air = true; st.airT = 1; } } knockT = 0; }
     }
-    function walkOut(dt) { // over the line: a few steps more, then he stands and cheers
-      const left = Math.min(course.finishS + 6, endB - 0.8) - st.s, v = Math.min(F.run, Math.max(0, left) * 3), a = course.at(Math.min(st.s + 3, course.length), 0), h = Math.atan2(a.x - st.x, -(a.z - st.z)); st.speed = left > 0.1 ? Math.max(0.8, v) : 0;
+    function walkOut(dt, stay) { // over the line: a few steps more, then he stands and cheers
+      const left = stay ? 0 : Math.min(course.finishS + 6, endB - 0.8) - st.s, v = Math.min(F.run, Math.max(0, left) * 3), a = course.at(Math.min(st.s + 3, course.length), 0), h = Math.atan2(a.x - st.x, -(a.z - st.z)); st.speed = left > 0.1 ? Math.max(0.8, v) : 0;
       if (st.speed) { st.h = wrap(st.h + wrap(h - st.h) * ease(8, dt)); st.x += Math.sin(st.h) * st.speed * dt; st.z -= Math.cos(st.h) * st.speed * dt; const p = course.project(st.x, st.z, st.s, 4); st.s = p.s; st.d = p.d; } st.step += st.speed * dt * 1.75;
       const g = ground(st.s, st.d, st.y + 0.3); if (st.y > g + 0.05) { st.vy -= F.gravity * dt; st.y = Math.max(g, st.y + st.vy * dt); st.air = st.y > g + 0.05; } else { st.y = g; st.vy = 0; st.air = false; }
     }
@@ -440,7 +443,7 @@
       const p = course.at(s);
       place(s, 0); st.y = p.y; st.h = wrap(p.h); st.speed = 0; st.vy = 0; st.lean = 0; st.crouch = 0; st.air = false; st.airT = 0; st.landT = 10;
       st.tip = 0; st.charge = 0; st.charging = false; st.invuln = foot ? 2.2 : T.invuln; runX = runZ = jumpWish = 0; knock.x = knock.z = 0; safeS = s; jumped = wobbled = nudged = false; climbV = 0;
-      if (sim.lost) { st.invuln = 0; setPhase('lost'); return; } // the race is lost: he only sits there, with whatever caught him behind him
+      if (sim.lost) { st.invuln = 0; if (course.sad) Object.assign(st, course.sad); setPhase('lost'); return; } // the race is lost: he only sits there, with whatever caught him behind him
       setPhase(foot ? 'walk' : 'ride'); emit('respawn');
     }
 
@@ -478,7 +481,7 @@
         case 'tip': case 'dizzy': case 'lift': case 'mount': toppled(dt); if (haz && st.invuln <= 0 && st.phase !== 'ride') { const k = haz.fatal({ x: st.x, y: st.y, z: st.z }, st.s, st); if (k) { emit('hit', { x: st.x, y: st.y, z: st.z }); if (course.map.oneLife) { sim.lost = sim.lost || {}; emit('caught'); } startFall(k); } } break; // lying on the road he can be caught too
         case 'fall': falling(dt); break;
         case 'rescue': rescuing(dt); break;
-        case 'finish': (foot ? walkOut : finishRoll)(dt); break;
+        case 'finish': if (course.party && foot) { runX = runZ = 0; walkOut(dt, true); } else if (course.party) { st.speed *= 1 - ease(2.2, dt); st.lean *= 1 - ease(6, dt); move(dt, true, true); } else (foot ? walkOut : finishRoll)(dt); break;
       }
       st.crouch += ((st.charging ? 1 : 0) - st.crouch) * ease(st.charging ? 9 : 12, dt);
       st.progress = clamp((st.s - course.startS) / (course.finishS - course.startS), 0, 1);

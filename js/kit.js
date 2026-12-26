@@ -46,9 +46,11 @@
     }
     // gates: triangles added with kind { type: 'gate', gate: id } can be switched off (opened) and on again
     open(id, yes = true) { if (!this.off) this.off = new Uint8Array(this.n); for (let i = 0; i < this.n; i++) if (this.kind[i] && this.kind[i].gate === id) this.off[i] = yes ? 1 : 0; }
-    build() {
+    build() { return MC.atOnce(this.buildSteps()); }
+    *buildSteps() {
       const { t, n, cell } = this; this.nrm = new Float32Array(n * 3); this.seen = new Int32Array(n); this.map.clear(); const lists = new Map();
       for (let i = 0; i < n; i++) {
+        if (i % 5000 === 4999) yield;
         const o = i * 9, ax = t[o], ay = t[o + 1], az = t[o + 2], ux = t[o + 3] - ax, uy = t[o + 4] - ay, uz = t[o + 5] - az, vx = t[o + 6] - ax, vy = t[o + 7] - ay, vz = t[o + 8] - az;
         let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz); if (l < 1e-9) continue;
         this.nrm[i * 3] = nx / l; this.nrm[i * 3 + 1] = ny / l; this.nrm[i * 3 + 2] = nz / l;
@@ -58,7 +60,7 @@
           const k = a * 65536 + b; let q = lists.get(k); if (!q) lists.set(k, (q = [])); q.push(i);
         }
       }
-      for (const [k, q] of lists) this.map.set(k, Int32Array.from(q)); return this;
+      yield; for (const [k, q] of lists) this.map.set(k, Int32Array.from(q)); return this;
     }
     _touch(i, a, b) { // does triangle i overlap grid cell a,b seen from above? (separating axes)
       const { t, cell } = this, o = i * 9, cx = (a + 0.5) * cell, cz = (b + 0.5) * cell, h = cell / 2 + 0.001, X = [t[o] - cx, t[o + 3] - cx, t[o + 6] - cx], Z = [t[o + 2] - cz, t[o + 5] - cz, t[o + 8] - cz];
@@ -164,10 +166,13 @@
     // invisible collision only
     wall(g, m = null, kind) { if (this.collider) this.collider.add(g, m, kind); return this; }
     // upload everything: { draw(R), free(R), tris, calls }
-    finish(R) {
-      const list = []; for (const [k, b] of this.bufs) { const [f, cast, grp] = k.split('|'); const mesh = R.mesh(b); if (cast === '1' && f !== 'glass' && R.stay) R.stay(mesh); list.push({ mesh, opts: cast === '1' ? FINISH[f] : { ...FINISH[f], cast: false }, name: grp }); } this.bufs.clear(); const tris = this.tris;
+    finish(R) { return MC.atOnce(this.steps(R, (g) => R.mesh(g))); }
+    *steps(R, up) {
+      const list = []; for (const [k, b] of this.bufs) { yield; const [f, cast, grp] = k.split('|'); const mesh = up(b); if (cast === '1' && f !== 'glass' && R.stay) R.stay(mesh); list.push({ mesh, opts: cast === '1' ? FINISH[f] : { ...FINISH[f], cast: false }, name: grp }); } this.bufs.clear(); const tris = this.tris;
       return { list, tris, calls: list.length, draw(r, skip) { for (const q of list) { const s = skip ? skip(q) : false; if (s === true) continue; if (s) r.fade = s; r.draw(q.mesh, null, q.opts); if (s) r.fade = 1; } }, free(r) { for (const q of list) r.free(q.mesh); } };
     }
   }
   MC.Builder = Builder;
+  // run something that works in steps (function*) from start to end at once
+  MC.atOnce = (it) => { for (;;) { const r = it.next(); if (r.done) return r.value; } };
 })();

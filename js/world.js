@@ -58,14 +58,24 @@
     const PROFILE = plain ? PLAIN : FULL, PN = normals(PROFILE);
     const { px, pz, ph, pw, y0, y1, solid, ds, n } = c, pal = (q) => { q = q.map((v) => hex(v)); return q.length === 3 ? (r, k) => q[(r & 1) + (k & 1)] : (r, k) => q[(r + k) & 1]; }; // three colours make a gingham cloth, two a checkerboard
     const tile = pal(th.tile), party = pal(th.party), kerb = th.kerb.map((q) => hex(q)), wood = th.wood.map((q) => hex(q)), side = wood[0], low = hex(th.low), stud = hex(th.stud), trim = hex(th.trim), joint = mix(low, wood[1], 0.3);
-    const K = c.map.width >= 6.5 ? 6 : 5, WHITE = hex('#ffffff', 0.35), INK = hex('#2b2f63'), WARN = hex('#ff7a1f', 0.4), SUN = hex('#ffd92e', 0.35), RED = hex('#ff3b5c', 0.4), BLUE = hex('#1f8fff', 0.2);
+    // skin.cover: the road is not a toy race track but something of the room: 'quilt', 'cloth' (gingham), 'ribbon', 'runner' (carpet), 'stripes', 'night'. skin.mark: its colour for warnings. skin.edge 'lace' | 'pearls'
+    const cover = th.cover, mark = hex(th.mark || '#d43d72', 0.3), pale = cover && hex(th.tile[1], 0.25);
+    const K = cover ? 12 : c.map.width >= 6.5 ? 6 : 5, WHITE = cover ? pale : hex('#ffffff', 0.35), INK = cover ? mark : hex('#2b2f63'), WARN = cover ? mark : hex('#ff7a1f', 0.4), SUN = cover ? pale : hex('#ffd92e', 0.35), RED = cover ? mark : hex('#ff3b5c', 0.4), BLUE = cover ? mark : hex('#1f8fff', 0.2);
+    const TC = th.tile.map((q) => hex(q)), PC = th.party.map((q) => hex(q)), COVER = cover && {
+      quilt: (r, k, T) => { const a = Math.floor(r / 4), b = k >> 2, m = r & 3, n = k & 3, q = T[(a * 5 + b * 3 + ((a * b) % 3)) % T.length]; return m === 0 || n === 0 ? mix(q, [1, 1, 1, 0], 0.45) : q; },
+      cloth: (r, k, T) => mix(T[1], T[0], (((r >> 1) & 1) + ((k >> 1) & 1)) / 2),
+      ribbon: (r, k, T) => { const d = Math.min(k, 11 - k); return d === 0 ? T[0] : d === 1 ? T[1] : d < 4 ? T[0] : T[2] || mix(T[0], T[1], 0.35); },
+      runner: (r, k, T) => { const d = Math.min(k, 11 - k), u = Math.abs(k - 5.5) - 0.5, v = Math.abs((r % 10) - 5); return d === 0 ? T[0] : d === 1 ? T[1] : u + v < 2.2 ? T[2] || T[0] : u + v < 4 ? T[1] : T[3] || T[0]; },
+      stripes: (r, k, T) => { const d = Math.min(k, 11 - k); return d === 0 ? T[2] || T[0] : T[Math.floor(r / 3) & 1]; },
+      night: (r, k, T) => { const d = Math.min(k, 11 - k); return d === 0 ? T[1] : mix(T[0], T[2] || T[1], 0.16 + 0.16 * Math.sin(r * 0.35 + k * 0.5)); },
+    }[cover];
     const night = c.map.theme === 'moon', cut = new Set([0, n]); for (const q of c.steps) cut.add(Math.round(q.s / ds)); for (const q of c.gaps) { cut.add(Math.round(q.s0 / ds)); cut.add(Math.round(q.s1 / ds)); }
     const gapAt = new Set(c.gaps.map((q) => Math.round(q.s0 / ds))), landAt = new Set(c.gaps.map((q) => Math.round(q.s1 / ds)));
     const fin = Math.round(c.finishS / ds);
     // a cross-section of the road at point i with road height y
     const fr = (i, y) => ({ x: px[i], z: pz[i], y, rx: Math.cos(ph[i]), rz: Math.sin(ph[i]), w: pw[i], i });
     const P = (f, d, dy) => [f.x + f.rx * d, f.y + dy, f.z + f.rz * d], N = (f, sd, q) => [f.rx * q[0] * sd, q[1], f.rz * q[0] * sd];
-    const chunks = [], fine = []; for (let i = 0; i < n; i += CHUNK) { chunks.push(new Buf(14000)); fine.push(new Buf(7000)); }
+    let PEARL = null; const chunks = [], fine = []; for (let i = 0; i < n; i += CHUNK) { chunks.push(new Buf(14000)); fine.push(new Buf(7000)); }
     const chunkOf = (i, set = chunks) => set[Math.min(set.length - 1, Math.floor(i / CHUNK))];
 
     for (let i = 0; i < n;) {
@@ -76,9 +86,9 @@
       const warn = (gapAt.has(j) || (gapAt.has(e) && e - i <= 3)), row = i >> 1, set = i >= fin ? party : tile;
       for (let k = 0; k < K; k++) {
         const wa = a.w - INSET, wb = b.w - INSET, u = (k / K) * 2 - 1, v = ((k + 1) / K) * 2 - 1;
-        B.flat(P(a, wa * u, 0), P(a, wa * v, 0), P(b, wb * v, 0), P(b, wb * u, 0), up, warn ? WARN : set(row, k));
+        B.flat(P(a, wa * u, 0), P(a, wa * v, 0), P(b, wb * v, 0), P(b, wb * u, 0), up, cover ? COVER(row, k, i >= fin ? PC : TC) : warn ? WARN : set(row, k));
       }
-      const kc = kerb[(i >> 2) & 1], wd = wood[((row / 9) | 0) % 3], end = row % 9 === 0;
+      const kc = kerb[cover ? 0 : (i >> 2) & 1], wd = wood[cover ? 0 : ((row / 9) | 0) % 3], end = !cover && row % 9 === 0;
       for (const sd of [-1, 1]) for (let q = 0; q < PROFILE.length - 1; q++) {
         const p0 = PROFILE[q], p1 = PROFILE[q + 1], part = p1[2], col = part === 'k' ? kc : part === 's' ? wd : low;
         const n0 = PN[q], n1 = PN[q + 1];
@@ -87,13 +97,17 @@
       const D = [0, -1, 0], e1 = PROFILE[PROFILE.length - 1]; if (!plain) B.flat(P(a, -(a.w + e1[0]), e1[1]), P(a, a.w + e1[0], e1[1]), P(b, b.w + e1[0], e1[1]), P(b, -(b.w + e1[0]), e1[1]), D, low);
       // a trimmed edge under the kerb (lace, icing or gold), plank joints with studs, and battens across the underside
       if (!plain) for (const sd of [-1, 1]) {
-        const len = night ? 0.2 : 0.2 + 0.18 * ((row * 7 + (sd > 0 ? 3 : 0)) % 5) / 4, O = (t, y, o = 0.1) => [lerp(a.x + a.rx * sd * (a.w + o), b.x + b.rx * sd * (b.w + o), t), lerp(a.y, b.y, t) + y, lerp(a.z + a.rz * sd * (a.w + o), b.z + b.rz * sd * (b.w + o), t)], nn = [a.rx * sd, -0.1, a.rz * sd];
+        const len = cover ? 0.52 : night ? 0.2 : 0.2 + 0.18 * ((row * 7 + (sd > 0 ? 3 : 0)) % 5) / 4, O = (t, y, o = 0.1) => [lerp(a.x + a.rx * sd * (a.w + o), b.x + b.rx * sd * (b.w + o), t), lerp(a.y, b.y, t) + y, lerp(a.z + a.rz * sd * (a.w + o), b.z + b.rz * sd * (b.w + o), t)], nn = [a.rx * sd, -0.1, a.rz * sd];
         const pts = night ? [[0, -0.24], [0.5, -0.5], [1, -0.24]] : [[0, -0.24], [0.12, -0.24 - len * 0.62], [0.32, -0.24 - len * 0.95], [0.5, -0.24 - len], [0.68, -0.24 - len * 0.95], [0.88, -0.24 - len * 0.62], [1, -0.24]];
         for (let q = 1; q < pts.length - 1; q++) F.tri(O(...pts[0]), O(...pts[q]), O(...pts[q + 1]), nn, trim);
         if (end) F.flat(O(-0.03, -0.3, -0.09), O(0.07, -0.3, -0.09), O(0.07, -0.95, -0.09), O(-0.03, -0.95, -0.09), nn, joint);
-        if (row % 9 === 1 || row % 9 === 8) for (let q = 0; q < 6; q++) { const u = (q / 6) * TAU, w = ((q + 1) / 6) * TAU, r = 0.085; F.tri(O(0.5, -0.74, -0.08), O(0.5 + (Math.cos(u) * r) / L, -0.74 + Math.sin(u) * r, -0.085), O(0.5 + (Math.cos(w) * r) / L, -0.74 + Math.sin(w) * r, -0.085), nn, stud); }
+        if (cover) { // picot loops all along, or pearls
+          const E = (t, o, y) => O(t, y, o); if (th.edge === 'pearls') { if (row % 2 === 0) { const g = PEARL || (PEARL = G.sphere(0.3, trim, 9, 6)), e = E(0.5, 0.2, 0.24), v = (j) => [g.p[j] + e[0], g.p[j + 1] + e[1], g.p[j + 2] + e[2]]; for (let j = 0; j < g.p.length; j += 9) F.tri(v(j), v(j + 3), v(j + 6), [g.n[j] + g.n[j + 3] + g.n[j + 6], g.n[j + 1] + g.n[j + 4] + g.n[j + 7], g.n[j + 2] + g.n[j + 5] + g.n[j + 8]].map((q) => q / 3), trim); } }
+          else for (let q = 0; q < 6; q++) { const u = (q / 6) * PI, w = ((q + 1) / 6) * PI; for (const y of [0.03]) F.tri(E(0.5, 0.2, y), E(0.5 - Math.cos(u) * 0.5, 0.2 + Math.sin(u) * 0.62, y - 0.1 * Math.sin(u)), E(0.5 - Math.cos(w) * 0.5, 0.2 + Math.sin(w) * 0.62, y - 0.1 * Math.sin(w)), [0, 1, 0], trim); }
+        }
+        if (!cover && (row % 9 === 1 || row % 9 === 8)) for (let q = 0; q < 6; q++) { const u = (q / 6) * TAU, w = ((q + 1) / 6) * TAU, r = 0.085; F.tri(O(0.5, -0.74, -0.08), O(0.5 + (Math.cos(u) * r) / L, -0.74 + Math.sin(u) * r, -0.085), O(0.5 + (Math.cos(w) * r) / L, -0.74 + Math.sin(w) * r, -0.085), nn, stud); }
       }
-      if (!plain && row % 5 === 2) { const w = a.w - 0.8; for (const [p, q, m] of [[P(a, -w, -1.12), P(a, w, -1.12), -1], [P(b, -w, -1.12), P(b, w, -1.12), 1]]) F.flat(p, q, [q[0], q[1] - 0.3, q[2]], [p[0], p[1] - 0.3, p[2]], [(fx / L) * m, 0, (fz / L) * m], joint); F.flat(P(a, -w, -1.42), P(a, w, -1.42), P(b, w, -1.42), P(b, -w, -1.42), [0, -1, 0], side); }
+      if (!plain && !cover && row % 5 === 2) { const w = a.w - 0.8; for (const [p, q, m] of [[P(a, -w, -1.12), P(a, w, -1.12), -1], [P(b, -w, -1.12), P(b, w, -1.12), 1]]) F.flat(p, q, [q[0], q[1] - 0.3, q[2]], [p[0], p[1] - 0.3, p[2]], [(fx / L) * m, 0, (fz / L) * m], joint); F.flat(P(a, -w, -1.42), P(a, w, -1.42), P(b, w, -1.42), P(b, -w, -1.42), [0, -1, 0], side); }
       i = j;
     }
 
@@ -107,7 +121,7 @@
     // upright stripes on the end of the road, with a bright rounded lip along the top edge
     const stripes = (i, y, dir, from, to, colA, colB, lip, m = 9) => {
       const B = chunkOf(Math.max(0, Math.min(n - 1, dir > 0 ? i - 1 : i))), f = fr(i, y), nn = [Math.sin(ph[i]) * dir, 0, -Math.cos(ph[i]) * dir], W = f.w - 0.06, o = 0.03, Q = (d, h, out) => { const p = P(f, d, h); p[0] += nn[0] * out; p[2] += nn[2] * out; return p; };
-      if (to < from) for (let k = 0; k < m; k++) { const u = -W + (2 * W * k) / m, v = -W + (2 * W * (k + 1)) / m; B.flat(Q(u, from, o), Q(v, from, o), Q(v, to, o), Q(u, to, o), nn, k & 1 ? colB : colA); }
+      if (to < from) for (let k = 0; k < m; k++) { const u = -W + (2 * W * k) / m, v = -W + (2 * W * (k + 1)) / m; B.flat(Q(u, from, o), Q(v, from, o), Q(v, to, o), Q(u, to, o), nn, k & 1 && !cover ? colB : colA); }
       const T = 6; for (let q = 0; q < T; q++) { const g = (t) => { const w = (t / T) * Math.PI * 0.75; return [-0.1 + Math.sin(w) * 0.16, -0.06 + Math.cos(w) * 0.115, [nn[0] * Math.sin(w), Math.cos(w), nn[2] * Math.sin(w)]]; }, p = g(q), r = g(q + 1), e = f.w + 0.02; B.quad(Q(-e, p[1], p[0]), Q(e, p[1], p[0]), Q(e, r[1], r[0]), Q(-e, r[1], r[0]), p[2], p[2], r[2], r[2], lip); }
       B.flat(Q(-W, 0.018, -0.5), Q(W, 0.018, -0.5), Q(W, 0.05, -0.1), Q(-W, 0.05, -0.1), [0, 1, 0], lip);
     };
@@ -125,19 +139,22 @@
       const B = chunkOf(c.cell(s), fine), Q = ([u, d]) => { const p = c.at(s + u, d); return [p.x, p.y + lift, p.z]; };
       for (let q = 0; q < shape.length; q += 3) B.tri(Q(shape[q]), Q(shape[q + 1]), Q(shape[q + 2]), [0, 1, 0], col);
     };
+    const love = (R, g = 0) => { const o = [], n = 22, P0 = []; for (let i = 0; i <= n; i++) { const a = (i / n) * TAU, x = Math.sin(a) ** 3, y = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16; P0.push([y * (R + g), x * (R + g)]); } for (let i = 0; i < n; i++) o.push([0, 0], P0[i], P0[i + 1]); return o; };
     const chev = (w, t, g = 0, k = 0.8) => { const o = []; for (const sd of [-1, 1]) { const a = [w * k + g * 1.4, 0], b = [-g * 0.3, sd * (w + g)], d = [-t - g * 1.8, sd * (w + g)], e = [w * k - t - g * 1.4, 0]; o.push(a, b, d, a, d, e); } return o; };
     const arrow = (g = 0) => [[1.5 + g * 1.7, 0], [0 - g, -1.35 - g * 2], [0 - g, 1.35 + g * 2], [0, -0.5 - g], [0, 0.5 + g], [-1.3 - g, 0.5 + g], [0, -0.5 - g], [-1.3 - g, 0.5 + g], [-1.3 - g, -0.5 - g]];
     for (const q of c.gaps) {
       const w = Math.min(2.3, c.halfW(q.s0) - 1);
-      for (const [u, k] of [[-10.2, 0.8], [-7.2, 0.9], [-4.2, 1]]) { paint(q.s0 + u, chev(w * k, 1.15, 0.15), WHITE, 0.012); paint(q.s0 + u, chev(w * k, 1.15), WARN, 0.022); }
+      if (cover) for (const [u, k] of [[-10.4, 0.8], [-7, 1], [-3.3, 1.25]]) { paint(q.s0 + u, love(k, 0.2), WHITE, 0.012); paint(q.s0 + u, love(k), WARN, 0.022); } // hearts instead of chevrons: a jump is coming
+      else for (const [u, k] of [[-10.2, 0.8], [-7.2, 0.9], [-4.2, 1]]) { paint(q.s0 + u, chev(w * k, 1.15, 0.15), WHITE, 0.012); paint(q.s0 + u, chev(w * k, 1.15), WARN, 0.022); }
       const e = c.halfW(q.s0) - 0.5; for (let d = -e + e / 4; d < e; d += e / 2) paint(q.s0 - 0.98, chev(e / 4 - 0.1, 0.4, 0, 0.5).map(([u, v]) => [u, v + d]), WHITE, 0.012);
-      const m = 9, W = c.halfW(q.s1) - INSET; for (let k = 0; k < m; k += 1) { const a = -W + (2 * W * k) / m, b = -W + (2 * W * (k + 1)) / m; paint(q.s1, [[0.4, a], [0.4, b], [1, b], [0.4, a], [1, b], [1, a]], k & 1 ? WHITE : WARN, 0.012); }
+      const m = 9, W = c.halfW(q.s1) - INSET; for (let k = 0; k < m; k += 1) { const a = -W + (2 * W * k) / m, b = -W + (2 * W * (k + 1)) / m; paint(q.s1, [[0.4, a], [0.4, b], [1, b], [0.4, a], [1, b], [1, a]], k & 1 && !cover ? WHITE : WARN, 0.012); }
     }
     for (const q of c.steps) {
       const upw = q.y1 > q.y0, col = upw ? RED : BLUE;
       for (const u of upw ? [-7.6, -3.4] : [-3.4]) { paint(q.s + u, arrow(0.14), WHITE, 0.012); paint(q.s + u, arrow(), col, 0.022); }
       if (upw) { const W = c.halfW(q.s) - INSET; paint(q.s, [[-0.45, -W], [-0.45, W], [-0.02, W], [-0.45, -W], [-0.02, W], [-0.02, -W]], WHITE, 0.012); }
     }
+    if (cover === 'night' || cover === 'ribbon') for (let s = 16; s < c.length - 4; s += 7.5) if (c.isSolid(s - 1.2) && c.isSolid(s + 1.2) && !c.gaps.some((q) => s > q.s0 - 13 && s < q.s1 + 3)) { const st = []; if (cover === 'night') { const d = (Math.round(s) % 5 - 2) * 0.7; for (let i = 0; i < 10; i++) { const p = (j) => { const R = j & 1 ? 0.3 : 0.68, a = (j / 10) * TAU; return [Math.cos(a) * R, d + Math.sin(a) * R]; }; st.push([0, d], p(i), p(i + 1)); } } else st.push(...love(0.75)); paint(s, st, hex(th.motif || th.tile[1], cover === 'night' ? 0.75 : 0.1), 0.012); }
     const checks = (s, rows) => { const W = c.halfW(s) - INSET, m = Math.round((2 * W) / 0.5), h = 0.5; for (let r = 0; r < rows; r++) for (let k = 0; k < m; k++) { const a = -W + (2 * W * k) / m, b = -W + (2 * W * (k + 1)) / m, u = r * h; paint(s, [[u, a], [u, b], [u + h, b], [u, a], [u + h, b], [u + h, a]], (r + k) & 1 ? WHITE : INK, 0.014); } };
     checks(c.startS + 1, 2); checks(c.finishS, 3);
     return { main: chunks, fine };
@@ -413,15 +430,15 @@
     const name = room ? 'bedroom' : THEMES[course.map.theme] ? course.map.theme : 'meadow', th = { ...THEMES[name], ...course.map.skin, flags: [...(course.map.skin?.flags || []), ...THEMES[name].flags].slice(0, Math.max(5, course.map.skin?.flags?.length || 0)) }, night = name === 'moon', dye = MC.palette ? MC.palette(room ? course.map.theme : null) : null, c = course, rnd = MC.rng({ meadow: 11, candy: 23, moon: 37 }[name] || 5);
     const env = { ...th.env }, own = [], keep = (m) => (own.push(m), m), mesh = (g) => keep(R.mesh(g));
     if (dye) { for (const k of ['tile', 'party', 'kerb', 'wood', 'post', 'flags']) if (th[k]) th[k] = th[k].map((q) => MC.pal(hex(q))); for (const k of ['low', 'stud', 'trim', 'beam']) if (th[k]) th[k] = MC.pal(hex(th[k])); if (th.sign) th.sign = '#' + MC.pal(th.sign).slice(0, 3).map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join(''); } // the road wears the colours of the room
-    const laid = c.maze || c.drums ? { main: [], fine: [], piers: [] } : buildRoad(c, th), road = laid.main.map(mesh).map((m) => (R.stay ? R.stay(m) : m)), roadFine = laid.fine.map(mesh), roadFar = c.maze || c.drums ? [] : buildRoad(c, th, true).main.map(mesh);
+    const laid = c.maze || c.drums || c.party ? { main: [], fine: [], piers: [] } : buildRoad(c, th), road = laid.main.map(mesh).map((m) => (R.stay ? R.stay(m) : m)), roadFine = laid.fine.map(mesh), roadFar = c.maze || c.drums || c.party ? [] : buildRoad(c, th, true).main.map(mesh);
     const S = new Stage(c, rnd, GROUND[name] || (() => -99)), glows = []; if (SCENES[name]) SCENES[name](S);
     if (course.map.decor) { let n = 0; const add = (fin, g, m, mat) => { if (mat && MC.tagGeom) mat === 'WOOD' ? MC.tagWood(g) : MC.tagGeom(g, MC.MAT[mat]); const p = m || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; S.B.add(fin, g, m, { nudge: add.nudge, group: 'M' + Math.floor((p[12] + 200) / 45) + '/' + Math.floor((p[14] + 200) / 45) }); n++; };
       course.map.decor({ G, M, V, P: MC.props, course: c, room, haz, rnd, add, prop: (nm, o, m) => { const p = MC.props[nm](o || {}); add.nudge = ++S.B.k; for (const f of ['matte', 'gloss', 'metal']) if (p[f]) add(f, p[f], m); add.nudge = undefined; }, light: (x, y, z, range, color, power = 1, halo = 0) => glows.push({ x, y, z, range, color, power, halo, p: rnd() * 6 }), at: (s, d = 0, up = 0, turn = 0) => { const a = c.at(s, d); return M.mul(M.t(a.x, a.y + up, a.z), M.ry(-a.h - turn)); } }); }
 
     // ----- start and finish -----
-    const aS = c.at(c.startS + 11), aF = c.at(c.finishS), wS = aS.halfW + 0.95, wF = aF.halfW + 1.05, place = (a, y = 0) => at(a.x, a.y + y, a.z, -a.h), inFront = (m, y, z, f = 0) => M.mul(m, M.t(0, y, z), M.ry(f)), mS = place(aS), mF = place(aF), party = new Part();
-    for (const [m, W, H, big, bw, bh] of [[mS, wS, 8.9, 0, 5.5, 1.44], [mF, wF, 9.5, 1, 6.9, 1.84]]) { party.p(arch(name, W, H, th, big), m); party.g(cbox(bw, bh, 0.26, 0.12, '#ffffff'), M.mul(m, M.t(0, H - 0.55, 0.5))); for (const s of [-1, 1]) party.g(rod([s * bw * 0.36, H - 0.55 + bh * 0.45, 0.42], [s * bw * 0.36, H + 0.15, 0.2], 0.07, '#ffffff', 4), m); }
-    const sgS = keep(banner(R, 'START!', th.sign, 5.6, 1.55)), sgF = keep(banner(R, 'GOAL!', th.sign, 7, 1.95)), signs = [[sgS, inFront(mS, 8.35, 0.69), aS, 1], [sgF, inFront(mF, 8.95, 0.72), aF, 1], [sgF, inFront(mF, 8.95, 0.2, PI), aF, -1]];
+    const aS = c.at(c.startS + 11), aF = c.at(c.finishS), wS = aS.halfW + 0.95, wF = aF.halfW + 1.05, place = (a, y = 0) => at(a.x, a.y + y, a.z, -a.h), inFront = (m, y, z, f = 0) => M.mul(m, M.t(0, y, z), M.ry(f)), mS = place(aS), mF = place(aF), party = new Part(), high = course.map.key && course.map.cam && course.map.cam.up > 8.5 && !course.map.party ? 3.4 : 0; // a high camera must pass under the signs
+    for (const [m, W, H, big, bw, bh] of [[mS, wS, 8.9 + high, 0, 5.5, 1.44], [mF, wF, 9.5 + high, 1, 6.9, 1.84]]) { party.p(arch(name, W, H, th, big), m); party.g(cbox(bw, bh, 0.26, 0.12, '#ffffff'), M.mul(m, M.t(0, H - 0.55, 0.5))); if (th.cover && MC.props.bow) for (const s of [-1, 1]) party.g(MC.props.bow({ w: 2.6, color: th.beam }).gloss || MC.props.bow({ w: 2.6, color: th.beam }).matte, M.mul(m, M.t(s * W, H * 0.62, 0.7))); for (const s of [-1, 1]) party.g(rod([s * bw * 0.36, H - 0.55 + bh * 0.45, 0.42], [s * bw * 0.36, H + 0.15, 0.2], 0.07, '#ffffff', 4), m); }
+    const sgS = keep(banner(R, 'START!', th.sign, 5.6, 1.55)), sgF = keep(banner(R, 'GOAL!', th.sign, 7, 1.95)), signs = [[sgS, inFront(mS, 8.35 + high, 0.69), aS, 1], [sgF, inFront(mF, 8.95 + high, 0.72), aF, 1], [sgF, inFront(mF, 8.95 + high, 0.2, PI), aF, -1]];
     { const posts = [c.finishS, c.finishS + 7, c.finishS + 14, c.finishS + 21], H = 2.7, g = G.empty(); let f = 0; // bunting along the run-out
       for (const sd of [-1, 1]) for (let i = 0; i < posts.length; i++) { const a = c.at(posts[i], sd * (aF.halfW + 0.55)); if (i) { party.g(G.cyl(0.08, 0.1, H + 0.5, th.post[1], 8, false), at(a.x, a.y + H / 2 - 0.25, a.z)); party.g(ball(0.2, th.beam, 9, 6), at(a.x, a.y + H + 0.1, a.z)); party.g(ball(0.24, th.beam, 9, 6), at(a.x, a.y - 0.25, a.z)); }
         if (i === posts.length - 1) continue; const b = c.at(posts[i + 1], sd * (aF.halfW + 0.55)), q = (t) => [lerp(a.x, b.x, t), lerp(a.y, b.y, t) + H - Math.sin(PI * t) * 0.55, lerp(a.z, b.z, t)], nn = [Math.cos(aF.h), 0, Math.sin(aF.h)], m = 10;
@@ -430,7 +447,7 @@
 
     // ----- upload: solid scenery by group, one sheet of labels and soft shadows, glass last -----
     if (night) for (const l of S.lights) if (l.kind === 'flame' || l.kind === 'lamp') { const y = GROUND[name](l.x, l.z); if (l.y - y < 30 && l.y > y) S.blob('glow', l.x, y + 0.16 + rnd() * 0.05, l.z, -14 - l.r, 14 + l.r, -14 - l.r, 14 + l.r); else if (l.y - y < 90 && l.r > 15) S.blob('glow', l.x, FLOORGLOW(name) + 0.4, l.z, -46, 46, -46, 46); }
-    const reach = { B: 460, C: 172, N: 48, W: 900, G: 900, M: c.maze || c.drums ? 420 : 125, F: 64, p: 260, g: 110 }; // how far away each kind of group is still drawn
+    const reach = { B: 460, C: 172, N: 48, W: 900, G: 900, M: c.maze || c.drums || c.party ? 420 : 125, F: 64, p: 260, g: 110 }; // how far away each kind of group is still drawn
     const built = S.B.finish(R), sets = built.list.filter((q) => q.opts.alpha === undefined), glass = built.list.filter((q) => q.opts.alpha !== undefined); for (const q of built.list) own.push(q.mesh);
     const decals = []; { const { cv, uv } = P2.sheet(night), tmp = R.sign(cv, 1, 1), tex = tmp.tex; tmp.tex = null; if (tmp.bufs) R.free(tmp); for (const key in S.decals) { const d = S.decals[key], n = d.p.length / 3, g = { p: d.p, n: new Float32Array(n * 3), c: new Float32Array(n * 4).fill(1) }, u = new Float32Array(n * 2); for (let i = 0; i < n; i++) { g.n[i * 3 + 1] = 1; const [cell, a, b] = d.uv[i], q = uv[cell] || uv.shadow; u[i * 2] = lerp(q[0], q[2], a); u[i * 2 + 1] = lerp(q[1], q[3], b); } const m = R.mesh(g, u, tex); m.shared = decals.length > 0; decals.push([keep(m), key === 'all' ? 1e9 : reach.M * 0.8]); } }
 

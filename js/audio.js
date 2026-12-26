@@ -76,6 +76,7 @@
       creak: (t) => { tone({ t, f: [[0, 260], [0.12, 330], [0.22, 240]], type: 'sawtooth', v: 0.035, dur: 0.24, lp: [1200, 700] }); },
       chase: (t) => { tone({ t, f: [[0, 90], [0.5, 210], [0.9, 240]], type: 'sawtooth', v: 0.09, dur: 1, lp: [500, 1100] }); [0, 0.2].forEach((d) => tone({ t: t + d, f: 880, v: 0.1, dur: 0.1 })); },
       dot: (t, n) => { marimba(t, 72 + Math.min(14, (n || 0) * 2), 0.13, sfx, 0.3); },
+      note: (t, m) => { marimba(t, m || 72, 0.2, sfx, 0.7); },
       arrive: (t) => { tone({ t, f: [[0, 520], [0.07, 780]], v: 0.14, dur: 0.12 }); },
       locked: (t) => { tone({ t, f: [[0, 240], [0.12, 170]], type: 'triangle', v: 0.26, dur: 0.16 }); tone({ t: t + 0.13, f: [[0, 200], [0.12, 140]], type: 'triangle', v: 0.22, dur: 0.16 }); },
       unlock: (t) => { [67, 72, 76, 79, 84].forEach((m, i) => marimba(t + i * 0.06, m, 0.17, sfx, 0.7)); },

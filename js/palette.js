@@ -28,6 +28,19 @@
       },
     },
     girls: { name: "Girl's Bedroom", story: 'Strawberry milk. Soft, dreamy, a little fancy.', day: { base: '#ffb3cf', second: '#fff0e2', light: '#fffaf5', accent: '#5fd0b4', deep: '#c2557f' }, night: { base: '#4a2050', second: '#8a3f78', light: '#ffc2dc', accent: '#8ff0d0', deep: '#260f30' } },
+    // strawberry milk: pink, vanilla cream and a little mint; raspberry for depth. js/roam-girlsroom.js
+    girlsroom: {
+      name: "Girl's Bedroom", story: 'Strawberry milk. Soft, dreamy, a little fancy.',
+      day: { base: '#ffb3cf', second: '#fff0e2', light: '#fffaf5', accent: '#5fd0b4', deep: '#c2557f' }, night: { base: '#4a2050', second: '#8a3f78', light: '#ffc2dc', accent: '#8ff0d0', deep: '#260f30' },
+      turn(h, s, v) {
+        if (s < 0.09) return [24, s * 0.8 + 0.025, v]; // whites are vanilla
+        if (h < 14 || h >= 326) return [339, Math.min(s, 0.66) * 0.96, v]; // reds and pinks: strawberry, and raspberry where they are dark
+        if (h < 70) return [h < 40 ? 24 : 32, s * 0.36, L(v, 1, 0.45)]; // wood, orange and yellow: cream paint (his wheel and the crumbs own those colours)
+        if (h < 205) return [163, Math.min(s, 0.62) * 0.92, L(v, 0.92, 0.25)]; // greens and teals: mint
+        if (h < 250) return s < 0.4 ? [335, s * 0.6, L(v, 1, 0.3)] : [316, Math.min(0.5, s * 0.62), v]; // blues: orchid
+        return s < 0.3 ? [330, s * 0.7, v] : [312, Math.min(0.48, s * 0.8), v]; // violets: a pinker orchid
+      },
+    },
     bathroom: { name: "Kids' Bathroom", story: 'Splash! Cool, wet and squeaky clean.', day: { base: '#5fd3cf', second: '#e9fbf8', light: '#ffffff', accent: '#ffd23f', deep: '#167f86' }, night: { base: '#0f3f4c', second: '#1f6f78', light: '#a8f0ea', accent: '#ffd98a', deep: '#06222b' } },
     hallway: { name: 'Upstairs Hallway', story: 'Long and hushed, watched by old portraits.', day: { base: '#a9b98a', second: '#8a5a3c', light: '#f5efd9', accent: '#e0a93a', deep: '#5a6a44' }, night: { base: '#27331f', second: '#3f3020', light: '#cfe0b0', accent: '#ffc65a', deep: '#131a10' } },
     office: { name: 'Home Office', story: 'Neat, quiet, grown-up. The one splash of colour is a note.', day: { base: '#e9e4da', second: '#5b6472', light: '#ffffff', accent: '#ff7d5c', deep: '#2f3642' }, night: { base: '#1a1f29', second: '#333c4b', light: '#9fd8ff', accent: '#ff8f66', deep: '#0c0f15' } },
@@ -45,8 +58,9 @@
     garden: { name: 'Garden', story: 'Wild, green and enormous.', day: { base: '#7ccf5a', second: '#8a6240', light: '#e9fbd0', accent: '#ee3f4a', deep: '#2f7a3c' }, night: { base: '#12331f', second: '#24553a', light: '#d2ff9a', accent: '#f5f06a', deep: '#081a10' } },
     treehouse: { name: 'Treehouse', story: 'Golden leaves. The end of the journey, and a home of his own.', day: { base: '#f0a02e', second: '#9a5a30', light: '#fff0c8', accent: '#c8402a', deep: '#5f3218' }, night: { base: '#2a1c3a', second: '#5a3524', light: '#ffe2a0', accent: '#ffd35a', deep: '#140d20' } },
   };
-  let now = null, off = 0; const memo = new Map();
-  MC.palette = (id) => { const n = (id && MC.PALETTES[id]) || null; if (n !== now) { now = n; memo.clear(); } return now; };
+  let now = null, off = 0, nowId = null, memo = new Map(); const memos = new Map([[null, memo]]); // turned colours, kept per location: two of them can be built in turns
+  MC.palette = (id) => { const n = (id && MC.PALETTES[id]) || null; if (n !== now) { now = n; nowId = n ? id : null; memo = memos.get(nowId); if (!memo) memos.set(nowId, (memo = new Map())); } return now; };
+  MC.paletteId = () => nowId;
   MC.asIs = (f) => { off++; try { return f(); } finally { off--; } };
   const turn = (r, g, b) => { const k = (Math.round(Math.max(0, Math.min(1, r)) * 255) << 16) | (Math.round(Math.max(0, Math.min(1, g)) * 255) << 8) | Math.round(Math.max(0, Math.min(1, b)) * 255); let c = memo.get(k); if (!c) { const q = now.turn(...hsv(r, g, b)); c = rgb(q[0], Math.max(0, Math.min(1, q[1])), Math.max(0, Math.min(1, q[2]))); memo.set(k, c); } return c; };
   MC.pal = (c) => { c = MC.col(c); if (!now || !now.turn || off) return c; const q = turn(c[0], c[1], c[2]); return [q[0], q[1], q[2], c[3] || 0]; };

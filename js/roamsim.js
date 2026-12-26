@@ -471,7 +471,7 @@
       const g = col.ground(px, pz, top, 200), r = st.rest && !st.rest.fall ? st.rest : null; let y = g ? g.y : -1e9, ny = g ? g.ny : 1, nx = g ? g.nx : 0, nz = g ? g.nz : 0, k = g ? g.kind : 'default';
       if (r && Math.hypot(px - r.cx, pz - r.cz) < 0.8 && r.y + 0.72 <= top && r.y + 0.72 > y) { y = r.y + 0.72; ny = 1; nx = nz = 0; k = 'default'; } return { y, nx, ny, nz, kind: k };
     }
-    let pushX = 0, pushZ = 0, bonk = false; const onWall = (dx, dy, dz, dist, ny) => { if (dy > 0.72) return; if (dy < -0.72) { bonk = true; return; } if (ny > 0.62 && dy > 0) return; const l = Math.hypot(dx, dz) || 1, p = (F.body - dist) / Math.max(0.35, l); const x = (dx / l) * p, z = (dz / l) * p; if (Math.abs(x) > Math.abs(pushX)) pushX = x; if (Math.abs(z) > Math.abs(pushZ)) pushZ = z; };
+    let footKind = 'default'; let pushX = 0, pushZ = 0, bonk = false; const onWall = (dx, dy, dz, dist, ny) => { if (dy > 0.72) return; if (dy < -0.72) { bonk = true; return; } if (ny > 0.62 && dy > 0) return; const l = Math.hypot(dx, dz) || 1, p = (F.body - dist) / Math.max(0.35, l); const x = (dx / l) * p, z = (dz / l) * p; if (Math.abs(x) > Math.abs(pushX)) pushX = x; if (Math.abs(z) > Math.abs(pushZ)) pushZ = z; };
     function walk(dt) {
       if (hopT) { hopping(dt); st.can = null; return; }
       const inp = sim.input; let mx = clamp(finite(inp.mx), -1, 1), my = clamp(finite(inp.my), -1, 1), m = Math.min(1, Math.hypot(mx, my)); if (m < 0.12) m = 0;
@@ -483,7 +483,7 @@
       const r = st.rest && !st.rest.fall ? st.rest : null; if (r && Y < r.y + 0.6 && Y > r.y - 1.4) { const dx = px - r.cx, dz = pz - r.cz, l = Math.hypot(dx, dz) || 1; if (l < 1.15) { px += (dx / l) * (1.15 - l); pz += (dz / l) * (1.15 - l); } }
       for (let i = 0; i < 2; i++) { pushX = pushZ = 0; bonk = false; col.near(px, Y + 0.84, pz, F.body, onWall); col.near(px, Y + 1.15, pz, F.body, onWall); if (bonk && st.vy > 0) st.vy = 0; if (!pushX && !pushZ) break; px += pushX; pz += pushZ; const l = Math.hypot(pushX, pushZ), nx = pushX / l, nz = pushZ / l, into = runX * nx + runZ * nz; if (into < 0) { runX -= nx * into; runZ -= nz * into; } }
       if (st.vy > 0 && col.ceiling(px, pz, Y + 0.4) < Y + F.tall) st.vy = 0;
-      const g = footGround(Math.max(old, Y) + F.step), steep = g.ny < 0.6;
+      const g = footGround(Math.max(old, Y) + F.step), steep = g.ny < 0.6; footKind = g.kind;
       if (st.air) { if (st.vy <= 0 && Y <= g.y + 0.02) { const hit = -st.vy; Y = g.y; if (g.kind === 'bounce' && hit > 2) { st.vy = F.bounce; peak = Y; cap = Y + 3; emit('bounce', { power: 0.4, impact: hit }); } else if (peak - Y > Q.far) { st.air = false; st.vy = runX = runZ = st.speed = 0; st.landT = 0; st.can = null; peak = Y; cap = 1e9; doom = false; setPhase('stun', 1.5); emit('land', { impact: 6 }); emit('stun'); return; } else { st.air = false; st.vy = 0; st.landT = 0; if (hit > 5) emit('land', { impact: Math.min(6, hit * 0.3) }); } } }
       else if (Y - g.y < 0.4 && !steep) { Y = lerp(Y, g.y, ease(40, dt)); if (g.y > Y) Y = Math.max(Y, g.y - 0.25); }
       else if (steep && Y - g.y < 0.4) { Y = g.y; px += g.nx * 6 * dt; pz += g.nz * 6 * dt; }
@@ -553,6 +553,9 @@
     function step(dt) {
       if (!(dt > 0)) return; st.phaseT += dt; if (st.phase === 'ready') return;
       st.time += dt; st.landT += dt; if (st.invuln > 0) st.invuln = Math.max(0, st.invuln - dt);
+      if (roam.tick) roam.tick(dt, sim); // things in the room that move or answer him (js/roam-<room>.js)
+      { const k = st.phase === 'climb' || st.phase === 'fall' ? null : st.phase === 'walk' || st.phase === 'stun' ? (st.air || hopT ? null : footKind) : st.air ? null : onKind; // a turning floor takes him round with it: kind { type: 'spin', x, z, w: turns to the right, rad a second }
+        if (k && k.type === 'spin' && k.w) { const a = k.w * dt, c = Math.cos(a), s = Math.sin(a), dx = px - k.x, dz = pz - k.z; px = k.x + dx * c - dz * s; pz = k.z + dx * s + dz * c; st.h = wrap(st.h + a); if (st.rest && !st.rest.fall && Math.abs(st.rest.y - Y) < 1.5 && Math.hypot(st.rest.cx - k.x, st.rest.cz - k.z) < (k.r || 9)) { const r = st.rest; for (const [u, v] of [['x', 'z'], ['cx', 'cz']]) { const ex = r[u] - k.x, ez = r[v] - k.z; r[u] = k.x + ex * c - ez * s; r[v] = k.z + ex * s + ez * c; } r.h += a; } } }
       if (st.phase === 'ride') ride(dt); else if (st.phase === 'walk') walk(dt); else if (st.phase === 'stun') { if (st.phaseT >= st.phaseLen) setPhase('walk'); } else if (st.phase === 'climb') climb(dt); else if (st.phase === 'fall') falling(dt); else toppled(dt);
       if (st.rest) { if (st.rest.fall) wheelFalls(dt); else if (st.rest.check) fetch(); }
       if (st.phase === 'ride' && Y < killY) startFall();

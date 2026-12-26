@@ -52,7 +52,7 @@
     for (const q of list) { const th = q.t ? KINDS[q.t]?.(H, q, course) : typeof q === 'function' ? q(H, course) : q; if (!th) throw new Error('no such hazard: ' + q.t); th.s0 ??= (q.s ?? 0) - 2; th.s1 ??= (q.s ?? 0) + 2; th.spec = q; H.things.push(th); }
     H.reset = () => { H.t = 0; H.items = 0; H.got.clear(); for (const q of H.things) q.reset?.(); };
     const by = (s, pad = 0) => H.things.filter((q) => s > q.s0 - pad && s < q.s1 + pad);
-    H.step = (dt, sim) => { H.t += dt; for (const q of H.things) q.step?.(dt, H.t, sim); };
+    H.step = (dt, sim) => { H.t += dt; H.who = sim.st; for (const q of H.things) q.step?.(dt, H.t, sim); };
     H.hits = (q, s, t = H.t, st = null) => { for (const h of H.things) if (h.hit && s > h.s0 && s < h.s1) { const k = h.hit(q, t, st); if (k) return { ...k, thing: h }; } return null; };
     // what an obstacle is made of right now, each piece with its speed (v: x, y, z per second)
     const O = { x: 0, y: 0, z: 0 }, parts = (h, t) => { probe = []; const p = probe; try { h.hit(O, t, null); } finally { probe = null; } return p; }, STEP = 1 / 120;
@@ -72,6 +72,9 @@
         for (const o of P) { const up = top(o, st.x, st.z); if (up > -1e6 && up <= st.y + 0.32) continue; /* he is on it or above it */ let b = null; for (const [e, r] of H.body || BODY) { const c = closest(o, st.x, st.y + e, st.z), depth = r - c.gap; if (depth > 0 && (!b || depth > b.depth)) b = { ...c, depth, v: speedAt(o), o, thing: h }; } if (b) out.push(b); }
       } return out;
     };
+    // everything touching a ball of radius r (a thing that rolls along with him, not himself): { nx, ny, nz: the way out, depth, v: speed there }
+    H.contacts = (x, y, z, r, s) => { const out = []; for (const h of hitters(s, r)) for (const o of H.solid(h)) { const c = closest(o, x, y, z), depth = r - c.gap; if (depth > 0) out.push({ ...c, depth, v: speedAt(o), thing: h }); } return out; };
+    H.holds = () => H.things.some((h) => h.holds && h.holds()); // something still has to be brought over the line
     H.fatal = (q, s, st) => { for (const h of H.things) if (h.deadly && h.hit && s > h.s0 && s < h.s1) { const k = h.hit(q, H.t, st); if (k) return k; } return null; };
     H.ground = (s, d, y, t = H.t) => { let g = H.topAt(s, d, y, t)?.y ?? -Infinity; for (const h of H.things) if (h.ground && s > h.s0 - 3 && s < h.s1 + 3) { const v = h.ground(s, d, y, t); if (v <= y + 0.6) g = Math.max(g, v); } return g; };
     H.level = (s) => { let g = Infinity; for (const h of H.things) if (h.low !== undefined && s > h.s0 - 3 && s < h.s1 + 3) g = Math.min(g, h.low); return g; };
@@ -80,7 +83,7 @@
       const q = H.topAt(st.s, st.d, st.y); if (!q || Math.abs(q.y - st.y) > 0.3 || (course.isSolid(st.s) && Math.abs(st.d) < course.halfW(st.s) && q.y < course.yAt(st.s) + 0.1)) return null; const a = course.at(st.s), c = Math.cos(a.h), n = Math.sin(a.h), k = 0.5 * dt; return { s: (q.v[0] * n - q.v[2] * c) * k, d: (q.v[0] * c + q.v[2] * n) * k, y: q.y }; };
     H.mods = (st, dt) => { for (const h of by(st.s)) h.mod?.(st, H.t, dt); };
     H.draw = (r, t) => { const e = r.cam.eye; for (const h of H.things) { if (!h.draw) continue; const a = course.at(cl((h.s0 + h.s1) / 2, 0, course.length)), d = Math.hypot(a.x - e[0], a.y - e[1], a.z - e[2]) - (h.s1 - h.s0) / 2, far = h.far || 150; if (d > far) continue; r.fade = cl((far - d) / 30, 0, 1); h.draw(r, H.t, d, t); r.fade = 1; } };
-    H.dispose = () => { for (const [r, m] of own.splice(0)) r.free(m); shelf.clear(); };
+    H.dispose = () => { for (const q of H.things) q.dispose?.(); for (const [r, m] of own.splice(0)) r.free(m); shelf.clear(); };
     return H;
   };
 

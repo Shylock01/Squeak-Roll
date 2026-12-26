@@ -150,6 +150,7 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
 .tally svg { width: 36px; height: 34px; } .tally.hop svg { animation: hop .35s var(--boing); } .tally small { font-size: 19px; color: var(--soft); }
 @keyframes hop { 40% { transform: translateY(-7px) rotate(-14deg) scale(1.22); } }
 .hearts { display: flex; gap: 6px; } .hearts:empty { display: none; } .hearts i { width: 38px; height: 34px; background: var(--red); clip-path: path('M19 33C6 24 1 17 1 10C1 4 5 1 10 1C14 1 17 3 19 7C21 3 24 1 28 1C33 1 37 4 37 10C37 17 32 24 19 33Z'); transition: background .3s, transform .3s; } .hearts i.gone { background: #4a3a66; transform: scale(.72); } .song .clock { display: none; }
+.gametag { display: flex; gap: 6px; align-items: center; } .gametag:empty { display: none; } .gametag span { font-family: 'Lilita One', Fredoka, system-ui, sans-serif; font-size: 18px; color: #fff; padding: 3px 8px 5px; border: var(--line) solid var(--ink); border-radius: var(--r-m); background: var(--ink); } .gametag .big { font-size: 26px; } .gametag:has(span:nth-child(4)) { gap: 4px; margin-right: 34px; } .gametag:has(span:nth-child(4)) span { font-size: 15px; padding: 3px 6px 4px; border-radius: var(--r-s, 10px); } .gametag:has(span:nth-child(4)) .big { font-size: 20px; } .party .clock, .party .way { display: none; } .pad .gobtn { position: absolute; left: 50%; top: 50%; width: 138px; height: 138px; margin: -72px 0 0 -69px; font-size: 44px; touch-action: none; animation: ask 1.1s ease-in-out infinite; } @keyframes ask { 50% { transform: scale(1.06); } } .pad.asks > svg, .pad.asks > .knob, .handy.asks { visibility: hidden; } .game .toast { top: calc(var(--st) + 76px); } .leap .down { transform: rotate(180deg); }
 .rank { margin-top: 13px; font-size: 32px; } .rank small { font-size: 18px; } .rank.first { color: var(--yellow); } .rank:empty { display: none; }
 .roaming .rank, .roaming .clock, .roaming .way { display: none; } .hud:not(.roaming) .reset { display: none; } .hud .reset { right: auto; left: calc(var(--sl) + 10px); } .roaming .tally { display: flex; } .hudkeys { display: none; margin-top: 8px; padding: 2px 11px 6px; border: var(--line) solid var(--ink); border-radius: var(--r-m); background: var(--cream); box-shadow: inset 0 -4px 0 var(--cream-lip), var(--drop); } .roaming .hudkeys:not([hidden]) { display: block; } .hudkeys .keys { gap: 5px; } .hudkeys svg { width: 16px; height: 23px; }
 .place { position: absolute; left: 50%; top: calc(var(--st) + 100px); width: max-content; max-width: calc(100% - 24px); font-size: 27px; text-align: center; transform: translateX(-50%); opacity: 0; }
@@ -361,6 +362,7 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
 <div id="nogl" hidden><svg class="logo" role="img" aria-label="Go! Go! Rolliko!"><use href="#logo"/></svg><p>This browser cannot show 3D graphics (WebGL 2), which the game needs. Try an up-to-date version of Chrome, Safari, Firefox or Edge.</p></div>
 
 <script src="js/gfx.js"></script>
+<script src="js/pack.js"></script>
 <script src="js/mats.js"></script>
 <script src="js/version.js"></script>
 <script src="js/course.js"></script>
@@ -368,10 +370,13 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
 <script src="js/kit.js"></script>
 <script src="js/props.js"></script>
 <script src="js/props2.js"></script>
+<script src="js/props-girlsroom.js"></script>
 <script src="js/hazards.js"></script>
 <script src="js/gates.js"></script>
 <script src="js/maze.js"></script>
 <script src="js/drums.js"></script>
+<script src="js/party.js"></script>
+<script src="js/toys-girlsroom.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/levels/bedroom-1.js"></script>
 <script src="js/levels/bedroom-2.js"></script>
@@ -383,19 +388,34 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
 <script src="js/levels/bedroom-8.js"></script>
 <script src="js/levels/bedroom-9.js"></script>
 <script src="js/levels/bedroom-10.js"></script>
+<script src="js/levels/girlsroom-1.js"></script>
+<script src="js/levels/girlsroom-2.js"></script>
+<script src="js/levels/girlsroom-3.js"></script>
+<script src="js/levels/girlsroom-4.js"></script>
+<script src="js/levels/girlsroom-5.js"></script>
+<script src="js/levels/girlsroom-6.js"></script>
+<script src="js/levels/girlsroom-7.js"></script>
+<script src="js/levels/girlsroom-8.js"></script>
+<script src="js/levels/girlsroom-9.js"></script>
+<script src="js/levels/girlsroom-10.js"></script>
 <script src="js/world.js"></script>
 <script src="js/roam.js"></script>
+<script src="js/roam-girlsroom.js"></script>
+<script src="js/back.js"></script>
 <script src="js/ink.js"></script>
 <script src="js/drawn-bedroom.js"></script>
+<script src="js/drawn-girlsroom.js"></script>
 <script src="js/atlas.js"></script>
 <script src="js/wardrobe.js"></script>
 <script src="js/wardrobe-bedroom.js"></script>
+<script src="js/wardrobe-girlsroom.js"></script>
 <script src="js/mouse.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/roamsim.js"></script>
 <script src="js/band.js"></script>
 <script src="js/songs.js"></script>
 <script src="js/songs-bedroom.js"></script>
+<script src="js/songs-girlsroom.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

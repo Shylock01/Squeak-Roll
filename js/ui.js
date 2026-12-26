@@ -219,7 +219,7 @@
     const pauseBtn = btn('round corner', icon('i-pause'), () => call('onPause')); pauseBtn.setAttribute('aria-label', 'Pause');
     const tallyN = el('span', '', '0'), tallyOf = el('small'), tally = el('div', 'tally', [icon('i-crumb'), tallyN, tallyOf]), placeEl = el('div', 'place puffy'), hudKeys = el('div', 'hudkeys'); placeEl.setAttribute('role', 'status');
     const resetBtn = btn('round corner ask reset', icon('i-reset'), () => call('onReset')); resetBtn.setAttribute('aria-label', 'Back to the start');
-    const nth = (n) => ['', '1st', '2nd', '3rd'][n] || n + 'th', rankEl = el('div', 'rank puffy'); heartEl = el('div', 'hearts'); let rankN = 0, heartN = null; const hudEl = el('section', 'screen hud', [resetBtn, clock, heartEl, way, rankEl, tally, hudKeys, placeEl, pauseBtn]);
+    const nth = (n) => ['', '1st', '2nd', '3rd'][n] || n + 'th', rankEl = el('div', 'rank puffy'); heartEl = el('div', 'hearts'); const tagEl = el('div', 'gametag'); let tagT = null, rankN = 0, heartN = null; const hudEl = el('section', 'screen hud', [resetBtn, clock, heartEl, tagEl, way, rankEl, tally, hudKeys, placeEl, pauseBtn]);
     function putTime(text) {
       if (text === shown) return;
       if (text.length !== cells.length) { while (cells.length < text.length) { const c = el('i', '', '0'); clock.prepend(c); cells.unshift(c); } while (cells.length > text.length) cells.shift().remove(); shown = ' '.repeat(text.length); }
@@ -246,8 +246,9 @@
     const padEl = el('div', 'pad', [svg('svg', { viewBox: '-66 -66 132 132', 'aria-hidden': 'true' }, [svg('path', { class: 'rim ride', d: 'M54 -32.500A62.800 62.800 0 1 1 -54 -32.500C-43 -52 -31 -66 -24 -86A25 25 0 0 1 24 -86C31 -66 43 -52 54 -32.500Z' }), svg('circle', { class: 'rim walk', r: 63 }), use('i-jump', { class: 'ride', x: -14, y: -94, width: 28, height: 28, style: 'color:#fff' }), svg('g', { class: 'walk' }, chev(0)), chev(90), svg('g', { class: 'down' }, chev(180)), chev(270)]), knob]); padEl.hidden = true;
     // two more buttons for Free Roam: jump (on foot) and the one that does whatever is at hand
     const quick = (cls, kids, name) => { const b = shield(el('button', 'btn round ' + cls, kids)); b.type = 'button'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); call(name); }); b.addEventListener('keydown', (e) => { if (e.key === 'Enter') call(name); }); return b; };
-    const hand = svg('svg', { viewBox: '-22 -10 58 72', 'aria-hidden': 'true' }, use('thumb')), actTxt = el('span', 'cap'), jumpBtn = quick('yellow leap', [icon('i-jump'), el('span', 'cap', 'Jump')], 'onJump'), actBtn = quick('green act', [hand, actTxt], 'onAct');
+    const hand = svg('svg', { viewBox: '-22 -10 58 72', 'aria-hidden': 'true' }, use('thumb')), actTxt = el('span', 'cap'), jumpCap = el('span', 'cap', 'Jump'), jumpIcon = icon('i-jump'), jumpBtn = quick('yellow leap', [jumpIcon, jumpCap], 'onJump'), actBtn = quick('green act', [hand, actTxt], 'onAct');
     const handy = el('div', 'handy', [actBtn, jumpBtn]); jumpBtn.hidden = actBtn.hidden = true; const ACTS = { wheel: 'Get on', climb: 'Climb', hop: 'Hop off', drop: 'Let go' }; let can = null;
+    const goBtn = quick('green gobtn', [label('Go!')], 'onGo'); goBtn.hidden = true; padEl.append(goBtn);
     const overlay = el('div', 'screen', [padEl, handy, meterEl, toastEl, hintEl]);
 
     // ---- pause ----
@@ -266,10 +267,13 @@
     const gfxBtns = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([k, name]) => { const b = shield(el('button', '', name)); b.type = 'button'; b.k = k; b.setAttribute('role', 'radio'); b.addEventListener('click', () => { setGfx(k); call('onGfx', k); }); return b; });
     function setGfx(k) { if (!gfxBtns.some((b) => b.k === k)) k = 'high'; for (const b of gfxBtns) { b.setAttribute('aria-checked', b.k === k); b.setAttribute('aria-selected', b.k === k); } } setGfx(opts.gfx);
     const gfxRow = el('div', 'tabs sides views', gfxBtns); gfxRow.setAttribute('role', 'radiogroup'); gfxRow.setAttribute('aria-label', 'Graphics'); const gfxOpt = el('div', '', [el('h3', '', 'Graphics'), gfxRow]);
+    const fpsBtns = [[60, '60, cooler'], [120, '120, smoother']].map(([k, name]) => { const b = shield(el('button', '', name)); b.type = 'button'; b.k = k; b.setAttribute('role', 'radio'); b.addEventListener('click', () => { setFps(k); call('onFps', k); }); return b; });
+    function setFps(k) { for (const b of fpsBtns) { const on = b.k === (k > 60 ? 120 : 60); b.setAttribute('aria-checked', on); b.setAttribute('aria-selected', on); } } setFps(opts.fps || 60);
+    const fpsRow = el('div', 'tabs sides', fpsBtns); fpsRow.setAttribute('role', 'radiogroup'); fpsRow.setAttribute('aria-label', 'Frame rate'); const fpsOpt = el('div', '', [el('h3', '', 'Frame rate'), fpsRow]);
     const viewRow = el('div', 'tabs sides views', viewBtns); viewRow.setAttribute('role', 'radiogroup'); viewRow.setAttribute('aria-label', 'Camera distance');
     const viewOpt = el('div', '', [el('h3', '', 'Free Roam camera'), viewRow]);
     const sideRow = el('div', 'tabs sides', sideBtns), setDone = btn('big green', label('Done'), () => openSet(false)); sideRow.setAttribute('role', 'radiogroup'); sideRow.setAttribute('aria-label', 'Thumbstick side');
-    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('div', 'opts', [gfxOpt, viewOpt, el('div', '', [el('h3', '', 'Thumbstick side'), sideRow, el('p', '', 'The other buttons go on the opposite side. Upright, the stick stays in the middle.')])]), setDone, el('p', 'credit', 'Instrument recordings: VCSL (CC0) and FluidR3 GM by Frank Wen (CC BY 3.0)')]));
+    const setEl = el('section', 'screen veil settings', el('div', 'sheet', [el('h2', 'puffy', 'Settings'), el('div', 'opts', [gfxOpt, fpsOpt, viewOpt, el('div', '', [el('h3', '', 'Thumbstick side'), sideRow, el('p', '', 'The other buttons go on the opposite side. Upright, the stick stays in the middle.')])]), setDone, el('p', 'credit', 'Instrument recordings: VCSL (CC0) and FluidR3 GM by Frank Wen (CC BY 3.0)')]));
     dialog(setEl, 'Settings'); setEl.hidden = true; setSide(side);
     function openSet(on) { // from the main menu or the pause sheet
       const menu = now === 'menu'; viewOpt.hidden = !roaming && !menu; // races have one fixed view
@@ -372,10 +376,11 @@
       },
       // on foot or riding, and what the action button would do now
       gfx: setGfx,
-      foot(on, sideways = false) { overlay.classList.toggle('afoot', on); overlay.classList.toggle('sideways', on && sideways); jumpBtn.hidden = !on; },
+      foot(on, sideways = false, jump = true, word = 'Jump') { jumpCap.textContent = word; jumpIcon.classList.toggle('down', word === 'Drop'); overlay.classList.toggle('afoot', on); overlay.classList.toggle('sideways', on && sideways); jumpBtn.hidden = !on || !jump; },
       act(k) { if (k === can) return; can = k; actBtn.hidden = !ACTS[k]; if (ACTS[k]) { actTxt.textContent = ACTS[k]; actBtn.classList.toggle('quiet', k === 'hop'); } },
       // the thumbstick: where it is on screen, and where its knob sits (px from the middle), or null when let go
       padBox() { const r = padEl.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; },
+      asks(on) { if (goBtn.hidden !== on) return; goBtn.hidden = !on; padEl.classList.toggle('asks', on); handy.classList.toggle('asks', on); }, // a race that waits for him: a big Go! in place of the stick
       pad(k) { padEl.classList.toggle('on', !!k); padEl.classList.toggle('back', !!(k && k.back)); knob.style.transform = k ? `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px)` : ''; },
       setFull(on) { fullBtn.firstChild.firstChild.setAttribute('href', on ? '#i-unfull' : '#i-full'); fullBtn.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); },
       tally(got, of, hop) { tallyN.textContent = String(got); tallyOf.textContent = `/ ${of}`; if (hop) { tally.classList.remove('hop'); void tally.offsetWidth; tally.classList.add('hop'); } },
@@ -390,25 +395,27 @@
         resFacts.hidden = resTime.hidden = !!r.lost; againTxt.textContent = r.lost ? 'Try again' : 'Play again'; resEl.classList.toggle('lost', !!r.lost);
         if (r.lost) { resHead.textContent = 'Oh no!'; resExtra.hidden = resMedal.hidden = true; resNote.hidden = false; resNote.textContent = r.why + (r.place ? ` You were ${nth(r.place)}.` : ''); again.className = 'btn big red'; contBtn.className = 'btn blue'; contBtn.style.order = ''; resEl.prepend(confetti); party(false); return; }
         const map = r.map || maps[sel], m = map && map.medals; resExtra.replaceChildren(...[r.key ? keyRow([{ id: r.key, have: true }]) : null, r.key ? label(`${MC.KEYS[r.key].name} Key! Find its gate in Free Roam`) : r.all ? label('Every race in this room is done!') : r.opens ? label(r.opens > 1 ? 'New races are open!' : 'A new race is open!') : null].filter(Boolean)); resExtra.hidden = !resExtra.childNodes.length;
-        if (map && map.drums) { resFacts.hidden = resTime.hidden = true; } const onward = map && map.n && (r.opens || r.key); again.classList.toggle('red', !onward); again.classList.toggle('blue', !!onward); contBtn.classList.toggle('red', !!onward); contBtn.classList.toggle('blue', !onward); contBtn.classList.toggle('big', !!onward); again.classList.toggle('big', !onward); contBtn.style.order = onward ? -1 : '';
-        resHead.textContent = r.isBest ? 'New best time!' : 'You made it!';
+        if (map && (map.drums || map.party)) { resFacts.hidden = resTime.hidden = true; } const onward = map && map.n && (r.opens || r.key); again.classList.toggle('red', !onward); again.classList.toggle('blue', !!onward); contBtn.classList.toggle('red', !!onward); contBtn.classList.toggle('blue', !onward); contBtn.classList.toggle('big', !!onward); again.classList.toggle('big', !onward); contBtn.style.order = onward ? -1 : '';
+        resHead.textContent = r.key && map && map.cheer ? map.cheer : r.isBest ? 'New best time!' : 'You made it!';
         resTime.textContent = MC.fmtTime(r.time);
         const med = medalIcon(r.medal); resMedal.replaceChildren(...(med ? [med] : [])); resMedal.hidden = !med;
         const goal = !m ? null : r.medal === 'gold' ? null : r.medal === 'silver' ? ['Gold', m.gold] : r.medal === 'bronze' ? ['Silver', m.silver] : ['Bronze', m.bronze];
         resNote.textContent = goal ? `${goal[0]} at ${MC.fmtTime(goal[1])}` : r.medal ? MEDALS[r.medal][3] : ''; resNote.hidden = !resNote.textContent;
         if (map && map.drums) { resHead.textContent = r.time ? 'You rocked it!' : 'Perfect show!'; resNote.hidden = false; resNote.textContent = r.time ? `You lost ${r.time === 1 ? 'one heart' : 'two hearts'}. Lose none for gold!` : 'Not hit even once!'; }
+        if (map && map.party) { resHead.textContent = map.cheer || 'You did it!'; resNote.hidden = false; resNote.textContent = r.note || ''; }
         const best = r.best ?? r.time; resBest.textContent = MC.fmtTime(best); resFalls.textContent = String(r.falls ?? 0);
         resEl.prepend(confetti); party(r.isBest);
       },
       setSound, dance,
       over() { overlay.classList.add('gone'); hudEl.classList.add('gone'); toastEl.classList.remove('on'); }, // past the line: nothing in front of the cheering mouse
       rank(n, of) { if (n === rankN) return; rankN = n; rankEl.textContent = n ? nth(n) : ''; rankEl.classList.toggle('first', n === 1); if (n && of) rankEl.append(el('small', '', ` / ${of}`)); }, // his place among the marbles
+      tag(q) { const s = q ? JSON.stringify(q) : null; if (s === tagT) return; tagT = s; hudEl.classList.toggle('party', !!q); overlay.classList.toggle('game', !!q); tagEl.replaceChildren(...(q || []).map(([text, color, big]) => { const e = el('span', big ? 'big' : '', text); if (color) e.style.background = color; return e; })); }, // a party game: its own counters instead of clock and road: [[text, colour of the dot, big]]
       hearts(n, of) { if (n === heartN) return; heartN = n; hudEl.classList.toggle('song', n !== null); heartEl.replaceChildren(...(n === null ? [] : Array.from({ length: of || n }, (_, i) => el('i', i < n ? '' : 'gone')))); }, // a beat race: hearts instead of a clock
       danger(k) { const v = Math.round(k * 20) / 20; if (v !== dangerK) { dangerK = v; dangerEl.style.opacity = v; dangerEl.classList.toggle('near', v > 0.6); } },
       // the map of a theme: the race picked, and the numbers on the buttons (placed every frame)
       atlas(d) {
         atHead.textContent = d.title; atKeys.replaceChildren(keyRow(d.keys), el('div', 'time', [icon('i-flag'), label(`${d.done} / ${d.of}`)])); atName.textContent = d.map.name; atBlurb.textContent = d.lock || d.map.blurb || ''; const has = d.best !== null && d.best !== undefined;
-        atFoot.replaceChildren(d.map.roam ? el('div', 'time', [icon('i-crumb'), label(d.crumbs)]) : wedges(d.map.level || 1, 5), play); atBest.replaceChildren(d.map.key && !has ? keyRow([{ id: d.map.key, have: true }]) : el('div', 'time', [has ? medalIcon(medalFor(d.map, d.best)) : null, label(has && !d.map.drums ? MC.fmtTime(d.best) : '')].filter(Boolean))); play.disabled = !!d.lock; play.firstChild.textContent = d.lock ? 'LOCKED' : 'START';
+        atFoot.replaceChildren(d.map.roam ? el('div', 'time', [icon('i-crumb'), label(d.crumbs)]) : wedges(d.map.level || 1, 5), play); atBest.replaceChildren(d.map.key && !has ? keyRow([{ id: d.map.key, have: true }]) : el('div', 'time', [has ? medalIcon(medalFor(d.map, d.best)) : null, label(has && !d.map.drums && !d.map.party ? MC.fmtTime(d.best) : '')].filter(Boolean))); play.disabled = !!d.lock; play.firstChild.textContent = d.lock ? 'LOCKED' : 'START';
         atlasEl.style.setProperty('--key', d.map.key ? MC.KEYS[d.map.key].c : d.map.roam ? '#7a4fe0' : 'var(--red)');
       },
       reward(won) { rwEl.won = won; rwRoom.textContent = `All ${won.of} crumbs of ${won.room} are yours, and so are these:`; rwPair.replaceChildren(...[['acc', won.acc], ['wheel', won.wheel]].filter((q) => q[1]).map(([k, q]) => { const cv = el('canvas'); call('onSnap', k, q.id, cv, false); return el('div', '', [cv, el('span', '', q.name)]); })); },
