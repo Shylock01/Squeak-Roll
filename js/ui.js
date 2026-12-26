@@ -51,14 +51,14 @@
   function roamArt() {
     const s = svg('svg', { class: 'plan', viewBox: '0 0 88 88', 'aria-hidden': 'true' }), p = (d, fill, o) => svg('path', { d, fill, ...o }), r = (x, y, w, h, fill, rx = 0) => svg('rect', { x, y, width: w, height: h, fill, rx });
     s.append(svg('clipPath', { id: 'planroam' }, r(0, 0, 88, 88, '#fff', 18)), svg('g', { 'clip-path': 'url(#planroam)' }, [r(0, 0, 88, 60, '#8fdcff'), r(0, 58, 88, 30, '#e9a862'), p('M0 70H88M0 80H88', 'none', { stroke: '#cf8a45', 'stroke-width': 2 }),
-      r(8, 8, 24, 26, '#fff', 3), r(11, 11, 18, 20, '#4fb4ff', 1), p('M20 11V31M11 21H29', 'none', { stroke: '#fff', 'stroke-width': 2.5 }), r(56, 22, 32, 5, '#b5713a', 1), r(60, 9, 5, 13, '#ef4336', 1), r(66, 6, 6, 16, '#3fa7ff', 1), r(73, 11, 5, 11, '#4fd08a', 1), r(80, 27, 5, 38, '#b5713a', 1),
-      p('M4 76Q26 76 34 50H40V78H4Z', '#ff7a50', { stroke: '#4a1f48', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }), p('M40 52L78 74', 'none', { stroke: '#4a1f48', 'stroke-width': 8, 'stroke-linecap': 'round' }), p('M40 52L78 74', 'none', { stroke: '#ffd23f', 'stroke-width': 4, 'stroke-linecap': 'round' }), use('i-cheese', { x: 25, y: 33, width: 15, height: 15 }), use('i-crumb', { x: 48, y: 36, width: 16, height: 15 })]));
+      r(8, 8, 24, 26, '#fff', 3), r(11, 11, 18, 20, '#4fb4ff', 1), p('M20 11V31M11 21H29', 'none', { stroke: '#fff', 'stroke-width': 2.5 }), r(56, 22, 32, 5, '#b5713a', 1), r(60, 9, 5, 13, '#ff3b41', 1), r(66, 6, 6, 16, '#3fa7ff', 1), r(73, 11, 5, 11, '#4fd08a', 1), r(80, 27, 5, 38, '#b5713a', 1),
+      p('M4 76Q26 76 34 50H40V78H4Z', '#ff7a50', { stroke: '#2a1746', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }), p('M40 52L78 74', 'none', { stroke: '#2a1746', 'stroke-width': 8, 'stroke-linecap': 'round' }), p('M40 52L78 74', 'none', { stroke: '#ffce0a', 'stroke-width': 4, 'stroke-linecap': 'round' }), use('i-cheese', { x: 25, y: 33, width: 15, height: 15 }), use('i-crumb', { x: 48, y: 36, width: 16, height: 15 })]));
     return s;
   }
   // the thumb showing a move: used by the race hints
   function gesture(kind) {
     const s = svg('svg', { class: 'g-' + kind, viewBox: '-37 -31 74 62', 'aria-hidden': 'true' });
-    const arrow = (d) => svg('path', { d, fill: 'none', stroke: '#ef4336', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    const arrow = (d) => svg('path', { d, fill: 'none', stroke: '#ff3b41', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     if (kind === 'steer') s.append(arrow('M-14-8H-29M-24-14L-30-8L-24-2M14-8H29M24-14L30-8L24-2'));
     if (kind === 'jump') s.append(arrow('M24 14V-21M17-14L24-22L31-14'));
     const at = kind === 'steer' ? 'translate(-6 -10) scale(.7)' : kind === 'jump' ? 'translate(-14 -9) scale(.7)' : 'translate(-6 -12) scale(.8)';
@@ -75,9 +75,9 @@
     const rider = (t, mt) => svg('g', { transform: t }, [use('wheelback'), svg('g', { transform: mt || '' }, use('mouseback'))]);
     const thumb = (x, y, r) => svg('g', { transform: `translate(${x} ${y}) rotate(${r || 0}) scale(.74)` }, use('thumb'));
     if (kind === 'hold') s.append(line('M14 70L22 62L30 70M14 56L22 48L30 56', '#fff', 6), rider('translate(52 54)'), svg('circle', { cx: 61, cy: 53, r: 15, fill: 'none', stroke: '#fff', 'stroke-width': 4 }), thumb(61, 53, -18));
-    if (kind === 'steer') s.append(rider('translate(36 94) rotate(24) scale(.9) translate(0 -40)'), thumb(73, 58, -6), line('M66 44H94M87 36L95 44L87 52', '#ef4336'));
-    if (kind === 'jump') s.append(line('M46 40V12M36 21L46 11L56 21', '#ef4336', 6), rider('translate(46 54)', 'translate(0 5) scale(1.08 .7)'),
-      svg('circle', { cx: 19, cy: 34, r: 11, fill: '#fff', stroke: '#fff', 'stroke-width': 9 }), svg('circle', { cx: 19, cy: 34, r: 11, fill: 'none', stroke: '#f0dcae', 'stroke-width': 5.5 }), svg('circle', { cx: 19, cy: 34, r: 11, fill: 'none', stroke: '#ff9d3c', 'stroke-width': 5.5, pathLength: 100, 'stroke-dasharray': '70 100', transform: 'rotate(-90 19 34)', 'stroke-linecap': 'round' }), thumb(74, 42, -6), line('M74 33V15M67 21L74 14L81 21', '#fff', 5));
+    if (kind === 'steer') s.append(rider('translate(36 94) rotate(24) scale(.9) translate(0 -40)'), thumb(73, 58, -6), line('M66 44H94M87 36L95 44L87 52', '#ff3b41'));
+    if (kind === 'jump') s.append(line('M46 40V12M36 21L46 11L56 21', '#ff3b41', 6), rider('translate(46 54)', 'translate(0 5) scale(1.08 .7)'),
+      svg('circle', { cx: 19, cy: 34, r: 11, fill: '#fff', stroke: '#fff', 'stroke-width': 9 }), svg('circle', { cx: 19, cy: 34, r: 11, fill: 'none', stroke: '#f0dcae', 'stroke-width': 5.5 }), svg('circle', { cx: 19, cy: 34, r: 11, fill: 'none', stroke: '#ff8a1f', 'stroke-width': 5.5, pathLength: 100, 'stroke-dasharray': '70 100', transform: 'rotate(-90 19 34)', 'stroke-linecap': 'round' }), thumb(74, 42, -6), line('M74 33V15M67 21L74 14L81 21', '#fff', 5));
     return s;
   }
 
@@ -108,7 +108,26 @@
     function attend(sheet, main) { sheet.tabIndex = -1; (keyed ? main : sheet).focus({ preventScroll: true }); }
 
     // ---- menu ----
-    const logo = el('h1', 'logo'); logo.append(svg('svg', { role: 'img', 'aria-label': 'Squeak & Roll', viewBox: '0 0 628 406' }, use('logo')));
+    const logo = el('h1', 'logo'); logo.setAttribute('role', 'img'); logo.setAttribute('aria-label', 'Go! Go! Rolliko!');
+    // every letter of the logo is a picture of its own, so that it can dance (cheap: the letters are drawn once and only moved). A path with a wide outline begins a new letter
+    const letters = []; { const sy = document.getElementById('logo'), [X, Y, W, H] = sy.getAttribute('viewBox').split(/[ ,]+/).map(Number), sets = [];
+      for (const p of sy.children) { if (+(p.getAttribute('stroke-width') || 0) >= 10 || !sets.length) sets.push([]); sets.at(-1).push(p); }
+      for (const set of sets) {
+        let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of set) p.getAttribute('d').match(/-?\d+\.?\d*/g).forEach((q, i) => { q = +q; if (i % 2) { b = Math.min(b, q); d = Math.max(d, q); } else { a = Math.min(a, q); c = Math.max(c, q); } });
+        a -= 10; b -= 10; c += 10; d += 10; const s = svg('svg', { viewBox: `${a} ${b} ${c - a} ${d - b}`, 'aria-hidden': 'true' }, set.map((p) => p.cloneNode(true)));
+        s.style.cssText = `left:${(a - X) / W * 100}%;top:${(b - Y) / H * 100}%;width:${(c - a) / W * 100}%;height:${(d - b) / H * 100}%`; letters.push({ s, top: d < -150 }); logo.append(s);
+      }
+      const n = letters.filter((q) => q.top).length; letters.forEach((q, i) => { q.i = q.top ? i % (n / 2) : i - n; q.word = q.top ? Math.floor(i / (n / 2)) : 2; }); }
+    // very small steps to the beat: "Go!" on one, "Go!" on two, and ROLLIKO! sways along, with a little wave through it every fourth bar. beat: position in the song, or null (then he only breathes)
+    let danceK = 0, danceOn = false, danceT = 0;
+    function dance(beat, t, dt) {
+      if (calm.matches) return; const live = beat !== null; if (live !== danceOn) { danceOn = live; danceK = 0; } danceT = live ? beat : t * 1.1; danceK += ((live ? 1 : 0.55) - danceK) * Math.min(1, dt * 2.5);
+      const u = logo.clientWidth / 331 * danceK, hop = (x) => (x > 0 && x < 0.62 ? Math.sin((x / 0.62) * Math.PI) : 0), dip = (x) => (x > 0.6 && x < 0.95 ? Math.sin(((x - 0.6) / 0.35) * Math.PI) : 0);
+      for (const q of letters) { let y, r, sy;
+        if (q.top) { const x = (danceT + 2 - q.word - q.i * 0.07) % 2, h = hop(x); y = -2.6 * h; r = Math.sin((danceT - q.i * 0.15) * Math.PI) * 0.9; sy = 0.022 * h - 0.02 * dip(x); }
+        else { const w = danceT - q.i * 0.13, x = (danceT % 16) - 14 - q.i * 0.13, h = hop(x); y = -0.9 * (0.5 - 0.5 * Math.cos(w * 2 * Math.PI)) - 2.6 * h; r = Math.sin(w * Math.PI) * 0.8; sy = 0.008 * Math.cos(w * 2 * Math.PI) + 0.02 * h - 0.018 * dip(x); }
+        q.s.style.transform = `translate3d(0,${(y * u).toFixed(2)}px,0) rotate(${(r * danceK).toFixed(2)}deg) scale(${(1 - sy * 0.6 * danceK).toFixed(4)},${(1 + sy * danceK).toFixed(4)})`; }
+    }
     const rail = shield(el('div', 'rail')); rail.setAttribute('role', 'group'); rail.setAttribute('aria-label', 'Choose a room');
     // the keys of a theme, in colour once they are won
     const keyRow = (keys) => el('div', 'keys', keys.map((k) => { const s = svg('svg', { viewBox: '0 0 24 34', role: 'img', 'aria-label': `${MC.KEYS[k.id].name} key${k.have ? '' : ', not won yet'}`, class: k.have ? '' : 'no' }, use('i-key')); s.style.color = k.have ? MC.KEYS[k.id].c : '#d8c49a'; return s; }));
@@ -119,7 +138,7 @@
         const c = el('button', 'card room soon', [roomArt(m), el('h3', '', m.name), el('p', '', m.blurb || ''), el('div', 'open', [el('b', '', 'COMING SOON'), el('span', '', m.soon)])]); c.type = 'button'; c.setAttribute('aria-disabled', 'true'); c.setAttribute('aria-label', `${m.name}, coming soon: ${m.soon}`);
         c.addEventListener('click', (e) => { e.stopPropagation(); if (now !== 'menu') return; if (Math.abs(centre(i) - rail.scrollLeft) < 40) { call('onSoon'); c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); } else choose(i); }); return c;
       }
-      const facts = el('div', 'foot'), c = el('button', 'card room', [roomArt(m), el('h3', '', m.name), el('p', '', m.blurb || ''), facts, el('div', 'open', 'PLAY')]); c.type = 'button'; c.setAttribute('aria-label', `Open ${m.name}`); c.facts = facts;
+      const facts = el('div', 'foot'), c = el('button', 'card room', [roomArt(m), el('h3', '', m.name), el('p', '', m.blurb || ''), facts, el('div', 'open', [el('b', '', 'PLAY')])]); c.type = 'button'; c.setAttribute('aria-label', `Open ${m.name}`); c.facts = facts;
       c.addEventListener('click', (e) => { e.stopPropagation(); if (now !== 'menu') return; const here = Math.abs(centre(i) - rail.scrollLeft) < 40; choose(i, here); if (here) call('onStart', m.id); }); return c;
     });
     rail.append(...cards);
@@ -209,21 +228,21 @@
     }
 
     // ---- charge meter ----
-    const fill = svg('circle', { class: 'fill', cx: 29, cy: 29, r: 21.5, fill: 'none', 'stroke-width': 9, pathLength: 100, transform: 'rotate(-90 29 29)', stroke: '#4fe0a2' });
-    const meterArrow = use('i-jump', { x: 18, y: 17.5, width: 22, height: 22, style: 'color:#4a1f48' });
-    const meterEl = el('div', 'meter', svg('svg', { viewBox: '0 0 58 58' }, [svg('circle', { cx: 29, cy: 31.500, r: 27, fill: '#4a1f48', opacity: 0.25 }), svg('circle', { cx: 29, cy: 29, r: 28, fill: '#fff7df' }), svg('circle', { cx: 29, cy: 29, r: 21.5, fill: 'none', stroke: '#e9d3a2', 'stroke-width': 9 }), fill, meterArrow]));
+    const fill = svg('circle', { class: 'fill', cx: 29, cy: 29, r: 21.5, fill: 'none', 'stroke-width': 9, pathLength: 100, transform: 'rotate(-90 29 29)', stroke: '#22c65e' });
+    const meterArrow = use('i-jump', { x: 18, y: 17.5, width: 22, height: 22, style: 'color:#2a1746' });
+    const meterEl = el('div', 'meter', svg('svg', { viewBox: '0 0 58 58' }, [svg('circle', { cx: 29, cy: 31.500, r: 27, fill: '#2a1746', opacity: 0.25 }), svg('circle', { cx: 29, cy: 29, r: 28, fill: '#fff6dd' }), svg('circle', { cx: 29, cy: 29, r: 21.5, fill: 'none', stroke: '#f0cd8f', 'stroke-width': 9 }), fill, meterArrow]));
     meterEl.setAttribute('aria-hidden', 'true');
-    const RAMP = [[79, 224, 162], [255, 204, 46], [239, 67, 54]];
+    const RAMP = [[34, 198, 94], [255, 206, 10], [255, 59, 65]];
     let meterOn = false, meterFull = false, meterC = -1;
 
     // ---- countdown, toast, hint ----
     const countEl = el('div', 'screen count'); countEl.setAttribute('aria-live', 'assertive');
-    const COUNT = { 3: ['3', '#4fe0a2'], 2: ['2', '#ffd23f'], 1: ['1', '#ff9d3c'], 0: ['GO!', '#ef4336'] };
+    const COUNT = { 3: ['3', '#22c65e'], 2: ['2', '#ffce0a'], 1: ['1', '#ff8a1f'], 0: ['GO!', '#ff3b41'] };
     let countT = 0;
     const toastEl = el('div', 'toast'); toastEl.setAttribute('role', 'status');
     const HINTS = { hold: 'Hold the circle to roll', steer: 'Drag left or right to lean', jump: 'Slide up, then let go to jump' };
     const hintEl = el('div', 'hint'); hintEl.setAttribute('role', 'status');
-    const knob = el('div', 'knob', svg('svg', { viewBox: '0 0 58 58' }, svg('path', { d: 'M29 41V18M18.5 27.500L29 17L39.500 27.500', fill: 'none', stroke: '#4a1f48', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    const knob = el('div', 'knob', svg('svg', { viewBox: '0 0 58 58' }, svg('path', { d: 'M29 41V18M18.5 27.500L29 17L39.500 27.500', fill: 'none', stroke: '#2a1746', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     const padEl = el('div', 'pad', [svg('svg', { viewBox: '-66 -66 132 132', 'aria-hidden': 'true' }, [svg('path', { class: 'rim ride', d: 'M54 -32.500A62.800 62.800 0 1 1 -54 -32.500C-43 -52 -31 -66 -24 -86A25 25 0 0 1 24 -86C31 -66 43 -52 54 -32.500Z' }), svg('circle', { class: 'rim walk', r: 63 }), use('i-jump', { class: 'ride', x: -14, y: -94, width: 28, height: 28, style: 'color:#fff' }), svg('g', { class: 'walk' }, chev(0)), chev(90), svg('g', { class: 'down' }, chev(180)), chev(270)]), knob]); padEl.hidden = true;
     // two more buttons for Free Roam: jump (on foot) and the one that does whatever is at hand
     const quick = (cls, kids, name) => { const b = shield(el('button', 'btn round ' + cls, kids)); b.type = 'button'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); call(name); }); b.addEventListener('keydown', (e) => { if (e.key === 'Enter') call(name); }); return b; };
@@ -235,7 +254,7 @@
     const resumeBtn = btn('big green', label('Resume'), () => call('onResume'));
     const findsEl = el('div', 'finds'), restartTxt = label('Restart'), homeTxt = label('Main menu');
     const pauseEl = el('section', 'screen veil pause', el('div', 'sheet', [el('h2', 'puffy', 'Paused'), findsEl, el('div', 'stack', [resumeBtn,
-      el('div', 'two', [btn('yellow', restartTxt, () => call('onRestart')), btn('yellow', homeTxt, () => call('onMenu'))]), el('div', 'two', [soundBtn('blue', true), btn('blue', label('Settings'), () => openSet(true))])])]));
+      el('div', 'two', [btn('blue', restartTxt, () => call('onRestart')), btn('blue', homeTxt, () => call('onMenu'))]), el('div', 'two', [soundBtn('blue', true), btn('blue', label('Settings'), () => openSet(true))])])]));
     dialog(pauseEl, 'Paused');
 
     // ---- settings: which side the thumbstick sits on when the phone is held sideways ----
@@ -263,7 +282,7 @@
     const againTxt = label('Play again'), again = btn('big red', againTxt, () => call('onRestart')), contTxt = label('Choose map'), contBtn = btn('blue', contTxt, () => call('onMenu')), resExtra = el('div', 'won'), resFacts = el('dl', 'facts');
 
     // ---- before a side race: how it is won and what is different about it ----
-    const brKey = el('div', 'brkey'), brName = el('h2', 'puffy'), brWin = el('p'), brTwist = el('p'), brGo = btn('big green', label("Let's go!"), () => call('onReady'));
+    const brKey = el('div', 'brkey'), brName = el('h2', 'puffy'), brWin = el('p'), brTwist = el('p'), brGo = btn('big red', label("Let's go!"), () => call('onReady'));
     const briefEl = el('section', 'screen veil brief', el('div', 'sheet', [el('div', 'brtop', [brKey, el('div', '', [el('div', 'brtag', 'Key race'), brName])]), el('div', 'brbox', [el('h3', '', 'How to win'), brWin]), el('div', 'brbox alt', [el('h3', '', "What's different"), brTwist]), el('div', 'stack', [brGo, btn('blue', label('Room map'), () => call('onMenu'))])]));
 
     // ---- the map of a theme ----
@@ -276,7 +295,7 @@
       el('div', 'stack', [again, contBtn])]));
     resFacts.append(el('div', '', [el('dt', '', 'Best time'), resBest]), el('div', '', [el('dt', '', 'Falls'), resFalls]));
     const resEl = el('section', 'screen results', [confetti, resSheet]);
-    const PARTY = ['#ef4336', '#ffd23f', '#4fe0a2', '#ffffff', '#ff9d3c', '#ff9db0'];
+    const PARTY = ['#ff3b41', '#ffce0a', '#22c65e', '#ffffff', '#ff8a1f', '#ff9db0'];
     function party(on) {
       confetti.textContent = ''; if (!on || calm.matches) return;
       for (let i = 0; i < 38; i++) {
@@ -331,7 +350,7 @@
         const c = COUNT[n]; if (!c) { countEl.textContent = ''; return; }
         const go = n === 0, t = (extra) => { const x = svg('text', { x: 200, y: 180, 'font-weight': 700, ...extra }); x.textContent = c[0]; return x; };
         const s = svg('svg', { viewBox: '0 0 400 230', 'aria-hidden': 'true' }, svg('g', { class: 'pop' + (go ? ' go' : '') }, [
-          t({ fill: '#4a1f48', stroke: '#4a1f48', 'stroke-width': 36, transform: 'translate(0 8)' }), t({ fill: '#4a1f48', stroke: '#4a1f48', 'stroke-width': 36 }), t({ fill: '#fff', stroke: '#fff', 'stroke-width': 24 }), t({ fill: c[1] })]));
+          t({ fill: '#2a1746', stroke: '#2a1746', 'stroke-width': 36, transform: 'translate(0 8)' }), t({ fill: '#2a1746', stroke: '#2a1746', 'stroke-width': 36 }), t({ fill: '#fff', stroke: '#fff', 'stroke-width': 24 }), t({ fill: c[1] })]));
         const say = el('span', '', c[0]); say.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)';
         countEl.replaceChildren(s, say); clearTimeout(countT); countT = setTimeout(() => { countEl.textContent = ''; }, 920);
       },
@@ -360,9 +379,9 @@
       pad(k) { padEl.classList.toggle('on', !!k); padEl.classList.toggle('back', !!(k && k.back)); knob.style.transform = k ? `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px)` : ''; },
       setFull(on) { fullBtn.firstChild.firstChild.setAttribute('href', on ? '#i-unfull' : '#i-full'); fullBtn.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); },
       tally(got, of, hop) { tallyN.textContent = String(got); tallyOf.textContent = `/ ${of}`; if (hop) { tally.classList.remove('hop'); void tally.offsetWidth; tally.classList.add('hop'); } },
-      place(name) { placeEl.textContent = name; placeEl.classList.remove('on'); void placeEl.offsetWidth; placeEl.classList.add('on'); },
+      place(name, done) { placeEl.textContent = name; if (done) { const s = svg('svg', { class: 'tick', viewBox: '0 0 32 32', role: 'img', 'aria-label': 'all crumbs found' }); s.innerHTML = '<circle cx="16" cy="16" r="13.500" fill="#22c65e" stroke="#2a1746" stroke-width="3"/><path d="M10 16.600 14.300 20.800 22.200 12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'; placeEl.append(s); } placeEl.classList.remove('on'); void placeEl.offsetWidth; placeEl.classList.add('on'); },
       cheer(on) { party(on); if (on) hudEl.append(confetti); },
-      toast(text) { toastEl.textContent = text; toastEl.classList.remove('on'); void toastEl.offsetWidth; toastEl.classList.add('on'); },
+      toast(text) { toastEl.replaceChildren(label(text)); toastEl.classList.remove('on'); void toastEl.offsetWidth; toastEl.classList.add('on'); },
       hint(name) {
         if (!name || !HINTS[name]) { hintEl.classList.remove('on'); return; }
         hintEl.replaceChildren(gesture(name), label(HINTS[name])); hintEl.classList.add('on');
@@ -381,7 +400,7 @@
         const best = r.best ?? r.time; resBest.textContent = MC.fmtTime(best); resFalls.textContent = String(r.falls ?? 0);
         resEl.prepend(confetti); party(r.isBest);
       },
-      setSound,
+      setSound, dance,
       over() { overlay.classList.add('gone'); hudEl.classList.add('gone'); toastEl.classList.remove('on'); }, // past the line: nothing in front of the cheering mouse
       rank(n, of) { if (n === rankN) return; rankN = n; rankEl.textContent = n ? nth(n) : ''; rankEl.classList.toggle('first', n === 1); if (n && of) rankEl.append(el('small', '', ` / ${of}`)); }, // his place among the marbles
       hearts(n, of) { if (n === heartN) return; heartN = n; hudEl.classList.toggle('song', n !== null); heartEl.replaceChildren(...(n === null ? [] : Array.from({ length: of || n }, (_, i) => el('i', i < n ? '' : 'gone')))); }, // a beat race: hearts instead of a clock
@@ -390,7 +409,7 @@
       atlas(d) {
         atHead.textContent = d.title; atKeys.replaceChildren(keyRow(d.keys), el('div', 'time', [icon('i-flag'), label(`${d.done} / ${d.of}`)])); atName.textContent = d.map.name; atBlurb.textContent = d.lock || d.map.blurb || ''; const has = d.best !== null && d.best !== undefined;
         atFoot.replaceChildren(d.map.roam ? el('div', 'time', [icon('i-crumb'), label(d.crumbs)]) : wedges(d.map.level || 1, 5), play); atBest.replaceChildren(d.map.key && !has ? keyRow([{ id: d.map.key, have: true }]) : el('div', 'time', [has ? medalIcon(medalFor(d.map, d.best)) : null, label(has && !d.map.drums ? MC.fmtTime(d.best) : '')].filter(Boolean))); play.disabled = !!d.lock; play.firstChild.textContent = d.lock ? 'LOCKED' : 'START';
-        atlasEl.style.setProperty('--key', d.map.key ? MC.KEYS[d.map.key].c : d.map.roam ? '#7a4fe0' : 'var(--tomato)');
+        atlasEl.style.setProperty('--key', d.map.key ? MC.KEYS[d.map.key].c : d.map.roam ? '#7a4fe0' : 'var(--red)');
       },
       reward(won) { rwEl.won = won; rwRoom.textContent = `All ${won.of} crumbs of ${won.room} are yours, and so are these:`; rwPair.replaceChildren(...[['acc', won.acc], ['wheel', won.wheel]].filter((q) => q[1]).map(([k, q]) => { const cv = el('canvas'); call('onSnap', k, q.id, cv, false); return el('div', '', [cv, el('span', '', q.name)]); })); },
       brief(d) { brKey.replaceChildren(keyRow([{ id: d.key, have: true }])); brName.textContent = d.name.replace(/-/g, '\u2011'); /* never split at a hyphen */ brWin.textContent = d.win; brTwist.textContent = d.twist; briefEl.style.setProperty('--key', MC.KEYS[d.key].c); },

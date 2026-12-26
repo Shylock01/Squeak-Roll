@@ -26,7 +26,7 @@
   const pencil = (len, r, C) => { const { G, M } = MC, g = G.xf(G.cyl(r, r, len - 2 * r - 0.5, C, 6), M.t(0, 0.55 + (len - 2 * r - 0.5) / 2, 0)); /* right up to the sharpened wood */ G.into(g, G.xf(G.cyl(r * 0.98, r * 0.98, 0.4, '#ff8fb0', 16), M.t(0, 0.1, 0))); G.into(g, G.xf(G.cyl(r * 1.05, r * 1.05, 0.35, '#dfe6ee', 16), M.t(0, 0.42, 0))); G.into(g, G.xf(G.cyl(r * 0.32, r, r * 1.6, '#ffe2bd', 6), M.t(0, len - r * 1.2, 0))); G.into(g, G.xf(G.cyl(0.01, r * 0.32, r * 0.6, C, 6), M.t(0, len - r * 0.12, 0))); return g; };
   // pencils rolling down the slope towards him, now left, now right: go round, or hop over
   const pencils = (s, from, o = {}) => (H, c) => {
-    const every = o.every ?? 2.6, v = o.speed ?? 6, r = 0.42, len = o.len ?? 3.9, run = (from - s) / v, cols = ['#ffc629', '#5ad1ff', '#ff6b8a', '#8be36b'];
+    const every = o.every ?? 2.6, v = o.speed ?? 6, r = 0.42, len = o.len ?? 3.9, run = (from - s) / v, cols = ['#ffc629', '#5ad1ff', '#f2483c', '#fff4dc'];
     const each = (t, f) => { const n = Math.floor(t / every); for (let i = n - Math.ceil(run / every) - 1; i <= n; i++) { const a = t - i * every; if (a < 0 || a > run + 1) continue; const q = from - v * a, W = c.halfW(Math.max(s, q)), over = Math.max(0, a - run), d = (((i % 2) + 2) % 2 ? 1 : -1) * (W - len / 2 - 0.1 + over * 9), k = f(q, d, Math.min(1, a / 0.4), 14 * over * over, a, i); if (k) return k; } return false; };
     return { s0: s - 1.5, s1: from + 1.5, far: 140, hit(q, t) { return each(t, (S, d, e, drop, a) => { if (e < 1 || drop > 0.5) return false; const A = H.spot(S, d - len / 2, r - drop), B = H.spot(S, d + len / 2, r - drop); return H.near.rod(q, A, B, r * 0.85) && H.along(S, -0.9); }); },
       draw(R, t) { const { M } = MC; each(t, (S, d, e, drop, a, i) => { const C = cols[((i % 4) + 4) % 4]; R.draw(H.model(R, 'rollpen' + C + len, () => MC.G.xf(pencil(len, r, C), M.t(0, -len / 2, 0))), M.mul(H.at(S, d, r - drop), M.rx((v * a) / r), M.rz(-PI / 2), M.s(e)), SHINE); }); } };
@@ -49,15 +49,15 @@
     name: 'Desk Dash', blurb: 'Homework first! Mind the stapler.',
     pts: [[36, 20, -24], [10, 20, -30], [-14, 24.5, -40], [-36, 28.4, -49], [-56, 28.6, -53], [-68, 31, -59], [-72, 33, -69], [-65, 34.5, -79], [-46, 34, -80], [-29, 33.7, -77], [-14.5, 34.2, -69], [-2, 35, -60], [14, 35, -53], [34, 35, -58], [51, 37, -50], [55, 39, -31], [42, 41, -16], [20, 41, -12]],
     gaps: [GAP, [196, 5], [254, 3.5]], steps: [[120, 0.6], [222, -0.8]], widths: [[140, 7], [205, 6.6]],
-    skin: { tile: ['#fffdf2', '#d8ecff'], party: ['#ffe066', '#fffbe0'], kerb: ['#ff6b8a', '#ffc629'], beam: '#22c1a8', sign: '#22c1a8', post: ['#ffc629', '#ff8fb0'], flags: ['#ffe066', '#ff8fb0', '#8fd4ff', '#a8e88a', '#c9a8ff'] },
+    skin: { tile: ['#fffdf2', '#d8ecff'], party: ['#ffe066', '#fffbe0'], kerb: ['#f2483c', '#fff4dc'], beam: '#22c1a8', sign: '#22c1a8', post: ['#ffc629', '#ff8fb0'], flags: ['#ffe066', '#ff8fb0', '#8fd4ff', '#a8e88a', '#c9a8ff'] },
     hazards: [
       { t: 'spin', s: 30, d: 3.1, len: 6, speed: 1.25, look: 'pencil', color: '#ffc629', hub: '#22c1a8' }, // a pencil like a windscreen wiper
       stamp(49, -1.6, { color: '#ff4f7a', every: 3.6 }), stamp(60, 1.6, { color: '#3a8dff', every: 3.6, phase: 0.45 }),
       notebook({ s: GAP[0] + GAP[1] / 2, len: GAP[1] - 0.9, w: 5.4, go: { d: -8 }, every: 6.4, wait: 0.34 }),
       stapler(146, 1, { every: 4 }),
-      { t: 'spin', s: 164, arms: 2, len: 3.7, speed: -1, look: 'ruler', color: '#5ad1ff', hub: '#ff6b8a', r: 0.26 },
+      { t: 'spin', s: 164, arms: 2, len: 3.7, speed: -1, look: 'ruler', color: '#5ad1ff', hub: '#f2483c', r: 0.26 },
       stamp(180, 1.7, { color: '#22b573', every: 3 }), stamp(184.5, -1.7, { color: '#ff8a3c', every: 3, phase: 0.5 }),
-      { t: 'spin', s: 218, d: -3.1, len: 6, speed: -1.5, look: 'pencil', color: '#ff6b8a', hub: '#ffc629' },
+      { t: 'spin', s: 218, d: -3.1, len: 6, speed: -1.5, look: 'pencil', color: '#f2483c', hub: '#ffc629' },
       stapler(240, -1, { every: 3.2, color: '#7a5cff' }),
       pencils(264, 297, { every: 3.4, speed: 5, len: 3.3 }),
     ],
@@ -69,7 +69,7 @@
     },
     decor(k) {
       const { G, M } = k;
-      const cols = ['#ffc629', '#ff6b8a', '#5ad1ff', '#8be36b', '#a98bff', '#ff8a3c'], c = k.course;
+      const cols = ['#ffc629', '#f2483c', '#5ad1ff', '#fff4dc', '#2f6fd0', '#ff8a3c'], c = k.course;
       // giant pencils stand like a fence beside the road, points up
       [[14, -1], [17, -1], [20, -1], [40, 1], [43, 1], [104, -1], [107, -1], [110, -1], [206, 1], [209, 1], [212, 1], [246, -1], [249, -1], [300, 1], [303, 1]].forEach(([s, d], i) => k.add('gloss', pencil(8 + (i % 3) * 0.9, 0.5, cols[i % 6]), k.at(s, d * (c.halfW(s) + 1), -5.4)));
       // erasers and sticky notes

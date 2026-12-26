@@ -15,7 +15,7 @@
     { id: 'slide', a: 'F3', b: 'M3', via: [[-6, 22.4, -25], [-24, 18.2, -23], [-40, 15.6, -19]], c: 'red' },
     { id: 'end', a: 'M3', b: 'E', via: [[-52, 11.5, 14], [-46, 9.7, 30], [-30, 8.3, 41], [-10, 7.2, 42]], c: 'blue' },
   ];
-  const LOOK = { blue: '#1f9bff', orange: '#ff8a1f', pink: '#ff4f9e', green: '#27c45c', gold: '#ffc400', violet: '#8d55f5', red: '#f5333f' }; // every pipe is one solid colour, inside, outside and rims: shiny plastic
+  const LOOK = { blue: '#1f8fff', orange: '#ffb648', pink: '#fff0cf', green: '#8fdcff', gold: '#ffc94a', violet: '#2f4fb5', red: '#f0402f' }; // every pipe is one solid colour, inside, outside and rims: shiny plastic
   // way: which pipe a marble takes at each fork
   const A = { F1: 'loop', F2: 'round', F3: 'wave' }, B = { F1: 'dive', F2: 'round', F3: 'slide' }, RACERS = [
     { name: 'gold', c: '#ffc21f', c2: '#fff2a8', s: 12.4, d: -2.5, k: 1.02, way: B, star: 1 }, { name: 'red', c: '#ff4a5a', c2: '#8a1830', s: 12.4, d: 2.5, k: 1.0, way: { ...B, F3: 'wave' } },

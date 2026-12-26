@@ -104,7 +104,7 @@
       if (song && song.def.id === id && !again) { song.level(full); return; } if (!song && starting === id && id && !again) return; // already on its way
       if (song) { song.stop(again ? 0.15 : 0.45); song = null; }
       starting = id; const mine = ++turn; if (!id) { clearInterval(timer); timer = 0; return; }
-      band = band || MC.createBand(ctx, tunes); const def = MC.SONGS[id], room = MC.SONGS[id.replace(/-\d+$/, '')] || def;
+      band = band || MC.createBand(ctx, tunes); const def = MC.SONGS[id], room = MC.SONGS[id.replace(/-(\d+|roam)$/, '')] || def;
       const begin = safe(() => { if (mine !== turn || song) return; band.keep([MC.SONGS.menu, room, def]); song = band.open(def, want ? want.full : full); song.at = ctx.currentTime + 0.18; if (!timer) timer = setInterval(safe(pump), 90); pump(); });
       if (band.real(def)) { begin(); return; }
       // the recorded instruments are on their way: better a moment of silence than the electronic ones; those only stand in when something does not load
@@ -144,6 +144,8 @@
     return {
       band: beat,
       unlock,
+      // how many beats of the running song have been heard so far (for things that move to the music); null while there is none
+      beat() { if (!ctx || !song || ctx.state !== 'running' || song.def.led) return null; const len = 15 / song.song.bpm; return Math.max(0, (song.step - (song.at - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0)) / len) / 4); },
       mute(on) { muted = !!on; try { if (ctx) { const g = master.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(muted ? 0 : 1, t); } } catch (e) { /* silent anyway */ } },
       play: safe((name, value) => {
         if (!ctx || muted || !FX[name]) return;

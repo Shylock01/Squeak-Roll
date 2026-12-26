@@ -34,20 +34,20 @@
     name: 'Car Park Crossing', blurb: 'Look left, look right, roll!',
     pts: [[-2, 13, 69], [-30, 13, 69], [-58, 14, 64], [-71, 15, 47], [-54, 16, 33], [-27, 17, 35], [-7, 18, 22], [-13, 20, 2], [-37, 21.5, -3], [-60, 20, 3], [-76, 19, -9], [-69, 18, -29], [-46, 17, -37], [-20, 17, -31], [4, 19, -38], [28, 19, -40]],
     gaps: [[56, 2.5], [208, 3.5], [262, 4]], steps: [[134, 0.6], [272, 0.6]], widths: [[172, 8], [200, 7]],
-    skin: { tile: ['#8d9ac0', '#7c89b2'], party: ['#ffd23f', '#fff6dc'], kerb: ['#ffd23f', '#4a5480'], beam: '#4a5480', sign: '#3a8dff', post: ['#ffffff', '#ff4f5e'], flags: ['#ff4f5e', '#ffd23f', '#3a8dff', '#3ddc97', '#ffffff'] },
+    skin: { tile: ['#8d9ac0', '#7c89b2'], party: ['#ffd23f', '#fff6dc'], kerb: ['#ffd23f', '#4a5480'], beam: '#4a5480', sign: '#3a8dff', post: ['#ffffff', '#ff4f5e'], flags: ['#ff4f5e', '#ffd23f', '#3a8dff', '#fff4dc', '#ffffff'] },
     hazards: [
-      { t: 'cars', s: 32, every: 4.6, speed: 11, side: 1, color: ['#ff4f5e', '#3ddc97'], track: '#3a8dff' },
-      { t: 'cars', s: 74, every: 5, speed: 12, side: -1, count: 2, space: 0.75, color: ['#3a8dff', '#ff7ac0'], track: '#ff7a3c' }, // one after another
+      { t: 'cars', s: 32, every: 4.6, speed: 11, side: 1, color: ['#ff4f5e', '#fff4dc'], track: '#3a8dff' },
+      { t: 'cars', s: 74, every: 5, speed: 12, side: -1, count: 2, space: 0.75, color: ['#3a8dff', '#8fd8f8'], track: '#ff7a3c' }, // one after another
       barrier(97, 5, 0.5, 0.2),
-      { t: 'cars', s: 113, every: 4.4, speed: 12, side: 1, color: ['#3ddc97', '#ff4f5e'], track: '#ff7ac0' }, // there and back: two lanes
-      { t: 'cars', s: 120, every: 4.4, speed: 12, side: -1, first: 1.1, color: ['#ffd23f', '#a98bff'], track: '#3ddc97' },
-      backer(150, 1, '#ff4f5e', 5.2, 0), backer(158.5, -1, '#3ddc97', 5.2, 0.5),
+      { t: 'cars', s: 113, every: 4.4, speed: 12, side: 1, color: ['#fff4dc', '#ff4f5e'], track: '#8fd8f8' }, // there and back: two lanes
+      { t: 'cars', s: 120, every: 4.4, speed: 12, side: -1, first: 1.1, color: ['#ffd23f', '#2f6fd0'], track: '#fff4dc' },
+      backer(150, 1, '#ff4f5e', 5.2, 0), backer(158.5, -1, '#fff4dc', 5.2, 0.5),
       bus({ s: 188, every: 5.2, speed: 8.5, side: 1, track: '#ffb000' }),
-      { t: 'cars', s: 230, every: 3.4, speed: 19, side: -1, color: ['#a98bff', '#ff4f5e'], track: '#4a5480' }, // the quick one
+      { t: 'cars', s: 230, every: 3.4, speed: 19, side: -1, color: ['#2f6fd0', '#ff4f5e'], track: '#4a5480' }, // the quick one
       barrier(248, 4.4, 0.48, 0.6),
       { t: 'cars', s: 286, every: 4.8, speed: 12, side: 1, color: ['#ff4f5e', '#3a8dff'], track: '#3a8dff' }, // rush hour: three lanes
-      { t: 'cars', s: 293.5, every: 4.8, speed: 12, side: -1, first: 1, count: 2, space: 0.7, color: ['#ffd23f', '#3ddc97'], track: '#ff7a3c' },
-      { t: 'cars', s: 301, every: 4.8, speed: 14, side: 1, first: 2.2, color: ['#ff7ac0', '#a98bff'], track: '#3ddc97' },
+      { t: 'cars', s: 293.5, every: 4.8, speed: 12, side: -1, first: 1, count: 2, space: 0.7, color: ['#ffd23f', '#fff4dc'], track: '#ff7a3c' },
+      { t: 'cars', s: 301, every: 4.8, speed: 14, side: 1, first: 2.2, color: ['#8fd8f8', '#2f6fd0'], track: '#fff4dc' },
       backer(326, -1, '#5ad1ff', 5, 0.3),
     ],
     decor(k) {
@@ -58,7 +58,7 @@
       const sign = (s, d) => { k.add('gloss', G.cyl(0.14, 0.14, 9, '#e8eefc', 10), k.at(s, d, -0.2)); const at = (x, y, z) => M.mul(k.at(s, d, 5.6), M.t(x, y, z)); k.add('gloss', G.rbox(3.2, 3.4, 0.4, 0.18, '#2f7dff'), at(0, 0, 0)); for (const [w, h, x, y] of [[0.5, 2.3, -0.6, 0], [1.5, 0.45, -0.1, 0.95], [1.5, 0.45, -0.1, -0.05], [0.45, 1.2, 0.55, 0.45]]) k.add('gloss', G.box(w, h, 0.14, '#ffffff'), at(x, y, 0.24)); };
       // parked cars in their bays, cones and signs
       const bay = (s, side, C) => { const W = c.halfW(s); k.add('gloss', G.box(4.6, 0.7, 3.8, '#5b6c9c'), k.at(s, side * (W + 2.7), -0.36)); for (const z of [-1.7, 1.7]) k.add('matte', G.box(4.2, 0.05, 0.2, '#ffffff'), M.mul(k.at(s, side * (W + 2.7), 0.01), M.t(0, 0, z))); if (C) k.add('gloss', MC.toyCar(C), M.mul(k.at(s, side * (W + 2.8), 0.02), M.ry(side * PI / 2), M.s(1.35))); };
-      const set = [[14, 1, '#ff7ac0'], [18.2, 1, '#8be36b'], [22.4, 1, null], [16, -1, '#5ad1ff'], [20.2, -1, '#ffd23f'], [138, 1, '#a98bff'], [145.5, -1, '#ff7ac0'], [206, -1, null], [212.5, 1, '#ff7ac0'], [274, 1, '#8be36b'], [321.8, -1, null], [330.2, -1, '#ffd23f']]; for (const q of set) bay(...q);
+      const set = [[14, 1, '#f2483c'], [18.2, 1, '#fff4dc'], [22.4, 1, null], [16, -1, '#5ad1ff'], [20.2, -1, '#ffd23f'], [138, 1, '#2f6fd0'], [145.5, -1, '#f2483c'], [206, -1, null], [212.5, 1, '#8fd8f8'], [274, 1, '#f2483c'], [321.8, -1, null], [330.2, -1, '#ffd23f']]; for (const q of set) bay(...q);
       for (const [s, d] of [[10, 4.8], [115, -4.6], [118, -4.6], [121, -4.6], [214, 4.6], [217, 4.6], [252, -4.6], [255, -4.6]]) { k.add('gloss', G.box(2, 0.4, 2, '#4a5480'), k.at(s, d, -0.2)); k.add('gloss', cone(), k.at(s, d, 0)); }
       sign(26, -5.6); sign(142, 5.6); sign(278, -5.6);
     },

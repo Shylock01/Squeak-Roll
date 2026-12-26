@@ -2,7 +2,7 @@
 (function () {
   const { song } = globalThis.MC;
 
-  // "Squeak and Roll": a sunny shuffle he whistles himself, with ukulele, claps, a brass answer and a flute in the chorus
+  // The title song: a sunny shuffle he whistles himself, with ukulele, claps, a brass answer and a flute in the chorus
   song('menu', {
     bpm: 116, swing: 0.3, vol: 1, low8: 0, compAt: 60,
     mix: { lead: [1, 0, 0.13, 0], harm: [0.62, 0.22, 0.13, 0], lead2: [0.6, -0.3, 0.14, 0], bass: [0.9, 0, 0.02, 0], comp: [0.75, -0.35, 0.09, 0], pad: [0.5, 0, 0.16, 0], drum: [0.62, 0, 0.06, 0], perc: [1.1, 0.22, 0.08, 0] }, // no echo: it stumbles over the swing

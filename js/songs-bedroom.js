@@ -1,4 +1,4 @@
-// songs-bedroom.js: the music of The Big Bedroom. 'bedroom' is the room's own song (race map quietly, all races and Free Roam with the whole band);
+// songs-bedroom.js: the music of The Big Bedroom. 'bedroom' is the room's own song (race map quietly, all races with the whole band); 'bedroom-roam' is the calm song of Free Roam;
 // each of the four key races has a song of its own under its level id. How a song is written: the top of js/band.js.
 (function () {
   const { song } = globalThis.MC;
@@ -24,6 +24,28 @@
       D: { like: 'A', by: { lead: 'music', comp: 'pizz' }, bass: 'long', comp: 'off', arp: 'glass', drums: 'hats', crash: false, pad: true, fill: true },
     },
     form: 'I A A2 B B2 C A2 B B2 D A2', loop: 1,
+  });
+
+  // "Sunday on the Rug": Free Roam's own song. Slow and roomy, only a few players: a plucked guitar strolling along, a kalimba that says something and then waits,
+  // a clarinet now and then. Long rests on purpose: there is a room to look at
+  song('bedroom-roam', {
+    bpm: 80, swing: 0.12, vol: 0.86, arpAt: 57, compAt: 57, padAt: 50,
+    mix: { lead: [1, 0.06, 0.34, 0.1], lead2: [0.5, 0.35, 0.45, 0.14], bass: [0.6, 0, 0.05, 0], comp: [0.5, -0.3, 0.26, 0], arp: [0.48, -0.28, 0.24, 0], pad: [0.42, 0, 0.4, 0], drum: [0.4, 0, 0.1, 0], perc: [0.55, 0.2, 0.16, 0] },
+    by: { lead: 'kalimba', lead2: 'music', bass: 'upright', comp: 'uke', arp: 'uke', pad: 'strings' },
+    sections: {
+      I: { ch: 'DM7|GM7|DM7|GM7', arp: 'stroll', lead2: '. . . . . . . .|. . . . . . . .|. . . . . . . .|. . . . d6 - a5 -' },
+      A: { ch: 'DM7|GM7|DM7|GM7|Bm7|Em7|G|A7', arp: 'stroll', bass: 'amble',
+        lead: 'f#5 - - a5 - - - .|b5 - - a5 - - - .|f#5 - - e5 d5 - - -|. . . . . . . .|d5 - - f#5 - - - .|g5 - - f#5 e5 - - -|d5 - e5 - b4 - - -|. . . . . . . .' },
+      A2: { like: 'A', ch: 'DM7|GM7|DM7|GM7|Bm7|Em7|G A7|DM7', drums: 'stroll', lead: { 5: 'g5 - - b5 a5 - g5 -', 6: 'd5 - g5 - e5 - c#5 -', 7: 'd5 - - - - - . .' }, lead2: '. . . . . . . .|. . . . . . . .|. . . . . . . .|. . b5 . d6 . f#6 -|. . . . . . . .|. . . . . . . .|. . . . . . . .|. . . . . . . .' },
+      // the window: the clarinet takes a long breath over soft strings
+      B: { ch: 'GM7|A|F#m7|Bm7|GM7|A|D|D', arp: 'stroll', bass: 'amble', drums: 'stroll', pad: true, by: { lead: 'clarinet' },
+        lead: 'b4 - - - d5 - e5 -|c#5 - - - - - . .|a4 - - - c#5 - e5 -|d5 - - - - - . .|b4 - - - d5 - g5 -|e5 - - - c#5 - e5 -|d5 - - - a4 - - -|- - - - . . . .' },
+      // just wandering: no tune, a few drops from the music box
+      C: { ch: 'Bm7|GM7|D|A|Bm7|GM7|Em7|A7', arp: 'wander', bass: 'long', pad: true,
+        lead2: '. . f#6 - . . d6 -|. . . . . . . .|. . a5 - . . d6 -|. . . . . . . .|. . b5 - . . f#6 -|. . . . . . . .|. . b5 - . . g5 -|. . . . . . . .' },
+      A3: { like: 'A2', by: { lead: 'marimba' }, drums: 'none', pad: true },
+    },
+    form: 'I A A2 B C A A3 B C', loop: 1,
   });
 
   // Runaway Robo-Vac: a chase in a minor key, with a motor that never stops and beeping robot voices

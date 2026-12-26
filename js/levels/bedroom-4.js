@@ -15,7 +15,7 @@
         if (q >= 0 && q < 1.1) for (let i = 0; i < 9; i++) { const A = i * 2.4, r = w * 0.8 + q * 2.2; R.sprite(a.x + Math.cos(A) * r, a.y + 0.4 + q * (1.4 + (i % 3) * 0.7) - q * q, a.z + Math.sin(A) * r, 0.34, '#ffffff', 0.9 * (1 - q / 1.1), 0); } } };
   };
   // a bedspring: the pad with a coil that shoots up behind him
-  const spring = (o) => (H, c) => { const th = MC.HAZARDS.pad(H, o, c), mod = th.mod, reset = th.reset, r = o.r, C = o.color || '#ff7ac0'; let at = -9; th.far = 150; th.reset = () => { at = -9; reset(); }; th.mod = (st, t, dt) => { const was = st.launch; mod(st, t, dt); if (st.launch && st.launch !== was) at = t; };
+  const spring = (o) => (H, c) => { const th = MC.HAZARDS.pad(H, o, c), mod = th.mod, reset = th.reset, r = o.r, C = o.color || '#f2483c'; let at = -9; th.far = 150; th.reset = () => { at = -9; reset(); }; th.mod = (st, t, dt) => { const was = st.launch; mod(st, t, dt); if (st.launch && st.launch !== was) at = t; };
     th.draw = (R, t) => { const { G, M } = MC, q = t - at, h = q >= 0 && q < 1.6 ? Math.max(0.12, 0.35 + 1.7 * Math.exp(-q * 2.6) * Math.cos(q * 15)) : 0.35;
       R.draw(H.model(R, 'coil' + r, () => { const p = [], n = 90; for (let i = 0; i <= n; i++) { const a = (i / n) * PI * 7; p.push([Math.cos(a) * r * 0.82, i / n, Math.sin(a) * r * 0.82]); } return G.tube(p, 0.13, '#cfd8ea', 8); }), M.mul(H.at(o.s, 0, 0.03), M.s(1, h, 1)), { gloss: 0.9, shine: 70, rim: 0.4 });
       R.draw(H.model(R, 'springtop' + C + r, () => { const g = G.xf(G.sphere(1, C, 32, 16), M.s(r, 0.2, r)); G.into(g, G.torus(r, 0.13, '#ffffff', 40, 8)); for (let i = 0; i < 6; i++) { const a = (i * PI) / 3; G.into(g, G.xf(G.sphere(0.17, '#ffe08a', 10, 8), M.t(Math.cos(a) * r * 0.62, 0.17, Math.sin(a) * r * 0.62))); } G.into(g, G.xf(G.sphere(0.36, '#ffffff', 16, 10), M.mul(M.t(0, 0.17, 0), M.s(1, 0.5, 1)))); return g; }), H.at(o.s, 0, h - 0.13), { gloss: 0.4, shine: 30, rim: 0.5 });
@@ -44,7 +44,7 @@
     gaps: [...PADS.map((q) => [q[0], q[1]]), SWAY], steps: PADS.filter((q) => q[2]).map((q) => [q[0] + q[1] / 2, q[2]]),
     skin: { tile: ['#c9b6ff', '#fff3fb'], party: ['#ffd0e6', '#fffafd'], kerb: ['#6f7cf0', '#ffe08a'], beam: '#8a6cff', sign: '#8a6cff', post: ['#ffffff', '#c9b6ff'], flags: ['#ffb3d6', '#ffe08a', '#a9d8ff', '#c9b6ff', '#b8f0cf'] },
     hazards: [
-      ...PADS.map((q, i) => spring({ s: q[0] - 1.8, r: 1.6, up: i ? 14.5 : 11.5, fwd: i ? 11.5 : 8, color: ['#ff7ac0', '#5ad1ff', '#ffb13c', '#8be36b'][i] })),
+      ...PADS.map((q, i) => spring({ s: q[0] - 1.8, r: 1.6, up: i ? 14.5 : 11.5, fwd: i ? 11.5 : 8, color: ['#f2483c', '#5ad1ff', '#ffb13c', '#fff4dc'][i] })),
       pillow(44, -1.6, { color: '#ff9ac2', every: 3.8 }), pillow(54, 1.6, { color: '#8fc4ff', every: 3.8, phase: 0.5 }),
       cushion({ s: 106.1, len: 5.6, w: 5, sway: 2, every: 4.6, color: '#ff8fb8' }), cushion({ s: 111.9, len: 5.6, w: 5, sway: 2, every: 4.6, phase: 0.25, color: '#7cc8ff' }),
       { t: 'patch', s: 138, len: 20, kind: 'slick', color: '#ffc4e4' },

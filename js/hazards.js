@@ -43,7 +43,7 @@
     // helpers for things: a place on the road as a matrix (x right, y up, -z forward), and shared models
     H.at = (s, d = 0, up = 0, turn = 0) => { const a = course.at(s, d); return M.mul(M.t(a.x, a.y + up, a.z), M.ry(-a.h - turn)); };
     H.spot = (s, d = 0, up = 0) => { const a = course.at(s, d); return [a.x, a.y + up, a.z]; };
-    const shelf = new Map(), own = []; H.model = (r, key, make) => { let m = shelf.get(key); if (!m) { m = r.mesh(make()); shelf.set(key, m); own.push([r, m]); } return m; };
+    const shelf = new Map(), own = []; H.model = (r, key, make) => { let m = shelf.get(key); if (!m) { m = r.mesh(MC.recolor ? MC.recolor(make()) : make()); shelf.set(key, m); own.push([r, m]); } return m; };
     H.prop = (r, name, opts = {}) => H.model(r, name + JSON.stringify(opts), () => { const p = MC.props[name](opts), g = G.empty(); for (const f of ['matte', 'gloss', 'metal']) if (p[f]) G.into(g, p[f]); return g; });
     H.look = { gloss: 0.35, shine: 40, rim: 0.3, mat: MC.MAT ? MC.MAT.PLASTIC : 0 };
     H.across = (s, k) => { const a = course.at(s); return { x: Math.cos(a.h) * k, z: Math.sin(a.h) * k }; };

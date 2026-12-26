@@ -41,6 +41,15 @@
     G.into(g, G.tube(cord, 0.0135, tin(CREAM), 6)); return g;
   }
 
-  MC.ACCESSORIES.push({ id: 'soldier', name: 'Toy soldier hat', unlock: 'bedroom', geom: soldierHat, pos: [0, 0.41, -0.02], tilt: [0.05, -0.06], ears: 0.37 });
+  // red coat with white crossed belts, gold buttons and fringed shoulders
+  function soldierCoat(K) {
+    const red = K.cloth(RED), navy = K.cloth(NAVY), w = K.cloth('#ffffff', 'MATTE'), g = K.patch(0.085, 0.505, -PI, PI, 0.017, red, 56, 20); G.into(g, K.hem(0.087, -PI, PI, 0.02, 0.012, navy, 50)); G.into(g, K.hem((a) => 0.486 - 0.012 * cos(a), -PI, PI, 0.02, 0.026, navy, 40)); G.into(g, K.hem((a) => 0.508 - 0.012 * cos(a), -PI, PI, 0.022, 0.0065, GOLD, 40)); G.into(g, K.hem((a) => 0.463 - 0.012 * cos(a), -PI, PI, 0.03, 0.006, GOLD, 40));
+    for (const s of [1, -1]) for (const o of [0, 0.028]) { const f = [], b = []; for (let i = 0; i <= 14; i++) { const q = i / 14; f.push(K.on(s * (0.95 - 1.75 * q), 0.45 - 0.285 * q - o, 0.028 + (s > 0 ? 0.004 : 0))); b.push(K.on(PI - s * (0.95 - 1.75 * q), 0.45 - 0.285 * q - o, 0.028 + (s > 0 ? 0.004 : 0))); } G.into(g, G.tube(f, 0.015, w, 6)); G.into(g, G.tube(b, 0.015, w, 6)); }
+    G.into(g, K.hem(0.168, -PI, PI, 0.026, 0.021, w, 50)); { const p = K.on(0, 0.168, 0.05); G.into(g, G.xf(G.rbox(0.07, 0.056, 0.016, 0.007, GOLD, 3), M.t(...p))); const q = K.on(0, 0.297, 0.05); G.into(g, at(G.extrude(G.star(0.03, 0.013), 0.012, GOLD), M.t(...q), M.ry(PI))); }
+    for (const y of [0.42, 0.365, 0.225]) for (const a of y > 0.3 ? [-0.2, 0.2] : [-0.3, 0.3]) { const p = K.on(a, y, 0.026); G.into(g, ball(0.0135, 0.0135, 0.009, GOLD, ...p, 10, 8)); }
+    for (const s of [1, -1]) { const p = K.on(s * 1.5, 0.468, 0.012); G.into(g, ball(0.062, 0.017, 0.055, GOLD, p[0] + s * 0.012, p[1], p[2], 16, 8)); for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.7 + (s > 0 ? 0 : PI); G.into(g, G.xf(G.cyl(0.008, 0.007, 0.034, '#e7a92a', 6), M.t(p[0] + s * 0.012 + cos(a) * 0.056, p[1] - 0.018, p[2] + sin(a) * 0.05))); } }
+    return g;
+  }
+  MC.ACCESSORIES.push({ id: 'soldier', name: 'Toy soldier hat and coat', unlock: 'bedroom', geom: soldierHat, size: 1.16, pos: [0, 0.452, -0.005], tilt: [0.05, -0.06], ears: 0.37, body: soldierCoat, sleeve: (t) => (t < 0.74 ? RED : NAVY), leg: (t) => (t < 0.86 ? NAVY : 0) });
   MC.WHEELS.push({ id: 'drum', name: 'Toy drum', unlock: 'bedroom', geom: toyDrum, half: HALF, top: drumTop, look: { gloss: 0.5, shine: 45, rim: 0.3, mat: MC.MAT ? MC.MAT.MATTE : 0 } });
 })();

@@ -9,29 +9,29 @@
   const L = { PLASTIC: 0, WOOD: 1, WEAVE: 2, KNIT: 3, FELT: 4, PAPER: 5, BRUSHED: 6, CHEESE: 7, PLASTER: 8, LEATHER: 9, LEAF: 10, STONE: 11, CARPET: 12, FUR: 13, CRUMB: 14, DAPPLE: 15, GRASS: 16, QUILT: 17 }, LAYERS = 18;
   // material: [layer, tiles per inch, bump, roughness, metal, soft sheen at the edges, how much the light and dark shows, own light, sideways grain]
   const LIST = [
-    ['PLASTIC', L.PLASTIC, 0.22, 0.35, 0.3, 0, 0, 0.25, 0],
-    ['WOOD', L.WOOD, 0.13, 0.7, 0.5, 0, 0.05, 0.85, 0],
-    ['WOODV', L.WOOD, 0.13, 0.7, 0.5, 0, 0.05, 0.85, 0, 1],
-    ['FLOOR', L.WOOD, 0.115, 0.5, 0.3, 0, 0, 0.75, 0],
-    ['FABRIC', L.WEAVE, 0.5, 1, 0.88, 0, 0.35, 0.9, 0],
-    ['KNIT', L.KNIT, 0.38, 1.3, 0.92, 0, 0.45, 1, 0],
-    ['FELT', L.FELT, 0.4, 0.8, 0.95, 0, 0.5, 0.8, 0],
-    ['PAPER', L.PAPER, 0.3, 0.45, 0.85, 0, 0.08, 0.7, 0],
+    ['PLASTIC', L.PLASTIC, 0.22, 0.1, 0.27, 0, 0, 0.08, 0],
+    ['WOOD', L.WOOD, 0.055, 0.14, 0.42, 0, 0.05, 0.22, 0],
+    ['WOODV', L.WOOD, 0.055, 0.14, 0.42, 0, 0.05, 0.22, 0, 1],
+    ['FLOOR', L.WOOD, 0.05, 0.12, 0.26, 0, 0, 0.26, 0],
+    ['FABRIC', L.WEAVE, 0.5, 0.55, 0.88, 0, 0.5, 0.4, 0],
+    ['KNIT', L.KNIT, 0.38, 1.3, 0.92, 0, 0.45, 0.8, 0],
+    ['FELT', L.FELT, 0.4, 0.4, 0.95, 0, 0.6, 0.35, 0],
+    ['PAPER', L.PAPER, 0.3, 0.2, 0.75, 0, 0.08, 0.25, 0],
     ['STEEL', L.BRUSHED, 0.3, 0.35, 0.3, 1, 0, 0.5, 0],
     ['CHEESE', L.CHEESE, 0.55, 0.3, 0.42, 0, 0.12, 0.4, 0],
-    ['WALL', L.PLASTER, 0.16, 0.5, 0.85, 0, 0.05, 0.24, 0.3],
-    ['LEATHER', L.LEATHER, 0.55, 0.8, 0.5, 0, 0.12, 0.8, 0],
-    ['LEAF', L.LEAF, 0.2, 0.4, 0.5, 0, 0.3, 0.6, 0],
-    ['STONE', L.STONE, 0.2, 0.9, 0.85, 0, 0.05, 1, 0],
+    ['WALL', L.PLASTER, 0.16, 0.2, 0.85, 0, 0.05, 0.12, 0.4],
+    ['LEATHER', L.LEATHER, 0.55, 0.4, 0.42, 0, 0.12, 0.35, 0],
+    ['LEAF', L.LEAF, 0.2, 0.2, 0.42, 0, 0.3, 0.3, 0],
+    ['STONE', L.STONE, 0.2, 0.4, 0.85, 0, 0.05, 0.45, 0],
     ['CARPET', L.CARPET, 0.3, 1.2, 0.98, 0, 0.4, 1, 0],
     ['FUR', L.FUR, 1.5, 0.2, 0.85, 0, 0.6, 0.2, 0],
-    ['CRUMB', L.CRUMB, 0.28, 1.1, 0.85, 0, 0.12, 1, 0],
+    ['CRUMB', L.CRUMB, 0.28, 0.8, 0.85, 0, 0.12, 0.7, 0],
     ['GRASS', L.GRASS, 0.13, 1.2, 0.85, 0, 0.35, 1.2, 0],
     ['QUILT', L.QUILT, 0.25, 1.2, 0.9, 0, 0.4, 0.9, 0],
-    ['CHINA', L.PLASTIC, 0.12, 0.2, 0.12, 0, 0, 0.2, 0],
-    ['RUBBER', L.PLASTER, 0.6, 0.5, 0.72, 0, 0.12, 0.4, 0],
-    ['PAINT', L.WOOD, 0.17, 0.36, 0.42, 0, 0.03, 0.2, 0],
-    ['PAINTV', L.WOOD, 0.17, 0.36, 0.42, 0, 0.03, 0.2, 0, 1],
+    ['CHINA', L.PLASTIC, 0.12, 0.05, 0.12, 0, 0, 0.05, 0],
+    ['RUBBER', L.PLASTER, 0.6, 0.2, 0.55, 0, 0.12, 0.15, 0],
+    ['PAINT', L.WOOD, 0.17, 0.05, 0.3, 0, 0.03, 0.05, 0],
+    ['PAINTV', L.WOOD, 0.17, 0.05, 0.3, 0, 0.03, 0.05, 0.14, 1],
     // the wheels, each with a skin of its own
     ['CHEDDAR', L.PLASTER, 0.42, 0.2, 0.36, 0, 0.08, 0.22, 0], // waxed cloth: faint dimples
     ['SWISS', L.PLASTIC, 0.3, 0.25, 0.4, 0, 0.1, 0.3, 0], // smooth and satiny
@@ -46,7 +46,7 @@
     ['TOYSHINE', L.PLASTIC, 0.08, 0, 0.1, 0, 0, 0, 0, 0, 1], // new, shiny plastic: perfectly smooth, one even colour
   ];
   const MAT = (MC.MAT = {}); MC.MATN = 32; const A = new Float32Array(40 * 4), B = new Float32Array(40 * 4), C = new Float32Array(40 * 4);
-  LIST.forEach((m, k) => { const i = k + 1; MAT[m[0]] = i; A.set([m[1], m[2], m[3], m[4]], i * 4); B.set([m[5], m[6], m[7], m[8]], i * 4); C.set([m[9] || 0, m[10] || 0, 0, 0], i * 4); });
+  LIST.forEach((m, k) => { const i = k + 1; MAT[m[0]] = i; A.set([m[1], m[2], m[3], m[4]], i * 4); B.set([m[5], m[6], m[7], m[8]], i * 4); C.set([m[9] || 0, m[10] || 0, /^(FUR|FURS|PLUSH|COIN|CARPET)$/.test(m[0]) ? 0.08 : 0.34, 0], i * 4); });
   MC.MATDATA = { A, B, C };
   MC.as = (id, c) => { c = MC.col(c); return [c[0], c[1], c[2], -(typeof id === 'string' ? MAT[id] : id)]; };
   MC.tagGeom = (g, id, only) => { const c = g && g.c; if (!c) return g; for (let i = 3; i < c.length; i += 4) if (!c[i] && (!only || only(c[i - 3], c[i - 2], c[i - 1]))) c[i] = -id; return g; };
@@ -69,7 +69,7 @@
   MC.dress = (name, p) => { const q = T[name]; if (q && p) ['matte', 'gloss'].forEach((f, i) => { if (q[i] && p[f]) q[i] === 'WOOD' || q[i] === 'WOODV' ? MC.tagWood(p[f], q[i] === 'WOODV') : MC.tagGeom(p[f], MAT[q[i]]); }); return p; };
 
   // props with a real pile or fur: [material, length, layers]
-  MC.PILE = { rug: ['CARPET', 0.24, 9], teddy: ['PLUSH', 0.3, 10], catBody: ['PLUSH', 0.4, 9], catHead: ['PLUSH', 0.4, 9] };
+  MC.PILE = { rug: ['CARPET', 0.34, 9], teddy: ['PLUSH', 0.3, 10], catBody: ['PLUSH', 0.4, 9], catHead: ['PLUSH', 0.4, 9] };
 
   // ---------- rounder shapes ----------
   MC.refine = function (g, minLen = 0.22, turn = 0.982) {
@@ -113,7 +113,8 @@
   // x height, y light and dark (.5 is neutral), z roughness change or hair length
   vec3 H(vec2 p){
     if(K==0){ float a=fb(p,ivec2(6),1),b=vn(p,ivec2(90),3); return vec3(a*.55+b*.05,.5+(a-.5)*.35,.5+(a-.5)*.8); }
-    if(K==1){ float w=fb(p,ivec2(2,5),1),g=.5+.5*sin((p.y*7.+w*3.2)*2.*PI),f=vn(p,ivec2(6,110),3)*.6+vn(p,ivec2(12,230),4)*.4,q=smoothstep(.74,.98,vn(p+vec2(0.,w*.02),ivec2(16,210),5))*.8,ln=smoothstep(.78,1.,g); float t=fb(p,ivec2(3),9); return vec3(.35*f+.22*g-.5*q-.1*ln,.54+(f-.5)*.2-.15*ln-.13*q+(t-.5)*.24,.5+q*.4+(f-.5)*.25); }
+    if(K==1){ // toy wood: a few broad soft bands and here and there a round eye, as if painted with a wide brush
+      float w=fb(p,ivec2(2,3),1); vec3 e=wo(p*vec2(1.,1.)+vec2(0.,w*.05),ivec2(2,5),4); float kn=e.z>.62?smoothstep(.42,.0,e.x):0.; float y=p.y*5.+w*1.9+kn*.9; float g=.5+.5*sin(y*2.*PI),s=smoothstep(.62,.94,g),q=smoothstep(.80,.97,.5+.5*sin((p.y*10.+w*3.1)*2.*PI))*smoothstep(.35,.65,vn(p,ivec2(5,20),7)); return vec3(.2*g,.56-.24*s-.13*q+(vn(p,ivec2(2,5),9)-.5)*.16,.5+s*.12); }
     if(K==2){ vec2 q=p*40.; vec2 j=vec2(vn(p,ivec2(10),1),vn(p,ivec2(10),2))-.5; q+=j*.5; vec2 c=fract(q)-.5; float e=mod(floor(q.x)+floor(q.y),2.); vec2 u=e<.5?c:c.yx; float h=cos(u.y*PI*.96)*(.55+.45*cos(u.x*PI*.9)); float n=vn(p,ivec2(160),5); h=sqrt(max(h,0.)); return vec3(h+n*.14,.26+h*.28+(n-.5)*.12+(fb(p,ivec2(4),6)-.5)*.12,.5+(1.-h)*.2); }
     if(K==3){ vec2 q=p*vec2(14.,18.); float x=fract(q.x)-.5,s=abs(x),y=fract(q.y+s*1.5)-.5,a=(s-.25)*4.; float h=sqrt(max(0.,1.-a*a*.92))*sqrt(max(0.,1.-y*y*3.6)); float f=vn(p,ivec2(180,90),3); return vec3(h+f*.16,.2+h*.34+(f-.5)*.14,.5); }
     if(K==4){ float a=fb(p,ivec2(24),1),b=vn(p+vec2(vn(p,ivec2(20),8)*.05,0.),ivec2(160,40),3),c=vn(p+vec2(0.,vn(p,ivec2(20),9)*.05),ivec2(40,160),4); float h=a*.8+max(b,c)*.4; return vec3(h,.32+h*.24,.5); }

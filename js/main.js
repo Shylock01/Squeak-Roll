@@ -26,6 +26,7 @@
   const canvas = $('view');
   let R; MC.quality = { high: 2, medium: 1, low: 0 }[store.get('gfx', 'high')] ?? 2;
   try { R = new MC.Renderer(canvas); } catch (e) { console.warn(e); $('loading')?.remove(); if ($('nogl')) $('nogl').hidden = false; return; }
+  if (!store.get('rolliko', 0)) { const l = store.get('look', null); store.set('rolliko', 1); if (l) store.set('look', { wheel: l.wheel }); } // his makeover: everyone meets the new Rolliko once, whatever they wore before
   const actor = MC.createMouse(R, store.get('look', {}) || {}), audio = MC.createAudio();
   audio.mute(!sound);
   let roam = null; // the Free Roam place, or null in the races
@@ -125,7 +126,7 @@
   function start(id, brief = false) { // brief: a side race first says how it is won
     audio.unlock(); load(id); prize = null;
     ui.hint(null); hintName = null; held = steered = jumped = 0;
-    if (roam) { sim.go(); go('race'); ui.screen('race'); audio.play('go'); audio.music(map.id, 0.6); ui.tally(count(), roam.crumbs.length); return; }
+    if (roam) { sim.go(); go('race'); ui.screen('race'); audio.play('go'); { const own = `${String(map.id).replace("roam:", "")}-roam`; audio.music(MC.SONGS[own] ? own : map.id, MC.SONGS[own] ? 1 : 0.6); } /* Free Roam has a calm song of its own */ ui.tally(count(), roam.crumbs.length); return; }
     audio.music(songOf(map), 1, !!MC.SONGS[map.id]); ui.hearts(null); if (brief && map.how) { go('brief'); ui.screen('brief'); ui.brief({ name: map.name, key: map.key, ...map.how }); return; }
     set();
   }
@@ -144,16 +145,16 @@
   function back() { const T = themeOf(map); if (mode === 'atlas' || mode === 'custom' || !(T || roam)) menu(); else openAtlas(T ? T.id : map.id, roam ? map.at : map.id); } // from a race or Free Roam to the map of its room, standing where he was
   function menu() { if (mode !== 'custom') load(real(picked())); cam.a = cam.show = 2.6; go('menu'); ui.meter(null); ui.hint(null); ui.screen('menu'); audio.music('menu'); audio.roll(0, false); }
   // customize screen: the camera shows off the part being changed
-  function custom(tab) { if (mode !== 'custom') go('custom'); cam.turn = 0; cam.show = tab === 'wheel' ? 1.75 : tab === 'acc' && actor.look.acc === 'cape' ? 0.75 : 2.6; ui.screen('custom'); }
+  function custom(tab) { if (mode !== 'custom') go('custom'); cam.turn = 0; cam.show = tab === 'wheel' ? 1.75 : 2.6; ui.screen('custom'); }
   function dress(part, id) { actor.setLook({ [part]: id }); store.set('look', { fur: actor.look.fur, acc: actor.look.acc, wheel: actor.look.wheel }); custom(part); for (let i = 0; i < 10; i++) { const st = sim.st; spark(st.x, st.y + (part === 'wheel' ? 0.9 : 2.3), st.z, 2.6, ['#ffffff', '#fff2a8', '#ffd23f'], 1); } }
   // small pictures for the picker, drawn by a second renderer that is thrown away afterwards, one per frame
   let studio = null;
   function snap(part, id, cv, dark) {
     if (!studio) { const c = document.createElement('canvas'), r = new MC.Renderer(c, true); r.resize = () => {}; c.width = c.height = 144; studio = { c, r, a: MC.createMouse(r) }; }
     const { c, r, a } = studio, st = { ...sim.st, x: 0, y: 0, z: 0, h: 0, speed: 0, vy: 0, lean: 0, crouch: 0, charge: 0, tip: 0, roll: 0.35, air: false, phase: 'ready', phaseT: 0, phaseLen: 0, landT: 9 };
-    a.setLook({ fur: actor.look.fur, acc: 'scarf', wheel: 'cheddar', [part]: id, dark });
-    const bg = '#cdeeff', env = { sun: [-0.6, 1, id === 'cape' ? 0.7 : -0.8], sunColor: '#8a7f66', ambientSky: '#aab4c6', ambientGround: '#8d8598', fog: bg, fogNear: 90, fogFar: 99, skyTop: bg, skyMid: bg, skyBottom: bg };
-    const view = part === 'wheel' ? { eye: [-3.1, 1.25, -1.5], at: [0, 0.85, 0], fov: 0.6 } : id === 'cape' ? { eye: [-1.1, 2.7, 2.6], at: [0, 2.22, 0.1], fov: 0.5 } : { eye: [-0.85, 2.7, -2.25], at: [0, part === 'fur' ? 2.42 : id === 'soldier' ? 2.66 : 2.58, 0], fov: part === 'fur' ? 0.38 : id === 'soldier' ? 0.58 : 0.52 };
+    a.setLook({ fur: actor.look.fur, acc: part === 'fur' ? 'star' : 'none', wheel: 'cheddar', [part]: id, dark });
+    const bg = '#cdeeff', env = { sun: [-0.6, 1, -0.8], sunColor: '#8a7f66', ambientSky: '#aab4c6', ambientGround: '#8d8598', fog: bg, fogNear: 90, fogFar: 99, skyTop: bg, skyMid: bg, skyBottom: bg };
+    const view = part === 'wheel' ? { eye: [-3.1, 1.25, -1.5], at: [0, 0.85, 0], fov: 0.6 } : part === 'fur' ? { eye: [-0.85, 2.7, -2.25], at: [0, 2.52, 0], fov: 0.56 } : { eye: [-0.9, 2.55, -2.95], at: [0, 2.36 + (/tophat|soldier/.test(id) ? 0.12 : /none|cape/.test(id) ? -0.05 : 0), 0], fov: /tophat|soldier/.test(id) ? 0.6 : 0.52 }; // hat and body piece both in the picture
     r.begin(view, env); a.draw(r, st, 0.4, 0, { menu: true, speedMax: 12 }); r.end();
     cv.width = cv.height = 144; cv.getContext('2d').drawImage(c, 0, 0);
   }
@@ -267,7 +268,7 @@
     if (r && !r.fall) { const d = Math.hypot(r.cx - st.x, r.y - st.y, r.cz - st.z); const e = Math.hypot(r.cx - cam.eye[0], r.y + 2 - cam.eye[1], r.cz - cam.eye[2]); if (d > 5 && e > 9) { const k = clamp(d / 22, 1, 4); R.sprite(r.cx, r.y + 1.7 + k * 0.5 + b, r.cz, 0.5 * k, '#ffd23f', 0.95, 2); R.sprite(r.cx, r.y + 1.7 + k * 0.5 + b, r.cz, 0.24 * k, '#ff7a35', 0.95, 3); } }
     for (const c of roam.climbs || []) { const d = Math.hypot(c.x - st.x, c.y0 - st.y, c.z - st.z); if (d < 45 && d > 1.2) R.sprite(c.x, c.y0 + 2.4 + b, c.z, 0.34 + 0.05 * Math.sin(t * 6), '#8ff0ff', 0.9 * clamp((45 - d) / 15, 0, 1), 1, t); }
   }
-  function whereami(st) { const a = roam.areas.find((q) => st.x >= q.min[0] && st.x <= q.max[0] && st.y >= q.min[1] && st.y <= q.max[1] && st.z >= q.min[2] && st.z <= q.max[2]); if (a && a.id !== here && !st.air) { here = a.id; ui.place(a.name); } }
+  function whereami(st) { const a = roam.areas.find((q) => st.x >= q.min[0] && st.x <= q.max[0] && st.y >= q.min[1] && st.y <= q.max[1] && st.z >= q.min[2] && st.z <= q.max[2]); if (a && a.id !== here && !st.air) { here = a.id; const its = roam.crumbs.filter((q) => q.area === a.id); ui.place(a.name, its.length > 0 && its.every((q) => found.has(q.id))); } }
 
   function finish(time) {
     const old = best[map.id] ?? null, isBest = old === null || time < old, falls = sim.st.falls;
@@ -321,9 +322,9 @@
       cam.eye = [px - Math.sin(a) * r, eyeY, pz + Math.cos(a) * r]; cam.at = [px, st.y + lerp(1.3, 0.35 - 1.25 * squat, tall), pz]; cam.fov = fov * 0.86; cam.ready = false; return;
     }
     if (mode === 'menu' || (mode === 'finish' && modeT > 1.4)) { // in front of the mouse, swaying gently from side to side
-      cam.spin += dt * 0.25; const menu = mode === 'menu'; let a = st.h + (menu ? 2.6 + Math.sin(cam.spin) * 0.55 : Math.PI + Math.sin(cam.spin + 0.6) * (map.foot ? 0.16 : 0.4)), squat = clamp((asp - 0.46) / 0.1, 0, 1) * tall, r = menu ? lerp(6.6, 7.2 + 1.5 * squat, tall) : lerp(4.4, 6.4, tall), around = course?.drums ? 0 : swing(st, a, r), b0 = a; a = b0 + around; const low = map.foot && !menu; if (low) r *= 0.68;
+      cam.spin += dt * 0.25; const menu = mode === 'menu'; let a = st.h + (menu ? 2.6 + Math.sin(cam.spin) * 0.55 : Math.PI + Math.sin(cam.spin + 0.6) * (map.foot ? 0.16 : 0.4)), squat = clamp((asp - 0.46) / 0.1, 0, 1) * tall, r = menu ? lerp(5.9, 5.65 + 1.65 * squat, tall) : lerp(4.4, 6.4, tall), around = course?.drums ? 0 : swing(st, a, r), b0 = a; a = b0 + around; const low = map.foot && !menu; if (low) r *= 0.68;
       cam.eye = [st.x - Math.sin(a) * r, st.y + (low ? 1.5 : 2.3), st.z + Math.cos(a) * r];
-      cam.at = [st.x, st.y + (menu ? lerp(1.35, 1.62 + 0.3 * squat, tall) : lerp(0.9, -0.05, tall)), st.z]; cam.fov = fov * 0.86; cam.ready = false; if (!menu && tall < 1) { const q = (low ? 1.15 : 1.7) * (1 - tall), x = Math.cos(a) * q, z = Math.sin(a) * q; cam.eye[0] += x; cam.eye[2] += z; cam.at[0] += x; cam.at[2] += z; } /* phone on its side: he stands beside the card, not behind it */ return;
+      cam.at = [st.x, st.y + (menu ? lerp(1.4, 1.92 - 0.05 * squat, tall) : lerp(0.9, -0.05, tall)), st.z]; cam.fov = fov * 0.86; cam.ready = false; if (!menu && tall < 1) { const q = (low ? 1.15 : 1.7) * (1 - tall), x = Math.cos(a) * q, z = Math.sin(a) * q; cam.eye[0] += x; cam.eye[2] += z; cam.at[0] += x; cam.at[2] += z; } /* phone on its side: he stands beside the card, not behind it */ return;
     }
     if (course?.drums) { const q = course.drums.view(st, asp); cam.eye = q.eye; cam.at = q.at; cam.fov = q.fov; cam.h = 0; cam.ready = true; if (cam.shake > 0.01) { cam.shake *= Math.exp(-9 * dt); cam.eye[1] += Math.sin(t * 70) * 0.09 * cam.shake; } return; } // a beat race: the whole stage from behind
     const wide = fov + lerp(0.12, 0.1, tall) + VIEWS[view][2]; // Free Roam sits further back with a wider lens; races keep a closer view
@@ -420,13 +421,14 @@
     draw(mode === 'pause' ? 0 : dt);
   }
   // a race with night: true sees the room by moonlight
-  const NIGHT = { dapple: 0, sunGain: 1, ambientGain: 0.55, reflectTop: [0.3, 0.38, 0.75, 0], sunColor: [0.12, 0.16, 0.3], ambientSky: [0.42, 0.48, 0.86], ambientGround: [0.34, 0.32, 0.66], fog: [0.13, 0.15, 0.36, 0], fogNear: 30, fogFar: 260, skyTop: [0.05, 0.07, 0.22, 0], skyMid: [0.12, 0.14, 0.36, 0], skyBottom: [0.1, 0.1, 0.28, 0] };
+  const NIGHT = { dapple: 0, sunGain: 1, ambientGain: 0.55, reflectTop: [0.3, 0.38, 0.75, 0], sunColor: [0.13, 0.19, 0.32], ambientSky: [0.38, 0.50, 0.86], ambientGround: [0.40, 0.34, 0.52], fog: [0.09, 0.14, 0.35, 0], fogNear: 30, fogFar: 260, skyTop: [0.05, 0.07, 0.22, 0], skyMid: [0.12, 0.14, 0.36, 0], skyBottom: [0.1, 0.1, 0.28, 0] };
   let moonlit = null; const dusk = (env) => (map.night ? Object.assign(moonlit = moonlit || {}, env, NIGHT) : env);
   function draw(dt) {
     const st = sim.st; if (dt > 0 || !cam.ready) camera(dt); if (MC.test?.nodraw) { actor.draw(R, st, t, dt, { menu: false, speedMax: 12, flash: 0 }); R.queue.length = R.sprites.length = 0; return; }
     const themed = place && world !== place && !!themeOf(map);
     if (mode === 'atlas') return; /* the race map is a drawing: nothing to render */
     R.begin({ eye: cam.eye, at: cam.at, fov: cam.fov, near: roam && mode !== 'menu' && mode !== 'custom' ? cam.near : mode === 'menu' || mode === 'custom' ? 0.2 : 0.45, far: roam || themed ? 420 : 1000, focus: [st.x + Math.sin(cam.h) * 9, st.y, st.z - Math.cos(cam.h) * 9], shadowSize: roam ? 46 : 34 }, roam?.ambient ? roam.ambient(st) || world.env : themed ? dusk(place.ambient?.(st) || place.env) : world.env);
+    if (mode === 'menu') ui.dance(audio.beat(), t, dt);
     if (themed) place.draw(R, t, st); world.draw(R, t, st); crumbs(st); markers(st); if (roam?.gates) { MC.drawGates(R, roam.gates, t, (k) => hasKey(placeId, k)); }
     if (prize && mode === 'finish' && modeT > 0.5) { const k = Math.min(1, (modeT - 0.5) / 0.5); MC.drawKey(R, prize, st.x, st.y + (map.foot ? 2.7 : 4.1) + Math.sin(t * 3) * 0.12, st.z, t * 2.2, 0.95 * k * (1 + 0.4 * Math.sin(k * Math.PI))); }
     const blink = st.invuln > 0 ? (Math.sin(st.invuln * Math.PI * (st.invuln < 1.2 ? 9 : 6)) > 0 ? 0.8 : 0) : 0;
@@ -441,9 +443,9 @@
   canvas.addEventListener('webglcontextrestored', () => location.reload());
 
   // ---------- go ----------
-  setTimeout(() => audio.ready(['menu', ...MC.themes.map((q) => q.id)]), 400);
+  setTimeout(() => audio.ready(['menu', ...MC.themes.flatMap((q) => [q.id, `${q.id}-roam`])]), 400);
   load(real(picked())); ui.screen('menu'); audio.music('menu'); $('loading')?.remove();
   addEventListener('resize', () => R.resize());
-  if (/[#&]test/.test(location.hash)) MC.test = { best, opened, openAtlas, choose, back, get atlas() { return atlas; }, get place() { return place; }, get haz() { return haz; }, tick, start, menu, R, get sim() { return sim; }, get course() { return course; }, get roam() { return roam; }, found, cam, get mode() { return mode; }, actor, custom, dress, get world() { return world; }, set coached(v) { coached = v; } };
+  if (/[#&]test/.test(location.hash)) MC.test = { ui, audio, best, opened, openAtlas, choose, back, get atlas() { return atlas; }, get place() { return place; }, get haz() { return haz; }, tick, start, menu, R, get sim() { return sim; }, get course() { return course; }, get roam() { return roam; }, found, cam, get mode() { return mode; }, actor, custom, dress, get world() { return world; }, set coached(v) { coached = v; } };
   else { last = performance.now(); requestAnimationFrame(frame); }
 })();

@@ -37,33 +37,33 @@
   // the giant jack behind the goal: springs up out of the toy chest corner when he comes near
   const giant = (H, c) => { let k = 0, v = 0; const s = c.length; return { s0: s - 1, s1: s, far: 260, reset() { k = v = 0; }, step(dt, t, sim) { const to = sim.st.s > c.finishS - 22 ? 1 : 0; v += ((to - k) * 60 - v * 5) * dt; k = Math.max(0, k + v * dt); },
     draw(R, t) { const { M } = MC, m = M.mul(H.at(s, 0, -1.5), M.t(0, 0, -9)); R.draw(H.model(R, 'gbox', () => boxGeo('#ff4f5e', '#ffd23f')), M.mul(m, M.s(2.6)), H.look); const up = 3.8 + k * 6.5, sw = 0.12 * Math.sin(t * 3) * k; if (k > 0.05) R.draw(H.model(R, 'jcoil', coil), M.mul(m, M.t(0, 3.4, 0), M.rz(-PI / 2 + sw), M.s((k * 6.5) / 5.8, 2.6, 2.6)), { gloss: 0.9, shine: 70, rim: 0.4 }); if (k > 0.05) R.draw(H.model(R, 'jheadG', () => clown('#3a7dff', '#ff8a2e')), M.mul(m, M.t(-sw * 7, up + 1.6, 0), M.rz(sw * 2), M.s(2.7)), H.look);
-      if (k > 0.5) for (let i = 0; i < 26; i++) { const q = H.frac(t * 0.4 + i * 0.618), p = M.pt(m, Math.sin(i * 2.4) * 9 * (0.4 + q), 13 - q * 14, 3 + Math.cos(i * 1.7) * 7); R.sprite(p[0], p[1], p[2], 0.45, ['#ff4f5e', '#ffd23f', '#3a7dff', '#3ddc97', '#ff8fd0'][i % 5], Math.sin(PI * q), i % 2, t * 4 + i); } } }; };
+      if (k > 0.5) for (let i = 0; i < 26; i++) { const q = H.frac(t * 0.4 + i * 0.618), p = M.pt(m, Math.sin(i * 2.4) * 9 * (0.4 + q), 13 - q * 14, 3 + Math.cos(i * 1.7) * 7); R.sprite(p[0], p[1], p[2], 0.45, ['#ff4f5e', '#ffd23f', '#3a7dff', '#fff4dc', '#8fd8f8'][i % 5], Math.sin(PI * q), i % 2, t * 4 + i); } } }; };
   const P0 = 186, P1 = 199, PAD = 401;
   MC.level({
     id: 'bedroom-6', theme: 'bedroom', n: 6, level: 5, width: W, par: 53,
     name: 'Toy Box Grand Finale', blurb: 'Every toy has come out for the big parade!',
     pts: [[76, 24, -36], [94, 24, -30], [102, 27, -10], [96, 33, 14], [88, 35, 34], [74, 33, 52], [52, 28, 56], [32, 24, 44], [18, 22, 26], [6, 22, 4], [-6, 25, -20], [-10, 28, -42], [-30, 30, -48], [-56, 27, -44], [-82, 29, -40], [-95, 34, -24], [-95, 37, 0], [-90, 36, 22], [-94, 37, 44], [-94, 38, 68]],
     gaps: [[68, 4], [150, 4.5], [P0, P1 - P0], [312, 5], [PAD + 2.5, 9.5]], steps: [[152, -1], [238, 0.8], [314, -1.2]], widths: [[104, 8], [128, 7], [208, 6.2], [286, 8], [306, 6.5], [392, 7.5]],
-    skin: { tile: ['#ff5d62', '#fff3e0'], party: ['#ffd23f', '#ffffff'], kerb: ['#3a7dff', '#ffd23f'], wood: ['#ffd06b', '#ffc04a', '#ffda8a'], beam: '#3a7dff', sign: '#3a7dff', post: ['#ff4f5e', '#ffffff'], flags: ['#ff4f5e', '#ffd23f', '#3a7dff', '#3ddc97', '#ff8fd0'] },
+    skin: { tile: ['#ff5d62', '#fff3e0'], party: ['#ffd23f', '#ffffff'], kerb: ['#3a7dff', '#ffd23f'], wood: ['#ffd06b', '#ffc04a', '#ffda8a'], beam: '#3a7dff', sign: '#3a7dff', post: ['#ff4f5e', '#ffffff'], flags: ['#ff4f5e', '#ffd23f', '#3a7dff', '#fff4dc', '#8fd8f8'] },
     hazards: [
       soldiers({ s: 30, side: 1, every: 6.4 }),
-      { t: 'cars', s: 54, every: 4.8, speed: 15, side: -1, count: 2, color: ['#3ddc97', '#ffd23f'] },
+      { t: 'cars', s: 54, every: 4.8, speed: 15, side: -1, count: 2, color: ['#fff4dc', '#ffd23f'] },
       { t: 'balls', s: 92, from: 118, every: 2.5, speed: 6.5, r: 1.05, lanes: [-2.2, 1.8, 0, 2.4], look: 'ball' },
       jack({ s: 136, side: 1, every: 4.2 }),
       { t: 'spin', s: 170, arms: 2, len: 3.9, speed: 1.05, color: '#ffd23f', hub: '#3a7dff' },
       { t: 'plat', s: P0 + 2.55, len: 5, w: 5.4, go: { s: P1 - P0 - 5.1 }, every: 6, wait: 0.24, color: '#3a7dff' },
       soldiers({ s: 217, side: -1, every: 6, color: ['#3a7dff', '#ff4f5e'] }), soldiers({ s: 226, side: 1, every: 6, first: 1.4 }),
       { t: 'cars', s: 250, every: 4.2, speed: 16, side: 1, count: 2, space: 0.55, color: ['#ff4f5e', '#3a8dff'] },
-      jack({ s: 268, side: -1, every: 4, color: ['#3ddc97', '#ffffff', '#3a7dff', '#ff4f5e'] }), jack({ s: 278, side: 1, every: 4, phase: 0.45, color: ['#ff8fd0', '#ffd23f', '#7a5cff', '#3ddc97'] }),
-      { t: 'spin', s: 297, arms: 2, len: 4.3, speed: -1.25, color: '#3ddc97', hub: '#ff4f5e' },
-      { t: 'stomp', s: 332, d: -1.6, w: 3.3, l: 3.4, every: 3.4, down: 0.34, color: '#ff8a2e' }, { t: 'stomp', s: 342, d: 1.6, w: 3.3, l: 3.4, every: 3.4, down: 0.34, phase: 0.5, color: '#7a5cff' },
+      jack({ s: 268, side: -1, every: 4, color: ['#fff4dc', '#ffffff', '#3a7dff', '#ff4f5e'] }), jack({ s: 278, side: 1, every: 4, phase: 0.45, color: ['#8fd8f8', '#ffd23f', '#2f6fd0', '#fff4dc'] }),
+      { t: 'spin', s: 297, arms: 2, len: 4.3, speed: -1.25, color: '#fff4dc', hub: '#ff4f5e' },
+      { t: 'stomp', s: 332, d: -1.6, w: 3.3, l: 3.4, every: 3.4, down: 0.34, color: '#ff8a2e' }, { t: 'stomp', s: 342, d: 1.6, w: 3.3, l: 3.4, every: 3.4, down: 0.34, phase: 0.5, color: '#2f6fd0' },
       { t: 'cars', s: 360, every: 4.4, speed: 16, side: -1, count: 2, space: 0.6 },
       jack({ s: 376, side: 1, every: 4 }), soldiers({ s: 387, side: -1, every: 6.2 }),
       { t: 'pad', s: PAD, r: 2.4, up: 13, fwd: 12.2, color: '#3a7dff' },
       giant,
     ],
     decor(k) {
-      const { G, M } = k, C = ['#ff4f5e', '#ffd23f', '#3a7dff', '#3ddc97', '#ff8fd0', '#ff8a2e'];
+      const { G, M } = k, C = ['#f2483c', '#ffcf70', '#2f6fd0', '#fff4dc', '#8fd8f8', '#f2483c'];
       const cloud = (s, d, up = -1.6) => { for (const [x, y, z, r] of [[0, -1.6, 0, 2.6], [2.4, -1.7, 0.4, 1.9], [-2.4, -1.8, -0.3, 2], [0.5, -1.7, 2, 1.8]]) k.add('matte', G.sphere(r, '#ffffff', 18, 12), M.mul(k.at(s, d, up), M.t(x, y, z), M.s(1, 0.62, 1))); };
       const sit = (s, d, nm, o, r = 0, up = 0) => { cloud(s, d); k.prop(nm, o, k.at(s, d, up - 1.75, r)); };
       sit(14, -9, 'drum', {}); sit(42, 10, 'letterBlock', { s: 5, ch: 'T', color: C[0] }, 0.2); sit(76, -10, 'letterBlock', { s: 5, ch: 'O', color: C[2] }, -0.3); sit(108, 11, 'letterBlock', { s: 5, ch: 'Y', color: C[3] }, 0.3); sit(124, -11, 'letterBlock', { s: 5, ch: 'S', color: C[1] }, -0.2);

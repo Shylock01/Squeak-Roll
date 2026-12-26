@@ -18,10 +18,10 @@
 
   // ---------- patterns: 16 letters = one bar ----------
   // bass: R root, 3 third, 5 fifth, 7 seventh, 8 octave, < half a tone below the next root, r root an octave down; - holds
-  const BASS = { two: 'R--.....5--.....', bounce: 'R-..5.8.R-..5.8.', walk: 'R---3---5---<---', skip: 'R--.R.5-8--.5.<.', drive: 'R.R.8.R.R.5.7.8.', pop: 'R--R..8.R--R5.8.', octave: 'R.8.R.8.R.8.R.8.', long: 'R-------------..', rock: 'R-R-R-R-R-R-5-<-', gallop: 'R.RRR.RRR.RR8.5.', ska: 'R---5---8---5-<-', tip: 'R.......5.......', stop: 'R.......R.......', pulse: 'R.R.R.R.R.R.R.R.', hit: 'R-..............' };
+  const BASS = { two: 'R--.....5--.....', bounce: 'R-..5.8.R-..5.8.', walk: 'R---3---5---<---', skip: 'R--.R.5-8--.5.<.', drive: 'R.R.8.R.R.5.7.8.', pop: 'R--R..8.R--R5.8.', octave: 'R.8.R.8.R.8.R.8.', long: 'R-------------..', rock: 'R-R-R-R-R-R-5-<-', gallop: 'R.RRR.RRR.RR8.5.', ska: 'R---5---8---5-<-', tip: 'R.......5.......', amble: 'R-----..5---....', stop: 'R.......R.......', pulse: 'R.R.R.R.R.R.R.R.', hit: 'R-..............' };
   // comp: x short, X short and strong, o rings on
   const COMP = { off: '....x.......x...', offs: '..x...x...x...x.', skank: '..X...X...X...X.', strum: 'o..x..xxo..x..xx', stabs: 'X.....X.....X...', push: 'X..X..X...X.X...', long: 'o...............', half: 'o.......o.......', chug: 'XxxxXxxxXxxxXxxx', drive: 'X.xxX.xxX.xxX.xx', charl: 'X.....X.........', hey: '........X...X...', hits: 'X...............' };
-  const ARP = { roll: '0.1.2.3.4.3.2.1.', run: '0123432101234321', marble: '4210421042104210', music: '0.2.4.2.1.3.4.3.', glass: '0..2..4..3..1..2', tick: '..2...4...3...1.', blip: '0.40.24.0.40.24.' };
+  const ARP = { roll: '0.1.2.3.4.3.2.1.', run: '0123432101234321', marble: '4210421042104210', music: '0.2.4.2.1.3.4.3.', glass: '0..2..4..3..1..2', tick: '..2...4...3...1.', stroll: '0...2...4...2.1.', wander: '0...3...2.......', blip: '0.40.24.0.40.24.' };
   // drums: k kick, s snare, c clap, h hat, o open hat, t tambourine, w wood block, n finger snap, b brush, m tom, r shaker; X loud, x normal, - soft
   const DRUMS = {
     none: {}, pop: { k: 'X.....x.X.......', s: '....X.......X..-', h: 'x.x.x.x.x.x.x.x.', r: '-.--.-.--.-.--.-' }, pop2: { k: 'X..x..x.X..x....', s: '....X.......X..-', c: '....x.......x...', h: 'x.-xx.-xx.-xx.-x', o: '..............x.', t: '....x.......x...' },
@@ -29,7 +29,7 @@
     chase: { k: 'X...X...X...X...', s: '....X..-.-..X..x', h: '..x...x...x...x.', r: 'x-x-x-x-x-x-x-x-' }, chase2: { k: 'X...X...X..xX...', s: '....X..-.-..X.xx', c: '....x.......x...', h: 'x-X-x-X-x-X-x-X-', o: '..x...x...x...x.' }, stomp: { k: 'X..X..X.X..X..X.', m: '......x.......xx', r: 'x-x-x-x-x-x-x-x-' },
     sneak: { n: '....X.......X...', b: 'x...x.-.x...x.-.', w: '..............-.' }, sneak2: { k: 'x.........x.....', n: '....X.......X...', b: 'x...x.-.x...x.-.', h: '....-.......-...', w: '..-.......-.....' }, tip: { w: 'x.......x.......', n: '....x.......x...' },
     ska: { k: 'x...X...x...X...', s: '....X.......X...', h: 'x.X.x.X.x.X.x.X.' }, ska2: { k: 'X...X...X...X...', s: '....X..-.-..X...', o: '..x...x...x...x.', h: 'x...x...x...x...', t: '..x...x...x...x.' }, march: { k: 'X.......X.......', s: '....x.xx....x.xx', w: 'x.x.x.x.x.x.x.x.' },
-    rock: { k: 'x.......x.......', h: 'X.x.X.x.X.x.X.x.' }, rock2: { k: 'x.......x.......', h: 'X.x.X.x.X.x.X.x.', t: '....x.......x...', o: '..............x.' }, hats: { h: 'x.-.x.-.x.-.x.-.' }, count: { w: 'X...X...X...X...', h: 'X...X...X...X...' },
+    rock: { k: 'x.......x.......', h: 'X.x.X.x.X.x.X.x.' }, rock2: { k: 'x.......x.......', h: 'X.x.X.x.X.x.X.x.', t: '....x.......x...', o: '..............x.' }, hats: { h: 'x.-.x.-.x.-.x.-.' }, stroll: { b: 'x...-...x...-.-.', w: '..........-.....' }, count: { w: 'X...X...X...X...', h: 'X...X...X...X...' },
   };
   const FILL = { s: '....X...x.xxXxXX', k: 'X...X...X...X...', m: '........x..x..x.' };
 

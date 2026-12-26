@@ -129,6 +129,15 @@
   }
   MC.Collider = Collider;
 
+  // Light and shade painted into the thing itself, as in the big console games: bright, warm tops melting into deeper, cooler bottoms.
+  // Costs nothing while playing. Skips what glows and what lies flat.
+  MC.tint = function (g, m) {
+    const p = g.p, n = g.n, c = g.c, N = p.length / 3, k0 = m ? m[1] : 0, k1 = m ? m[5] : 1, k2 = m ? m[9] : 0, l = Math.hypot(k0, k1, k2) || 1; let lo = 1e9, hi = -1e9; const Y = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const y = (Y[i] = k0 * p[i * 3] + k1 * p[i * 3 + 1] + k2 * p[i * 3 + 2]); if (y < lo) lo = y; if (y > hi) hi = y; } const H = hi - lo; if (H < 0.35) return g; const s = Math.min(1, 0.35 + H / 6), C = Float32Array.from(c);
+    for (let i = 0; i < N; i++) { const j = i * 4; if (C[j + 3] > 0) continue; const t = Math.max(0, Math.min(1, (Y[i] - lo) / H)), ny = (k0 * n[i * 3] + k1 * n[i * 3 + 1] + k2 * n[i * 3 + 2]) / l, b = Math.min(1, Math.pow(1 - t, 1.5) * s * (ny > 0.6 ? 0.35 : 1) + (ny < -0.35 ? 0.35 : 0)), u = t * t * s * 0.12 + (ny > 0.6 ? 0.05 : 0); let r = C[j], a = C[j + 1], d = C[j + 2]; r += (1 - r) * u; a += (1 - a) * u * 0.92; d += (1 - d) * u * 0.7; const w = Math.max(0, Math.min(1, ((r - d) / (Math.max(r, a, d) + 0.02)) * 1.5)); C[j] = r * (1 - (0.37 - 0.23 * w) * b); C[j + 1] = a * (1 - (0.25 + 0.09 * w) * b); C[j + 2] = d * (1 - (0.13 + 0.23 * w) * b); }
+    return { p, n, c: C };
+  };
+
   // ---------- world builder ----------
   // Finishes, so that a whole room draws in a few calls: each chunk of floor space holds one mesh per finish.
   const FINISH = (MC.FINISH = {
@@ -140,23 +149,23 @@
   // A prop is { matte?, gloss?, metal?, glass?, col?, kind? }: geometries by finish. col is a simpler shape for collision;
   // left out, the matte, gloss and metal parts are used as they are; col: null means he passes through it.
   class Builder {
-    constructor({ chunk = 48, collider = null } = {}) { this.k = 0; this.chunk = chunk; this.collider = collider; this.bufs = new Map(); this.tris = 0; }
+    constructor({ chunk = 48, collider = null, bake = true } = {}) { this.bake = bake; this.k = 0; this.chunk = chunk; this.collider = collider; this.bufs = new Map(); this.tris = 0; }
     // o: { solid: false to skip collision, kind, cast: false for things that need no shadow, group: a name to keep it in a mesh of its own }
     add(finish, g, m = null, o = {}) {
-      if (!g || !g.p.length) return this; let x = 0, y = 0, z = 0; const n = g.p.length / 3, step = Math.max(1, Math.floor(n / 24)); let c = 0; for (let i = 0; i < n; i += step) { x += g.p[i * 3]; y += g.p[i * 3 + 1]; z += g.p[i * 3 + 2]; c++; } let q = [x / c, y / c, z / c]; if (m) q = M.pt(m, q[0], q[1], q[2]);
+      if (!g || !g.p.length) return this; const g0 = g; if (MC.recolor && o.pal !== false && o.mat !== 'TOYSHINE') g = MC.recolor(g); if (this.bake && finish !== 'glass' && o.bake !== false) g = MC.tint(g, m); let x = 0, y = 0, z = 0; const n = g.p.length / 3, step = Math.max(1, Math.floor(n / 24)); let c = 0; for (let i = 0; i < n; i += step) { x += g.p[i * 3]; y += g.p[i * 3 + 1]; z += g.p[i * 3 + 2]; c++; } let q = [x / c, y / c, z / c]; if (m) q = M.pt(m, q[0], q[1], q[2]);
       const s = this.chunk, key = `${finish}|${o.cast === false ? 0 : 1}|${o.group || `${Math.floor(q[0] / s)},${Math.floor(q[1] / s)},${Math.floor(q[2] / s)}`}`; let b = this.bufs.get(key); if (!b) this.bufs.set(key, (b = new Buf())); { // no two pieces share a plane: each is drawn a hair (up to 0.025) away from its place, or they would flicker through each other
-        const k = ++this.k, e = 0.0031, dx = ((k * 5) % 9 - 4) * e, dy = ((k * 7) % 9) * e, dz = ((k * 2) % 9 - 4) * e; if (m) { const q = Float32Array.from(m); q[12] += dx; q[13] += dy; q[14] += dz; b.add(g, q); } else b.add(g, M.t(dx, dy, dz)); } this.tris += n / 3;
-      if (this.collider && o.solid !== false && finish !== 'glass') this.collider.add(g, m, o.kind); return this;
+        const k = o.nudge ?? ++this.k, e = 0.0031, dx = ((k * 5) % 9 - 4) * e, dy = ((k * 7) % 9) * e, dz = ((k * 2) % 9 - 4) * e; if (m) { const q = Float32Array.from(m); q[12] += dx; q[13] += dy; q[14] += dz; b.add(g, q); } else b.add(g, M.t(dx, dy, dz)); } this.tris += n / 3;
+      if (this.collider && o.solid !== false && finish !== 'glass') this.collider.add(g0, m, o.kind); return this;
     }
     prop(p, m = null, o = {}) {
-      const plain = p.col === undefined; for (const f in FINISH) if (p[f]) this.add(f, p[f], m, { ...o, solid: plain && o.solid !== false && !p.free, kind: o.kind || p.kind });
+      const plain = p.col === undefined; o = { ...o, nudge: ++this.k }; /* all parts of a thing move together, or its painted faces would sink into it */ for (const f in FINISH) if (p[f]) this.add(f, p[f], m, { ...o, solid: plain && o.solid !== false && !p.free, kind: o.kind || p.kind });
       if (p.col && this.collider && o.solid !== false) this.collider.add(p.col, m, o.kind || p.kind); return this;
     }
     // invisible collision only
     wall(g, m = null, kind) { if (this.collider) this.collider.add(g, m, kind); return this; }
     // upload everything: { draw(R), free(R), tris, calls }
     finish(R) {
-      const list = []; for (const [k, b] of this.bufs) { const [f, cast, grp] = k.split('|'); list.push({ mesh: R.mesh(b), opts: cast === '1' ? FINISH[f] : { ...FINISH[f], cast: false }, name: grp }); } this.bufs.clear(); const tris = this.tris;
+      const list = []; for (const [k, b] of this.bufs) { const [f, cast, grp] = k.split('|'); const mesh = R.mesh(b); if (cast === '1' && f !== 'glass' && R.stay) R.stay(mesh); list.push({ mesh, opts: cast === '1' ? FINISH[f] : { ...FINISH[f], cast: false }, name: grp }); } this.bufs.clear(); const tris = this.tris;
       return { list, tris, calls: list.length, draw(r, skip) { for (const q of list) { const s = skip ? skip(q) : false; if (s === true) continue; if (s) r.fade = s; r.draw(q.mesh, null, q.opts); if (s) r.fade = 1; } }, free(r) { for (const q of list) r.free(q.mesh); } };
     }
   }

@@ -1,4 +1,4 @@
-# Squeak & Roll
+# Go! Go! Rolliko!
 
 A one-thumb 3D game. It is plain HTML and JavaScript with no build step: put these files on any https site and open it.
 
