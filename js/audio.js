@@ -11,7 +11,7 @@
 
     function build() {
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) { dead = true; return; }
-      try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { dead = true; return; }
+      try { ctx = new AC({ latencyHint: 'balanced' /* a little more in hand: a busy picture must not make the sound crackle */ }); } catch (e) { dead = true; return; }
       master = ctx.createGain(); master.gain.value = muted ? 0 : 1;
       const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.14;
       const trim = ctx.createGain(); trim.gain.value = 1; // the compressor adds make-up gain: keep clear of full scale

@@ -155,7 +155,7 @@
   function start(id, brief = false) { // brief: a side race first says how it is won
     audio.unlock(); backs.rest(); layers.length = 0; load(id); prize = null;
     ui.hint(null); hintName = null; held = steered = jumped = 0;
-    if (roam) { sim.go(); go('race'); ui.screen('race'); audio.play('go'); { const own = `${String(map.id).replace("roam:", "")}-roam`; audio.music(MC.SONGS[own] ? own : map.id, MC.SONGS[own] ? 1 : 0.6); } /* Free Roam has a calm song of its own */ ui.tally(count(), roam.crumbs.length); return; }
+    if (roam) { sim.go(); go('race'); ui.screen('race'); audio.play('go'); audio.music(String(map.id).replace('roam:', ''), 'calm'); /* Free Roam: the song of the map goes on, with fewer and softer players */ ui.tally(count(), roam.crumbs.length); return; }
     audio.music(songOf(map), 1, !!MC.SONGS[map.id]); ui.hearts(null); ui.tag(null); if (brief && map.how) { go('brief'); ui.screen('brief'); ui.brief({ name: map.name, key: map.key, ...map.how }); return; }
     set();
   }
@@ -494,7 +494,7 @@
   canvas.addEventListener('webglcontextrestored', () => location.reload());
 
   // ---------- go ----------
-  setTimeout(() => audio.ready(['menu', ...MC.themes.flatMap((q) => [q.id, `${q.id}-roam`])]), 400);
+  setTimeout(() => audio.ready(['menu', ...MC.themes.map((q) => q.id)]), 400);
   show(); R.turnTo('menu'); ui.screen('menu'); audio.music('menu'); setTimeout(() => $('loading')?.remove(), 6000); // it goes as soon as the picture is there
   addEventListener('resize', () => { R.resize(); redraw(); });
   if (/[#&]test/.test(location.hash)) MC.test = { ui, audio, best, opened, openAtlas, choose, back, get atlas() { return atlas; }, kept, prepare, backs, layers, stand, get wanted() { return wanted; }, get work() { return work; }, get place() { return place; }, get haz() { return haz; }, tick, start, menu, R, get sim() { return sim; }, get course() { return course; }, get roam() { return roam; }, found, cam, get mode() { return mode; }, actor, custom, dress, get world() { return world; }, set coached(v) { coached = v; } };
