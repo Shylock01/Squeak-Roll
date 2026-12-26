@@ -224,11 +224,11 @@
     float ink=AA(line); vec3 INK=vec3(.135,.07,.055); if(joy>.5){ cov=ink; return vec4(INK,0.); }
     // the white, a little blue in the shadow of the lid
     vec3 c=mix(vec3(1.,.995,.98),vec3(.70,.76,.88),.75*smoothstep(-.034,.0,t)); c=mix(c,vec3(.86,.87,.92),smoothstep(-.02,0.,o)*.6); float gl=.34;
-    if(uLid.w<.5){ float L=sd*uIris.x; /* looking straight ahead both irises rest against the inner edge, as on the character sheet */ vec2 G=vec2(-.0185+L*.0215+L*L*.0085,-.0095+uIris.y*(uIris.y<0.?.02:.024)),I=vec2(.0455,.0685)*uIris.z; vec2 d=(p-G)/I; float r=length(d),ie=(r-1.)*I.x;
+    if(uLid.w<.5){ float L=sd*uIris.x; /* looking straight ahead both irises rest against the inner edge, as on the character sheet */ vec2 G=vec2(-.0218+L*.0225+L*L*.0085,-.0095+uIris.y*(uIris.y<0.?.02:.024)),I=vec2(.0418,.0630)*uIris.z; vec2 d=(p-G)/I; float r=length(d),ie=(r-1.)*I.x;
       vec3 i=mix(vec3(.52,.27,.115),vec3(.25,.115,.055),smoothstep(-.95,-.1,d.y)); i=mix(i,vec3(.115,.05,.032),smoothstep(-.15,.75,d.y)); i+=vec3(.20,.12,.045)*smoothstep(.55,0.,length((d-vec2(0.,-.62))*vec2(.95,1.25)));
       i=mix(i,vec3(.075,.032,.024),smoothstep(.80,.93,r)); vec2 u=(d-vec2(0.,.06))/vec2(.53,.56); i=mix(i,vec3(.045,.02,.02),smoothstep(1.10,.92,length(u)));
       i*=mix(1.,.62,smoothstep(-.03,0.,t)); float in_=AA(ie); c=mix(c,i,in_); gl=mix(gl,.30,in_);
-      vec2 H=(p-G*vec2(.75,.8)-vec2(sd*.0135,.0245)*uIris.z)/(vec2(.0135,.0185)*mix(1.,uIris.z,.5)),h=(p-G-vec2(-sd*.0145,-.0315)*uIris.z)/(vec2(.0062,.0085)*uIris.z); float hi=max(AA((length(H)-1.)*.013),.8*AA((length(h)-1.)*.006)); c=mix(c,vec3(1.),hi); gl=mix(gl,.72,hi); }
+      vec2 H=(p-G*vec2(.75,.8)-vec2(sd*.0135,.0245)*uIris.z)/(vec2(.0135,.0185)*mix(1.,uIris.z,.5)),h=(p-G-vec2(-sd*.0145,-.0315)*uIris.z)/(vec2(.0062,.0085)*uIris.z); float hi=max(AA((length(H)-1.)*.013),.8*AA((length(h)-1.)*.006))*smoothstep(.66,.8,uIris.z); /* frightened: tiny irises without a glint */ c=mix(c,vec3(1.),hi); gl=mix(gl,.72,hi); }
     float lid=AA(-t); c=mix(c,fur,lid); gl=mix(gl,0.,lid);                                     // the lid comes down over all of it
     float low=AA(abs(o+.0004)-.0017)*step(p.y,f)*.62; float in2=AA(o); cov=max(max(in2,low),ink); c=mix(c,vec3(.36,.22,.16),low); gl*=1.-low; c=mix(c,INK,ink); gl*=1.-ink; return vec4(c,gl); }
   float ggx(float nh,float a){ float a2=a*a,d=nh*nh*(a2-1.)+1.; return a2/(3.1416*d*d+1e-5); }

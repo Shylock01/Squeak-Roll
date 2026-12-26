@@ -514,7 +514,7 @@
       const ef = (sd) => M.mul(HM, M.t(0, EYE_Y, 0), eyeAt(sd));
       { const dizzy = s.diz > 0.5, joy = !dizzy && (s.joy > 0.5 || p.glad > 0.5), wide = !dizzy && p.wide > 0.5, sad = clamp(s.sad || 0, 0, 1), E = opt.eyes, close = smooth(1 - abs(s.blinkK)); // the lid comes down over the eye, lash line and all
         const open = dizzy || wide ? 1 : lerp(lerp(0.98 + 0.05 * min(0, s.gy || 0) * 3, 0.64, sad), -1, close);
-        E.iris = [s.gx || 0, s.gy || 0, wide ? 0.74 : 1 + 0.06 * sad, open]; E.lid = [0.5 * sad, wide ? 1.08 : 1, joy ? 1 : 0, dizzy ? 1 : 0]; put(A.eyes, M.mul(HM, M.t(0, EYE_Y, 0)), E);
+        E.iris = [s.gx || 0, s.gy || 0, wide ? 0.58 : 1 + 0.06 * sad, open]; E.lid = [0.5 * sad, wide ? 1.08 : 1, joy ? 1 : 0, dizzy ? 1 : 0]; put(A.eyes, M.mul(HM, M.t(0, EYE_Y, 0)), E);
         if (dizzy) for (const sd of [1, -1]) put(A.eye_swirl, M.mul(ef(sd), M.rz(sd * t * 5)), opt.eye); }
       if (p.mouth > 0.04) put(A['mouth' + clamp(Math.round((p.mouth / 1.2) * MOUTHS), 1, MOUTHS)], HM, opt.eye);
       if (s.sad > 0.4) { // a trembling lip and tears
