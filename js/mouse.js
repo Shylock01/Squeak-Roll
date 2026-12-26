@@ -183,13 +183,13 @@
     O('eye', { gloss: 0.9, shine: 90, rim: 0.1, cast: false }); O('star', { gloss: 0.4, shine: 30, rim: 0.3 }); O('bubble', { gloss: 1, shine: 120, rim: 1, alpha: 0.24, cast: false, noShadow: true });
     // change hair colour, accessory or wheel: { fur, acc, wheel }
     function setLook(n) {
-      const was = { ...look, on: !!A.torso }; Object.assign(look, n);
+      const was = { ...look, on: !!A.torso }; Object.assign(look, n); const shade = (g) => { if (g && look.dark) for (let i = 0; i < g.c.length; i += 4) { g.c[i] = 0.035; g.c[i + 1] = 0.028; g.c[i + 2] = 0.05; g.c[i + 3] = 0; } return g; }; // dark: only its shape shows (not won yet)
       const f = pick(MC.FURS, look.fur), swap = (k, g) => { if (A[k]) R0.free(A[k]); A[k] = g ? R0.mesh(g) : null; };
       acc = pick(MC.ACCESSORIES, look.acc); wh = pick(MC.WHEELS, look.wheel); C.fur = MC.as ? MC.as('FUR', f.fur) : f.fur; C.furDark = MC.as ? MC.as('FUR', f.dark) : f.dark;
       if (!was.on || was.fur !== look.fur || was.acc !== look.acc) { swap('torso', torsoGeom(acc)); swap('head', headGeom(acc.tuft)); soft.paint(); }
       if (!was.on || was.fur !== look.fur) { swap('ear', earGeom()); swap('hand', handGeom()); }
-      if (!was.on || was.acc !== look.acc) { swap('hat', acc.geom && acc.geom()); swap('spin', acc.spin && acc.spin()); }
-      A.wheel = wheels[wh.id] || (wheels[wh.id] = R0.mesh(wh.geom())); O('wheel', { gloss: 0.45, shine: 50, rim: 0.3, mat: MC.MAT ? MC.MAT.CHEESE : 0, ...wh.look }); s.lg.fresh = s.rg.fresh = true;
+      if (!was.on || was.acc !== look.acc || !was.dark !== !look.dark) { swap('hat', acc.geom && shade(acc.geom())); swap('spin', acc.spin && shade(acc.spin())); }
+      const wk = wh.id + (look.dark ? ' dark' : ''); A.wheel = wheels[wk] || (wheels[wk] = R0.mesh(shade(wh.geom()))); O('wheel', { gloss: 0.45, shine: 50, rim: 0.3, mat: MC.MAT ? MC.MAT.CHEESE : 0, ...wh.look }); s.lg.fresh = s.rg.fresh = true;
     }
     O('hat', { gloss: 0.18, shine: 24, rim: 0.4, mat: MC.MAT ? MC.MAT.FELT : 0 });
     const palm = { L: [1, 0, 0], R: [1, 0, 0] }; let P = { ...REST }, F = { ...REST }, prev = null, lastX = 0, lastZ = 0, mid = null, count = 0, tris = 0;

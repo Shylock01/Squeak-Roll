@@ -148,12 +148,12 @@
   function dress(part, id) { actor.setLook({ [part]: id }); store.set('look', { fur: actor.look.fur, acc: actor.look.acc, wheel: actor.look.wheel }); custom(part); for (let i = 0; i < 10; i++) { const st = sim.st; spark(st.x, st.y + (part === 'wheel' ? 0.9 : 2.3), st.z, 2.6, ['#ffffff', '#fff2a8', '#ffd23f'], 1); } }
   // small pictures for the picker, drawn by a second renderer that is thrown away afterwards, one per frame
   let studio = null;
-  function snap(part, id, cv) {
+  function snap(part, id, cv, dark) {
     if (!studio) { const c = document.createElement('canvas'), r = new MC.Renderer(c, true); r.resize = () => {}; c.width = c.height = 144; studio = { c, r, a: MC.createMouse(r) }; }
     const { c, r, a } = studio, st = { ...sim.st, x: 0, y: 0, z: 0, h: 0, speed: 0, vy: 0, lean: 0, crouch: 0, charge: 0, tip: 0, roll: 0.35, air: false, phase: 'ready', phaseT: 0, phaseLen: 0, landT: 9 };
-    a.setLook({ fur: actor.look.fur, acc: 'scarf', wheel: 'cheddar', [part]: id });
+    a.setLook({ fur: actor.look.fur, acc: 'scarf', wheel: 'cheddar', [part]: id, dark });
     const bg = '#cdeeff', env = { sun: [-0.6, 1, id === 'cape' ? 0.7 : -0.8], sunColor: '#8a7f66', ambientSky: '#aab4c6', ambientGround: '#8d8598', fog: bg, fogNear: 90, fogFar: 99, skyTop: bg, skyMid: bg, skyBottom: bg };
-    const view = part === 'wheel' ? { eye: [-3.1, 1.25, -1.5], at: [0, 0.85, 0], fov: 0.6 } : id === 'cape' ? { eye: [-1.1, 2.7, 2.6], at: [0, 2.22, 0.1], fov: 0.5 } : { eye: [-0.85, 2.7, -2.25], at: [0, part === 'fur' ? 2.42 : 2.58, 0], fov: part === 'fur' ? 0.38 : 0.52 };
+    const view = part === 'wheel' ? { eye: [-3.1, 1.25, -1.5], at: [0, 0.85, 0], fov: 0.6 } : id === 'cape' ? { eye: [-1.1, 2.7, 2.6], at: [0, 2.22, 0.1], fov: 0.5 } : { eye: [-0.85, 2.7, -2.25], at: [0, part === 'fur' ? 2.42 : id === 'soldier' ? 2.66 : 2.58, 0], fov: part === 'fur' ? 0.38 : id === 'soldier' ? 0.58 : 0.52 };
     r.begin(view, env); a.draw(r, st, 0.4, 0, { menu: true, speedMax: 12 }); r.end();
     cv.width = cv.height = 144; cv.getContext('2d').drawImage(c, 0, 0);
   }
@@ -169,7 +169,8 @@
     gfx: store.get('gfx', 'high'), onGfx: (k) => { audio.play('tap'); store.set('gfx', k); store.set('gfxSet', true); setGfx(k); R.scale = 1; MC.worldDetail = 1; },
     view: store.get('view', 'normal'), onView: (k) => { audio.play('tap'); store.set('view', k); view = k; cam.ready = false; }, // shows at once behind the sheet
     side: store.get('side', 'right'), onSide: (k) => { audio.play('tap'); store.set('side', k); },
-    maps: [...allThemes().map((q) => ({ ...q, id: 'theme:' + q.id, tally: () => { const L = MC.levelsOf(q.id); return { crumbs: `${count(q.id)} / ${MC.ROOMS[q.id].crumbs}`, n: L.filter((m) => has(m.id)).length, of: L.length, keys: L.filter((m) => m.key).map((m) => ({ id: m.key, have: has(m.id) })) }; } }))],
+    maps: [...allThemes().map((q) => ({ ...q, id: 'theme:' + q.id, tally: () => { const L = MC.levelsOf(q.id); return { crumbs: `${count(q.id)} / ${MC.ROOMS[q.id].crumbs}`, n: L.filter((m) => has(m.id)).length, of: L.length, keys: L.filter((m) => m.key).map((m) => ({ id: m.key, have: has(m.id) })) }; } })), ...(MC.SOON && !MC.themes.some((q) => q.id === MC.SOON.id) ? [{ ...MC.SOON, id: 'soon', soon: MC.soonDate() }] : [])],
+    onSoon: () => { audio.unlock(); audio.play('locked'); },
     sound, rooms: Object.values(MC.ROOMS), room: () => placeId, crumbs: count, where: () => (roam ? 'roam' : themeOf(map) ? 'theme' : 'race'),
     keys: (id) => MC.levelsOf(id).filter((m) => m.key).map((m) => ({ id: m.key, have: has(m.id) })),
     onReady: () => { audio.play('tap'); if (mode === 'brief') set(); },
@@ -180,7 +181,9 @@
     canFull: canFull(), onFull: () => { const on = !document.fullscreenElement; audio.unlock(); audio.play('tap'); store.set('full', on); full(on); },
     onJump: () => { if ((roam || map.foot) && mode === 'race') sim.tap('jump'); }, onAct: () => { if (roam && mode === 'race') sim.tap('act'); },
     onPause: pause, onReset: () => { audio.play('tap'); start(map.at); }, onResume: () => { audio.play('tap'); resume(); }, onRestart: () => { audio.play('tap'); start(map.at); },
-    look: actor.look, onCustom: (tab) => { audio.unlock(); audio.play('tap'); custom(tab); }, onDress: (part, id) => { audio.play('mount'); dress(part, id); }, onSnap: (part, id, cv) => jobs.push([part, id, cv]),
+    look: actor.look, onCustom: (tab) => { audio.unlock(); audio.play('tap'); custom(tab); }, onDress: (part, id) => { audio.play('mount'); dress(part, id); }, onSnap: (part, id, cv, dark) => jobs.push([part, id, cv, dark]),
+    // a room's reward (unlock: its id) stays shut until all its crumbs are found
+    locked: shut, onWear: (won) => { audio.play('mount'); actor.setLook({ acc: won.acc ? won.acc.id : actor.look.acc, wheel: won.wheel ? won.wheel.id : actor.look.wheel }); store.set('look', { fur: actor.look.fur, acc: actor.look.acc, wheel: actor.look.wheel }); resume(); const st = sim.st; for (let i = 0; i < 24; i++) spark(st.x, st.y + 1.6, st.z, 3.4, ['#ffffff', '#fff2a8', '#ffd23f'], 1); },
     onMenu: () => { audio.play('tap'); back(); },
     onSound: (on) => { sound = on; store.set('sound', on); audio.unlock(); audio.mute(!on); if (on && mode === 'menu') audio.music('menu'); },
   });
@@ -225,10 +228,12 @@
   // ---------- crumbs ----------
   let walks = 0, backed = false, bumps = 0; // has he been shown, or found, reverse yet?
   let combo = 0, comboT = 0, crumbMesh = null;
+  let gift = null; // a reward waiting to be handed over
+  function shut(id) { const Q = MC.ROOMS[id]; if (!Q) return null; const have = count(id); return have >= Q.crumbs ? null : { have, of: Q.crumbs, room: Q.name }; }
   function grab(ev) {
     comboT = 2.5; found.add(ev.id); store.set('crumbs', [...found]); const c = roam.crumbs.find((q) => q.id === ev.id), n = count(), all = roam.crumbs.length; ui.tally(n, all, true); buzz(8);
     if (c) for (let i = 0; i < 12; i++) spark(c.x, c.y, c.z, 3.2, ['#ffe25a', '#ffffff', '#ffb52e'], 1);
-    if (n >= all) { audio.play('best'); ui.toast('Every last crumb!'); ui.cheer(true); return; }
+    if (n >= all) { audio.play('best'); ui.toast('Every last crumb!'); ui.cheer(true); const w = (L) => L.find((q) => q.unlock === placeId), won = { acc: w(MC.ACCESSORIES), wheel: w(MC.WHEELS), of: all, room: MC.ROOMS[placeId].name }; if (won.acc || won.wheel) gift = { ...won, at: performance.now() + 2600 }; return; }
     const mine = c && roam.crumbs.filter((q) => q.area === c.area); if (mine && mine.every((q) => found.has(q.id))) { const a = roam.areas.find((q) => q.id === c.area); ui.toast(a ? `${a.name}: all found!` : 'All found!'); audio.play('respawn'); }
   }
   function crumbGeom() {
@@ -401,7 +406,7 @@
     if (wanted && mode === 'menu') { modeT = 0; const id = wanted; wanted = null; load(id); }
     if (mode !== 'pause') modeT += dt;
     if (mode === 'count') { const n = 3 - Math.floor(modeT / 0.85); if (n < countN && n >= 0) { countN = n; ui.count(n); audio.play(n ? 'count' : 'go'); if (!n) { sim.go(); go('race'); ui.screen('race'); if (press) { press.x0 = press.x; press.y0 = press.y; press.up = false; press.back = 0; knob(); } } } }
-    if (mode === 'custom' || studio) snapNext();
+    if (mode === 'custom' || studio || jobs.length) snapNext(); if (gift && mode === 'race' && sim.st.phase !== 'fall' && performance.now() > gift.at) { const g = gift; gift = null; pause(); if (mode === 'pause') { ui.reward(g); ui.screen('reward'); audio.play('unlock'); } }
     const st = sim.st;
     if (mode !== 'pause' && mode !== 'menu' && mode !== 'custom' && mode !== 'atlas') {
       acc = Math.min(acc + dt, 0.1);

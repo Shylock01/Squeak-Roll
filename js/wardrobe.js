@@ -126,6 +126,8 @@
     return g;
   }
 
+  MC.WARD = { skin, spin, out, face, ball, at, mirror }; // for the rooms' rewards: js/wardrobe-<room>.js
+
   // ---------- the lists shown on the customize screen ----------
   MC.FURS = [
     { id: 'lilac', name: 'Lilac', fur: '#a893d6', dark: '#8d78c2' }, { id: 'grey', name: 'House grey', fur: '#9ba1ab', dark: '#7b818d' },

@@ -47,7 +47,7 @@
     return time <= m.gold ? 'gold' : time <= m.silver ? 'silver' : time <= m.bronze ? 'bronze' : null;
   }
   // the picture on a room's card
-  const roomArt = (q) => { const T = (MC.themes || []).find((t) => t.id === String(q.id).replace('theme:', '')); if (T && T.art) { const s = svg('svg', { class: 'plan', viewBox: '0 0 88 88', 'aria-hidden': 'true' }); s.innerHTML = T.art; return s; } return roamArt(); };
+  const roomArt = (q) => { const T = (MC.themes || []).find((t) => t.id === String(q.id).replace('theme:', '')); const A = q.art || (T && T.art); if (A) { const s = svg('svg', { class: 'plan', viewBox: '0 0 88 88', 'aria-hidden': 'true' }); s.innerHTML = A; return s; } return roamArt(); };
   function roamArt() {
     const s = svg('svg', { class: 'plan', viewBox: '0 0 88 88', 'aria-hidden': 'true' }), p = (d, fill, o) => svg('path', { d, fill, ...o }), r = (x, y, w, h, fill, rx = 0) => svg('rect', { x, y, width: w, height: h, fill, rx });
     s.append(svg('clipPath', { id: 'planroam' }, r(0, 0, 88, 88, '#fff', 18)), svg('g', { 'clip-path': 'url(#planroam)' }, [r(0, 0, 88, 60, '#8fdcff'), r(0, 58, 88, 30, '#e9a862'), p('M0 70H88M0 80H88', 'none', { stroke: '#cf8a45', 'stroke-width': 2 }),
@@ -115,6 +115,10 @@
     const wedges = (lvl, of) => { const w = el('div', 'wedges'); w.setAttribute('role', 'img'); w.setAttribute('aria-label', `Difficulty ${lvl} of ${of}`); for (let k = 1; k <= of; k++) w.append(icon('i-wedge', k <= lvl ? '' : 'no')); return w; };
     // one card per room: swipe to the room, tap its card and its map opens
     const cards = maps.map((m, i) => {
+      if (m.soon) { // the next room: grey, only says when it comes
+        const c = el('button', 'card room soon', [roomArt(m), el('h3', '', m.name), el('p', '', m.blurb || ''), el('div', 'open', [el('b', '', 'COMING SOON'), el('span', '', m.soon)])]); c.type = 'button'; c.setAttribute('aria-disabled', 'true'); c.setAttribute('aria-label', `${m.name}, coming soon: ${m.soon}`);
+        c.addEventListener('click', (e) => { e.stopPropagation(); if (now !== 'menu') return; if (Math.abs(centre(i) - rail.scrollLeft) < 40) { call('onSoon'); c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); } else choose(i); }); return c;
+      }
       const facts = el('div', 'foot'), c = el('button', 'card room', [roomArt(m), el('h3', '', m.name), el('p', '', m.blurb || ''), facts, el('div', 'open', 'PLAY')]); c.type = 'button'; c.setAttribute('aria-label', `Open ${m.name}`); c.facts = facts;
       c.addEventListener('click', (e) => { e.stopPropagation(); if (now !== 'menu') return; const here = Math.abs(centre(i) - rail.scrollLeft) < 40; choose(i, here); if (here) call('onStart', m.id); }); return c;
     });
@@ -134,7 +138,7 @@
     function choose(i, swiped) {
       i = clamp(i, 0, cards.length - 1); const changed = i !== sel; sel = i; mark();
       if (!swiped) { gliding = performance.now() + 700; rail.scrollTo({ left: centre(i), behavior: calm.matches ? 'auto' : 'smooth' }); }
-      if (changed) call('onSelect', maps[i].id);
+      if (changed && !maps[i].soon) call('onSelect', maps[i].id);
     }
     let settle = 0;
     function settled() {
@@ -146,10 +150,11 @@
     rail.addEventListener('scroll', () => { clearTimeout(settle); settle = setTimeout(settled, 110); }, { passive: true });
     const recentre = () => { if (now === 'menu' && rail.clientWidth) { gliding = performance.now() + 120; rail.scrollTo({ left: centre(sel), behavior: 'auto' }); } };
     if (globalThis.ResizeObserver) new ResizeObserver(recentre).observe(rail); else addEventListener('resize', recentre);
-    function fillCards() { cards.forEach((c, i) => { const q = maps[i].tally(); c.facts.replaceChildren(keyRow(q.keys), el('div', 'time', [icon('i-flag'), label(`${q.n} / ${q.of}`)]), el('div', 'time', [icon('i-crumb'), label(q.crumbs)])); }); }
+    function fillCards() { cards.forEach((c, i) => { if (maps[i].soon) return; const q = maps[i].tally(); c.facts.replaceChildren(keyRow(q.keys), el('div', 'time', [icon('i-flag'), label(`${q.n} / ${q.of}`)]), el('div', 'time', [icon('i-crumb'), label(q.crumbs)])); }); }
     const rooms = opts.rooms || []; let ROAM = rooms[0], roaming = false; // the room he explores, and whether he does
 
     // ---- customize ----
+    const shut = (q) => (q.unlock && opts.locked ? opts.locked(q.unlock) : null); // not won yet: { have, of, room }
     const RACK = [['fur', 'Hair', MC.FURS || []], ['acc', 'Accessory', MC.ACCESSORIES || []], ['wheel', 'Wheel', MC.WHEELS || []]], look = opts.look || {};
     let tab = 'fur'; const tabs = {}, racks = {}, worn = el('p', 'worn'); worn.setAttribute('role', 'status');
     const tabRow = el('div', 'tabs', RACK.map(([k, name]) => { const b = tabs[k] = shield(el('button', '', name)); b.type = 'button'; b.setAttribute('role', 'tab'); b.addEventListener('click', () => { if (tab !== k) openTab(k); }); return b; })); tabRow.setAttribute('role', 'tablist');
@@ -158,16 +163,20 @@
       g.items = list.map((q) => {
         const cv = el('canvas'), b = shield(el('button', 'tile', cv)); cv.setAttribute('aria-hidden', 'true'); if (q.fur) b.style.background = q.fur;
         b.type = 'button'; b.q = q; b.cv = cv; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', q.name);
-        b.addEventListener('click', () => { if (performance.now() < quiet) return; call('onDress', k, q.id); wear(); }); g.append(b); return b;
+        if (q.unlock) b.append(b.lock = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [svg('path', { d: 'M7.500 11V8a4.500 4.500 0 0 1 9 0v3', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.600 }), svg('rect', { x: 5, y: 10.500, width: 14, height: 10, rx: 2.600, fill: 'currentColor' })]));
+        b.addEventListener('click', () => {
+          if (performance.now() < quiet) return; if (shut(q)) { call('onSoon'); /* denied: it only shakes */ b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
+          call('onDress', k, q.id); wear();
+        }); g.append(b); return b;
       });
     }
     const doneBtn = btn('big green', label('Done'), () => { call('onMenu'); });
     const customEl = el('section', 'screen custom', [el('h2', 'puffy', 'Customize'), shield(el('div', 'sheet closet', [tabRow, ...Object.values(racks), worn, doneBtn]))]);
     const drawn = {};
     function wear() {
-      for (const [k] of RACK) { tabs[k].setAttribute('aria-selected', k === tab); racks[k].hidden = k !== tab; for (const b of racks[k].items) { const on = b.q.id === look[k]; b.setAttribute('aria-checked', on); if (on && k === tab) worn.textContent = b.q.name; } }
-      const key = tab === 'acc' ? look.fur : 'x'; // hats are modelled on a mouse of the chosen colour
-      if (drawn[tab] !== key) { drawn[tab] = key; for (const b of racks[tab].items) call('onSnap', tab, b.q.id, b.cv); }
+      for (const [k] of RACK) { tabs[k].setAttribute('aria-selected', k === tab); racks[k].hidden = k !== tab; for (const b of racks[k].items) { const on = b.q.id === look[k], w = shut(b.q); b.setAttribute('aria-checked', on); if (b.lock) { b.classList.toggle('shut', !!w); b.lock.style.display = w ? '' : 'none'; b.setAttribute('aria-disabled', !!w); b.setAttribute('aria-label', w ? `Locked. Find all ${w.of} crumbs in ${w.room}` : b.q.name); } if (on && k === tab) worn.textContent = b.q.name; } }
+      const key = (tab === 'acc' ? look.fur : 'x') + racks[tab].items.map((b) => (shut(b.q) ? 1 : 0)).join(''); // hats are modelled on a mouse of the chosen colour
+      if (drawn[tab] !== key) { drawn[tab] = key; for (const b of racks[tab].items) call('onSnap', tab, b.q.id, b.cv, !!shut(b.q)); }
     }
     function openTab(k) { tab = k; call('onCustom', k); wear(); }
 
@@ -276,10 +285,13 @@
       }
     }
 
+    // ---- all crumbs of a room found: what he has won ----
+    const rwRoom = el('p'), rwPair = el('div', 'pair'), rwGo = btn('big green', label('Wear them!'), () => call('onWear', rwEl.won));
+    const rwEl = el('section', 'screen veil reward', el('div', 'sheet', [el('h2', 'puffy', 'You did it!'), rwRoom, rwPair, el('div', 'stack', [rwGo, btn('blue', label('Later'), () => call('onResume'))])])); dialog(rwEl, 'New hat and wheel'); rwEl.hidden = true;
     const screens = { menu: menuEl, hud: hudEl, pause: pauseEl, results: resEl, custom: customEl, atlas: atlasEl, brief: briefEl };
     for (const k in screens) screens[k].hidden = true;
     const dangerEl = el('div', 'danger'); let dangerK = 0; hudEl.prepend(dangerEl);
-    root.append(atlasEl, hudEl, overlay, countEl, briefEl, menuEl, customEl, howEl, resEl, pauseEl, setEl);
+    root.append(atlasEl, hudEl, overlay, countEl, briefEl, menuEl, customEl, howEl, resEl, pauseEl, rwEl, setEl);
 
     // ---- keys ----
     document.addEventListener('keydown', (e) => {
@@ -288,7 +300,7 @@
       if (now === 'menu') {
         const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (d) { e.preventDefault(); choose(sel + d); if (document.activeElement && cards.includes(document.activeElement)) cards[sel].focus({ preventScroll: true }); }
-        else if (e.key === 'Enter' && (!document.activeElement || document.activeElement === document.body || cards.includes(document.activeElement))) { e.preventDefault(); call('onStart', maps[sel].id); }
+        else if (e.key === 'Enter' && (!document.activeElement || document.activeElement === document.body || cards.includes(document.activeElement))) { e.preventDefault(); call(maps[sel].soon ? 'onSoon' : 'onStart', maps[sel].id); }
       } else if (now === 'atlas') { const d = /Right|Up/.test(e.key) ? 1 : /Left|Down/.test(e.key) ? -1 : 0; if (d) { e.preventDefault(); call('onStep', d); } else if (e.key === 'Escape') { e.stopPropagation(); call('onHome'); } else if (e.key === 'Enter' && (!document.activeElement || document.activeElement === document.body)) { e.preventDefault(); call('onPlay'); }
       } else if (now === 'custom') { if (e.key === 'Escape') { e.stopPropagation(); call('onMenu'); }
       } else if (now === 'pause') {
@@ -311,7 +323,7 @@
         if (name === 'menu') { fillCards(); mark(); recentre(); }
         const inRoam = roaming && name !== 'menu'; hudEl.classList.toggle('roaming', inRoam); restartTxt.textContent = inRoam ? 'Go to start' : 'Restart'; findsEl.hidden = !inRoam; if (!inRoam) placeEl.classList.remove('on');
         if (inRoam) findsEl.replaceChildren(icon('i-crumb'), label(`${opts.crumbs(ROAM.id)} / ${ROAM.crumbs}`)); const keys = inRoam && opts.keys ? opts.keys(ROAM.id) : []; if (inRoam) hudKeys.replaceChildren(keyRow(keys)); hudKeys.hidden = !keys.length;
-        briefEl.hidden = name !== 'brief'; if (name === 'brief') attend(briefEl.firstChild, brGo);
+        rwEl.hidden = name !== 'reward'; if (name === 'reward') attend(rwEl.firstChild, rwGo); briefEl.hidden = name !== 'brief'; if (name === 'brief') attend(briefEl.firstChild, brGo);
         if (name === 'pause') attend(pauseEl.firstChild, resumeBtn);
         if (name === 'results') { quiet = performance.now() + 350; attend(resSheet, again); }
       },
@@ -380,6 +392,7 @@
         atFoot.replaceChildren(d.map.roam ? el('div', 'time', [icon('i-crumb'), label(d.crumbs)]) : wedges(d.map.level || 1, 5), play); atBest.replaceChildren(d.map.key && !has ? keyRow([{ id: d.map.key, have: true }]) : el('div', 'time', [has ? medalIcon(medalFor(d.map, d.best)) : null, label(has && !d.map.drums ? MC.fmtTime(d.best) : '')].filter(Boolean))); play.disabled = !!d.lock; play.firstChild.textContent = d.lock ? 'LOCKED' : 'START';
         atlasEl.style.setProperty('--key', d.map.key ? MC.KEYS[d.map.key].c : d.map.roam ? '#7a4fe0' : 'var(--tomato)');
       },
+      reward(won) { rwEl.won = won; rwRoom.textContent = `All ${won.of} crumbs of ${won.room} are yours, and so are these:`; rwPair.replaceChildren(...[['acc', won.acc], ['wheel', won.wheel]].filter((q) => q[1]).map(([k, q]) => { const cv = el('canvas'); call('onSnap', k, q.id, cv, false); return el('div', '', [cv, el('span', '', q.name)]); })); },
       brief(d) { brKey.replaceChildren(keyRow([{ id: d.key, have: true }])); brName.textContent = d.name.replace(/-/g, '\u2011'); /* never split at a hyphen */ brWin.textContent = d.win; brTwist.textContent = d.twist; briefEl.style.setProperty('--key', MC.KEYS[d.key].c); },
       mount(view) { marksEl.replaceChildren(view); },
       get selected() { return maps[sel] && maps[sel].id; },
