@@ -13,7 +13,7 @@
   MC.PALETTES = {
     // sky blue, honey wood and cream, with tomato red for the things that matter
     bedroom: {
-      name: 'The Big Bedroom', story: 'A clear morning. Safe, sunny, everything is possible.',
+      name: "Boy's Bedroom", story: 'A clear morning. Safe, sunny, everything is possible.',
       day: { base: '#8fd8f8', second: '#ffc983', light: '#fff4dc', accent: '#f2483c', deep: '#2f55b0' }, night: { base: '#1b2a66', second: '#3d5bb8', light: '#a9c8ff', accent: '#ffb347', deep: '#0d1438' },
       turn(h, s, v) {
         if (s < 0.1) return [40, s * 0.8 + 0.02, v]; // whites are warm

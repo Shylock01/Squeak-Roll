@@ -1,4 +1,4 @@
-// wardrobe-girlsroom.js: the reward for all 25 crumbs of the Girl's Bedroom: a daisy cap with feelers, butterfly wings on a soft waistcoat, and a daisy to roll on.
+// wardrobe-girlsroom.js: the reward for all 25 crumbs of the Girl's Bedroom: a daisy cap with feelers, butterfly wings on a soft waistcoat, and a macaron to roll on.
 // How such a pair works: js/wardrobe-bedroom.js.
 (function () {
   const MC = globalThis.MC, { M, G } = MC, { skin, spin, out, face, ball, at, mirror } = MC.WARD, { sin, cos, PI, abs, max } = Math, T = PI * 2;
@@ -22,18 +22,24 @@
     const b = K.on(PI, 0.4, 0.03); for (const s of [1, -1]) G.into(g, G.xf(one, M.mul(M.t(b[0] + s * 0.012, b[1], b[2] + 0.004), M.s(s, 1, 1), M.ry(-0.42)))); G.into(g, at(G.capsule(0.026, 0.2, sat(RASP), 14, 10), M.t(b[0], b[1], b[2] + 0.008), M.rx(0.12))); void max; return g;
   }
 
-  // a daisy lying on its side: white petals and a rose middle on both faces, a mint tread with little hearts
-  const HALF = 0.34, RAD = 0.85, top = (x) => { x = abs(x); return x < 0.25 ? RAD : RAD - ((x - 0.25) / 0.09) ** 2 * 0.05; };
-  function daisyWheel() {
-    const g = skin(72, 10, (u, v) => { const x = -HALF + 2 * HALF * v; return spin(x, top(x), u); }, sat(MINT), out);
+  // a raspberry macaron: two smooth, domed shells, each with its crumbly ruffled foot, and a thick stripe of cream between them. Crumbs and icing on the shells show how it turns
+  const HALF = 0.36, RAD = 0.85, SHELL = [[0.165, 0.832], [0.172, 0.845], [0.19, 0.85], [0.225, 0.848], [0.262, 0.832], [0.295, 0.795], [0.322, 0.73], [0.345, 0.63], [0.364, 0.49], [0.378, 0.32], [0.386, 0.15], [0.389, 0.0001]];
+  const top = (x) => { x = abs(x); for (let i = 1; i < SHELL.length; i++) if (x <= SHELL[i][0]) return x < 0.19 ? RAD - 0.004 : MC.lerp(SHELL[i - 1][1], SHELL[i][1], (x - SHELL[i - 1][0]) / (SHELL[i][0] - SHELL[i - 1][0])); return 0.6; };
+  const domeX = (r) => { for (let i = 1; i < SHELL.length; i++) if (r >= SHELL[i][1] && i > 2) return MC.lerp(SHELL[i - 1][0], SHELL[i][0], (SHELL[i - 1][1] - r) / (SHELL[i - 1][1] - SHELL[i][1])); return 0.389; };
+  function macaronWheel() {
+    const cake = (c) => (MC.as ? MC.as('MATTE', c) : c), crumb = (c) => (MC.as ? MC.as('CRUMB', c) : c), cream = (c) => (MC.as ? MC.as('SWISS', c) : c), MAC = '#ffa3c0', FOOT = '#ffc2d4', at2 = (v) => { const q = v * (SHELL.length - 1), i = Math.min(SHELL.length - 2, Math.floor(q)); return [0, 1].map((k) => MC.lerp(SHELL[i][k], SHELL[i + 1][k], q - i)); };
+    const g = skin(96, 6, (u, v) => { const x = -0.085 + 0.17 * v; return spin(x, 0.822 + 0.012 * cos((x / 0.085) * PI * 0.5) + 0.004 * sin(u * T * 9) , u); }, cream('#fff4de'), out);
     for (const s of [1, -1]) {
-      G.into(g, skin(60, 3, (u, v) => spin(s * (HALF - 0.035 * (1 - v)), 0.0001 + 0.8 * v, u), sat(MINTD), () => [s, 0, 0]));
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * T; G.into(g, at(G.sphere(1, sat(i % 2 ? WHITE : '#fff0ea'), 18, 10), M.t(s * (HALF - 0.02), 0, 0), M.rx(a), M.t(0, 0.49, 0), M.s(0.052, 0.27, 0.118))); }
-      G.into(g, at(G.sphere(1, sat(ROSE), 28, 14), M.t(s * (HALF - 0.01), 0, 0), M.s(0.075, 0.235, 0.235))); for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.16 * Math.sqrt(i / 9); G.into(g, ball(0.012, 0.022, 0.022, sat(RASP), s * (HALF + 0.066 - r * r * 1.4), cos(a) * r, sin(a) * r, 8, 6)); }
-      G.into(g, G.xf(G.torus(0.815, 0.022, sat(WHITE), 64, 8), M.mul(M.t(s * (HALF - 0.012), 0, 0), M.rz(PI / 2))));
+      // the foot: uneven little bubbles all the way round
+      const ruff = (u, v) => 0.8 + 0.05 * Math.sqrt(sin(PI * Math.min(1, 0.12 + v * 0.88))) + 0.009 * sin(u * T * 46 + v * 2 + s) + 0.006 * sin(u * T * 29 + s * 2) - 0.006;
+      G.into(g, skin(184, 6, (u, v) => spin(s * (0.072 + 0.098 * v), ruff(u, v), u), crumb(FOOT), out)); G.into(g, skin(72, 1, (u, v) => spin(s * 0.073, 0.78 + 0.045 * v, u), crumb(FOOT), () => [-s, 0, 0]));
+      G.into(g, skin(72, 22, (u, v) => { const [x, r] = at2(v); return spin(s * x, r, u); }, cake(MAC), (p) => [s * max(0, abs(p[0]) - 0.2) * 9, p[1], p[2]]));
+      // cream icing drizzled to and fro over the shell, raspberry crumbs where they fell
+      const on = (y, z) => [s * (domeX(Math.hypot(y, z)) + 0.003), y, z], pts = [], N = 110, W = (q) => 0.6 * Math.sqrt(max(0, 1 - (q * 1.02) ** 2)) + 0.03; for (let i = 0; i <= N; i++) { const q = (i / N) * 2 - 1, y = q * 0.5, z = W(q) * sin(((i / N) * 6.5 + 0.25) * PI * 2 * 0.5) * 0.95; pts.push(on(y * 0.94 - z * 0.34, z * 0.94 + y * 0.34)); } G.into(g, G.tube(pts, 0.0165, cream(WHITE), 6)); for (const e of [pts[0], pts[N]]) G.into(g, ball(0.016, 0.022, 0.022, cream(WHITE), ...e, 10, 8));
+      let q = s > 0 ? 11 : 29; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; rnd(); rnd(); for (let i = 0; i < 46; i++) { const a = rnd() * T, r = 0.76 * Math.sqrt(rnd()), z = 0.007 + 0.011 * rnd() ** 2; G.into(g, at(ball(z, z * 1.5, z, crumb(i % 3 ? RASP : '#e0447c'), 0, 0, 0, 6, 5), M.t(...on(cos(a) * r, sin(a) * r)), M.rx(a * 3))); }
     }
-    for (let i = 0; i < 14; i++) { const a = (i / 14) * T; G.into(g, G.xf(G.heart(0.105, 0.02, sat(i % 2 ? WHITE : ROSE), sat(i % 2 ? WHITE : ROSE)), M.mul(M.rx(a), M.t(i % 2 ? 0.1 : -0.1, RAD + 0.002, 0), M.rx(-PI / 2)))); } void face; void mirror; return g;
+    return g;
   }
   MC.ACCESSORIES.push({ id: 'butterfly', name: 'Daisy cap and butterfly wings', unlock: 'girlsroom', geom: daisyCap, size: 1.14, pos: [0, 0.452, -0.002], tilt: [0.05, -0.05], ears: 0.38, body: wings, sleeve: (t) => (t < 0.42 ? MINT : t < 0.5 ? ROSE : 0) });
-  MC.WHEELS.push({ id: 'daisy', name: 'Daisy', unlock: 'girlsroom', geom: daisyWheel, half: HALF, top, look: { gloss: 0.5, shine: 45, rim: 0.3, mat: MC.MAT ? MC.MAT.MATTE : 0 } });
+  MC.WHEELS.push({ id: 'daisy' /* what saved games call this reward; it was a daisy until 1.8.13 */, name: 'Macaron', unlock: 'girlsroom', geom: macaronWheel, half: HALF, top, look: { gloss: 0.5, shine: 45, rim: 0.3, mat: MC.MAT ? MC.MAT.MATTE : 0 } });
 })();

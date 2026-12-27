@@ -1,11 +1,11 @@
-// roam.js: Free Roam. "The Big Bedroom": a sunny kid's room turned into a skate park for a mouse.
+// roam.js: Free Roam. "Boy's Bedroom" (called The Big Bedroom until 1.8.12): a sunny kid's room turned into a skate park for a mouse.
 //   roam = MC.createRoam(renderer)  -> see CONTRACT2.md. Works with a fake renderer in Node:
 //   { mesh: () => ({ rad: 1, ctr: [0, 0, 0] }), sign: () => ({}), free() {} }
 // Axes: x -120 (window wall) .. 120 (bed wall), z -95 (desk wall) .. 95 (door wall), floor y 0, ceiling 96, under the floor -14.
 // Districts: plaza, bed, desk, castle, music, pool, bricks, laundry, high shelves, underboards, inside the wall.
 (function () {
   const MC = globalThis.MC, { M, G, V } = MC, at = MC.at, { sin, cos, abs, min, max, PI, floor, hypot, atan2 } = Math;
-  MC.ROAM = { id: 'bedroom', name: 'The Big Bedroom', blurb: 'A whole room to explore. Win keys in the races to open its gates!', crumbs: 25, theme: 'room' };
+  MC.ROAM = { id: 'bedroom', name: "Boy's Bedroom", blurb: 'A whole room to explore. Win keys in the races to open its gates!', crumbs: 25, theme: 'room' };
   (MC.ROOMS = MC.ROOMS || {}).bedroom = Object.assign(MC.ROAM, { create: (R) => MC.createRoam(R), steps: (R) => roamSteps(R, (g) => R.later(g)) });
   const YU = -14, HI = 96, RX = 120, RZ = 95; // under-floor level, ceiling, half room
   const C = {
@@ -120,10 +120,11 @@
     }
     // toy track: a floor with a raised lip on both sides. o: w, color, line, lip, bank, closed, post (function f => foot height | null)
     function track(pts, o = {}) {
-      const { w = 4.2, color = C.orange, line: ln = C.cream, lip = 0.5, bank = 4, closed = false, step = 1.25, post, kind, thick = 0.35, fin = 'gloss', lipColor = darker(color, 0.12) } = o, fr = closed ? path(pts, 2.5, bank, closed) : smoothPath(pts, step, bank, w / 2);
+      const TRACK = '#ff8514', { w = 4.2, lip = 0.5, bank = 4, closed = false, step = 1.25, post, kind, thick = 0.35, fin = 'gloss' } = o, lipColor = '#ff7200', // every toy car track is the same bright orange plastic (his wish, 1.8.12), outside the room's palette; a seam where two pieces are plugged together
+        fr = closed ? path(pts, 2.5, bank, closed) : smoothPath(pts, step, bank, w / 2);
       for (const f of fr) if (f.lift) f.p[1] += f.lift * (w / 2); // banked: lift, so that the inner edge stays put
-      sweep(fr, (f, i) => { const h = (f.w || w) / 2, e = 0.35, c = typeof color === 'function' ? color(i) : color; return [[-h, 0, -0.35, 0, 0, 1, c], [-0.35, 0.0, 0.35, 0.0, 0, 1, (i >> 1) % 3 === 1 ? c : ln], [0.35, 0, h, 0, 0, 1, c], [-h, 0, -h, lip, 1, 0, lipColor], [h, 0, h, lip, -1, 0, lipColor], [-h, lip, -h - e, lip, 0, 1, lipColor], [h, lip, h + e, lip, 0, 1, lipColor], [-h - e, lip, -h - e, -thick, -1, 0, lipColor], [h + e, lip, h + e, -thick, 1, 0, lipColor], [-h - e, -thick, h + e, -thick, 0, -1, lipColor]]; }, fin, { kind });
-      for (const s of [-1, 1]) { const P = fr.map((f) => { const d = s * ((f.w || w) / 2 + 0.175); return [0, 1, 2].map((k) => f.p[k] + f.R[k] * d + f.U[k] * lip); }), n = P.length - 1, r = 0.3, c = lighter(lipColor, 0.1); if (n < 2) continue; add(fin, G.tube(P, r, c, 8), null, { solid: false }); if (!closed) for (const q of [P[0], P[n]]) add(fin, G.sphere(r, c, 8, 6), M.t(...q), { solid: false }); } // the lips are round like piping
+      sweep(fr, (f, i) => { const h = (f.w || w) / 2, e = 0.35, c = i % 16 === 15 ? '#e56a00' : TRACK; return [[-h, 0, h, 0, 0, 1, c], [-h, 0, -h, lip, 1, 0, lipColor], [h, 0, h, lip, -1, 0, lipColor], [-h, lip, -h - e, lip, 0, 1, lipColor], [h, lip, h + e, lip, 0, 1, lipColor], [-h - e, lip, -h - e, -thick, -1, 0, lipColor], [h + e, lip, h + e, -thick, 1, 0, lipColor], [-h - e, -thick, h + e, -thick, 0, -1, lipColor]]; }, fin, { kind, pal: false });
+      for (const s of [-1, 1]) { const P = fr.map((f) => { const d = s * ((f.w || w) / 2 + 0.175); return [0, 1, 2].map((k) => f.p[k] + f.R[k] * d + f.U[k] * lip); }), n = P.length - 1, r = 0.3, c = '#ff9636'; if (n < 2) continue; add(fin, G.tube(P, r, c, 8), null, { solid: false, pal: false }); if (!closed) for (const q of [P[0], P[n]]) add(fin, G.sphere(r, c, 8, 6), M.t(...q), { solid: false, pal: false }); } // the lips are round like piping
       if (post) { let next = 8; for (const f of fr) if (f.s > next && f.s < fr[fr.length - 1].s - 5) { next = f.s + (o.every || 17); const y0 = post(f); if (y0 === null || f.p[1] - y0 < 1.6) continue; const c = CANDY[(f.s * 7) & 7]; cyl(f.p[0], y0, f.p[2], 0.75, f.p[1] - y0 - thick, c, { seg: 10, fin: 'gloss', caps: false }); cyl(f.p[0], y0, f.p[2], 1.7, 0.6, darker(c, 0.1), { seg: 12, fin: 'gloss', top: 1.2 }); } }
       if (o.hang) { let next = 6; for (const f of fr) if (f.s > next) { next = f.s + 24; for (const d of [-1, 1]) line([f.p[0] + f.R[0] * d * (w / 2 + 0.2), f.p[1] + 0.3, f.p[2] + f.R[2] * d * (w / 2 + 0.2)], [f.p[0], HI, f.p[2]], 0.07, C.cream, { seg: 3, layer: 'h', cast: false }); } }
       return fr;
@@ -308,7 +309,7 @@
       // headboard ledge
       box(78, 39.6, 87.6, 119.6, 40.4, 95, '#ffd195', { fin: 'gloss' }); for (const x of [80, 99, 117]) { box(x - 0.7, 34.5, 90, x + 0.7, 39.6, 93, C.wood); yield; } yield;
       // a race track along the wall up to it
-      track([[115, 22.35, 33], [115, 22.6, 40], [115, 29, 58], [115, 38.6, 79], [115, 40.42, 86], [115, 40.42, 88.6]], { color: C.orange, w: 5.4, bank: 0, post: () => 22, every: 15 }); yield; 
+      track([[115, 22.35, 33], [115, 22.6, 40], [115, 29, 58], [115, 38.6, 79], [115, 40.42, 86], [115, 40.42, 88.6]], { w: 5.4, bank: 0, post: () => 22, every: 15 }); yield; 
 
       // nightstand and its lamp
       shadowBox(55.5, 78, 77, 95); prop('nightstand', { color: '#ffd08a' }, M.mul(at(66.3, 0, 86.5), M.s(1.15, 1, 1))); yield; prop('lampShade', { color: '#fff0c0' }, at(70.6, 22, 89)); yield; prop('alarmClock', { color: C.red }, at(63, 22, 91.6, -0.2)); yield; lamp(70.6, 37, 89, 9, '#ffe9a8', 0.16);
@@ -360,11 +361,11 @@
       prop('monitor', { color: C.navy }, at(-28, 29, -91.3, PI)); yield; prop('keyboard', {}, at(-28, 29, -85.2, PI)); yield; prop('deskLamp', { color: C.orange }, at(-9.6, 29, -89.6, 2.6)); yield; prop('mug', { color: C.red }, at(-45.6, 29, -92.4, 0.6)); yield;
       // the chair: cushion throws him up onto the desk; a loop of track climbs to it
       shadowBox(-34.5, -71, -17.5, -53.5); prop('chair', { color: '#ff7d5c' }, at(-26, 0, -62)); yield; box(-33.4, 18, -69.6, -18.6, 20.3, -54.6, C.yellow, { r: 0.7, kind: 'bounce' }); yield;
-      track([[33, 0.05, -41.5], [27, 0.5, -47.5], [18, 3.4, -53.5], [6, 8, -57.5], [-6, 13.8, -59.6], [-14, 18, -61.4], [-19.2, 20.4, -62]], { color: C.red, w: 5.4, lip: 0.8, post: (f) => (f.p[0] > -14 ? 0 : null), every: 13 }); yield; 
+      track([[33, 0.05, -41.5], [27, 0.5, -47.5], [18, 3.4, -53.5], [6, 8, -57.5], [-6, 13.8, -59.6], [-14, 18, -61.4], [-19.2, 20.4, -62]], { w: 5.4, lip: 0.8, post: (f) => (f.p[0] > -14 ? 0 : null), every: 13 }); yield; 
       // under the desk: bin on its side, cable, foot rest
       patch(-50, -95, -2, -71, 0.04, '#d99a5a'); shadowDisc(-10.5, -88, 5); const bin = at(-10.5, 4.6, -88.4); add('gloss', G.xf(G.cyl(5, 4.2, 11, C.sky, 18, false), M.rx(PI / 2)), bin); add('gloss', G.xf(G.cyl(4.8, 4, 11, '#2f9bd8', 18, false), M.rx(PI / 2)), bin, { solid: false }); yield;
       // the red climb goes on from desk to the first shelf
-      climbFr = track([[-7.6, 29.05, -76.4], [-3, 29.25, -76.4], [3, 31.9, -76.4], [26, 45, -76.4], [33, 48.04, -76.4], [37, 48.06, -76.4]], { color: C.red, w: 5.2, lip: 0.8, bank: 0, hang: true });
+      climbFr = track([[-7.6, 29.05, -76.4], [-3, 29.25, -76.4], [3, 31.9, -76.4], [26, 45, -76.4], [33, 48.04, -76.4], [37, 48.06, -76.4]], { w: 5.2, lip: 0.8, bank: 0, hang: true });
     })(); yield;
 
     // ================= THE HIGH SHELVES =================
@@ -377,7 +378,7 @@
       prop('rocket', { color: C.red }, at(116, 50.4, -91.8)); yield; prop('dino', { color: C.violet }, at(109.8, 50.4, -92.4, 2.6)); yield;
       for (let i = 0; i < 2; i++) prop('toyCar', { color: CANDY[i * 2] }, at(118, 50.4, -66 + i * 5)); yield;
       // the big slide: a wide bend over the music corner and down to the castle lookout
-      slideFr = track([[113.6, 50.42, -37], [113.6, 50, -32], [113.2, 46.6, -25], [109.8, 42.8, -18], [102, 38, -13.5], [93.2, 32.2, -14.5], [88.5, 26.5, -20], [88, 20, -31], [88, 13, -42], [88, 8.7, -49.6], [88, 8.12, -53], [88, 8.12, -55.6]], { color: C.yellow, w: 5.4, lip: 0.9, bank: 0, hang: true, line: C.red }); yield;
+      slideFr = track([[113.6, 50.42, -37], [113.6, 50, -32], [113.2, 46.6, -25], [109.8, 42.8, -18], [102, 38, -13.5], [93.2, 32.2, -14.5], [88.5, 26.5, -20], [88, 20, -31], [88, 13, -42], [88, 8.7, -49.6], [88, 8.12, -53], [88, 8.12, -55.6]], { w: 5.4, lip: 0.9, bank: 0, hang: true }); yield;
       // ruler road, west along the desk wall
       box(-33, 53.8, -95, -27, 55, -86.8, C.lime, { fin: 'gloss' }); bracket(-30, 53.8, -95, 0, 1); for (const [a, b, c] of [[[1, 48.03, -89.6], [-28, 55.02, -89.6], [C.yellow, '#ffe27a']], [[-32, 55.02, -89.6], [-61, 62.02, -89.6], ['#8fe08f', '#b8f0a8']]]) { plank(a, b, 5.6, c, { t: 0.25, seg: 2 }); for (const s of [-2.6, 2.6]) plank([a[0], a[1] + 0.8, a[2] + s], [b[0], b[1] + 0.8, b[2] + s], 0.4, C.white, { t: 0.8 }); } yield;
       shelf(-113, -95, -60, -83, 62, '#d6c2ff'); lip(-96, -83.4, -59.8, -82.8, 62, C.white); lip(-60.4, -87, -59.8, -82.8, 62, C.white); for (const x of [-106, -86, -66]) bracket(x, 60.9, -95, 0, 1); bookRow(-82, 62, -91.8, 6); prop('teddy', { h: 11 }, at(-109, 62, -91.4, PI)); yield; prop('letterBlock', { ch: 'M', color: C.red, s: 3 }, at(-89.6, 62, -92.9)); yield; prop('letterBlock', { ch: 'E', color: C.sky, s: 3 }, at(-92.8, 62, -92.9)); yield;
@@ -395,7 +396,7 @@
       const pm = at(-76, 63, -13, 0.5), pl = G.empty(), pa = (gg, m) => G.into(pl, G.xf(gg, m)); pa(G.capsule(2.3, 15, C.red, 14, 8), M.rx(PI / 2)); pa(bev(31, 0.7, 6, 0.3, C.white), M.t(0, 1.6, -2)); pa(bev(6, 0.82, 6.14, 0.3, C.yellow), M.t(-12.6, 1.6, -2)); pa(bev(6, 0.82, 6.14, 0.3, C.yellow), M.t(12.6, 1.6, -2)); pa(bev(11, 0.5, 3.6, 0.2, C.white), M.t(0, 0.8, 8.2)); pa(bev(0.5, 5, 3.6, 0.2, C.yellow), M.t(0, 3, 8.4)); pa(G.sphere(1.6, '#bdf3ff', 10, 6), M.mul(M.t(0, 2.2, -1), M.s(1, 0.9, 1.5))); pa(G.sphere(0.9, C.yellow, 8, 6), M.t(0, 0, -10)); add('gloss', pl, pm); for (const x of [-12, 12]) { const q = M.pt(pm, x, 2, -2); line(q, [q[0] * 0.8 - 15, HI, q[2]], 0.05, C.cream, { seg: 3, cast: false }); } yield;
       // bookcase top and the skyway across the door to the bed
  add('gloss', G.tube([[-54.6, 62.6, 84.5], [-40.5, 62.6, 84.5]], 0.45, C.yellow, 8)); for (const x of [-54.6, -40.5]) { ball(x, 62.6, 84.5, 0.8, C.yellow, { seg: 8, rings: 6 }); yield; } prop('books', { n: 4 }, at(-68.6, 62, 92.4)); yield; 
-      skyFr = track([[-37.5, 62.05, 87], [-32, 61.8, 87], [-12, 55.4, 86], [20, 40.4, 84.4], [44, 28.4, 83], [52, 24.3, 83], [55, 22.4, 83], [57.2, 22.06, 83]], { color: C.violet, w: 5.2, lip: 0.8, hang: true, bank: 0 }); lights([-36, 66, 92], [78, 48, 93], 6, 18);
+      skyFr = track([[-37.5, 62.05, 87], [-32, 61.8, 87], [-12, 55.4, 86], [20, 40.4, 84.4], [44, 28.4, 83], [52, 24.3, 83], [55, 22.4, 83], [57.2, 22.06, 83]], { w: 5.2, lip: 0.8, hang: true, bank: 0 }); lights([-36, 66, 92], [78, 48, 93], 6, 18);
     })(); yield;
     layer = 'm';
     yield* (function* bookcase() {
@@ -425,7 +426,7 @@
  
       // the spiral: from the castle road, nearly twice round the candy pole, onto the high shelf
       const cx = 104, cz = -72.5, r = 11.5, pts = [[90.6, 8.02, -84], [93, 8.3, -84], [97, 9.4, -84]], n = 16; for (let i = 0; i <= n; i++) { const a = -PI / 2 + (i / n) * 3.5 * PI; pts.push([cx + r * cos(a), MC.lerp(11.6, 47, i / n), cz + r * sin(a)]);  yield; } pts.push([cx - r, 48.6, -78.5], [cx - r, 50.24, -84], [cx - r, 50.47, -88]); yield;
-      track(pts, { color: (i) => (floor(i / 3) % 2 ? C.red : C.white), line: C.yellow, lipColor: C.yellow, w: 6, bank: 2.2, lip: 0.8, layer: 'm' }); yield;
+      track(pts, { w: 6, bank: 2.2, lip: 0.8, layer: 'm' }); yield;
       const pole = G.grid(14, 40, (u, v) => { const a = u * 2 * PI, y = v * 61; return [[1.5 * cos(a), y, -1.5 * sin(a)], [cos(a), 0, -sin(a)]]; }, (x, y, z) => ((floor((atan2(z, x) / (2 * PI)) * 2 + y / 7 + 50) & 1) ? C.red : C.white)); add('gloss', pole, M.t(cx, 0, cz)); cyl(cx, 0, cz, 2.6, 1.4, C.yellow, { top: 2, seg: 18, fin: 'gloss' }); add('gloss', G.lathe([[0, 9], [2, 6.4], [6, 3], [14.6, 0], [14.4, -0.8]], (x, y, z) => ((floor((atan2(z, x) / (2 * PI)) * 16 + 32) & 1) ? C.red : C.white), 32), M.t(cx, 60, cz)); ball(cx, 70, cz, 1.6, C.yellow); yield;
       for (let y = 13.5; y < 47; y += 4.4) { const a = -PI / 2 + ((y - 11.6) / 35.4) * 3.5 * PI; line([cx, y - 1.8, cz], [cx + (r - 1.5) * cos(a), y - 0.6, cz + (r - 1.5) * sin(a)], 0.3, C.yellow, { seg: 5, fin: 'gloss' }); } yield;
       // letter blocks stacked in the corner
@@ -472,7 +473,7 @@
       prop('pillow', { color: C.sky }, at(-102.5, 14, 15, 1.3, 0.6)); yield; prop('pillow', { color: C.yellow }, at(-116, 14, -39, 1.4, 0.75)); yield; prop('plant', { h: 14 }, at(-116, 30, -38, 0, 0.8)); yield; prop('plant', { h: 14 }, at(-116.4, 30, 8, 1, 0.6)); yield; prop('mug', { color: C.pink }, at(-117, 30, -18, 2)); yield;
       for (const [z, w] of [[-47, 12], [29, 12]]) { prop('curtain', { w, h: 40, color: '#ffb0d0' }, at(-117, 39, z, PI / 2)); yield; } yield;
       // orange road: from the plaza, past the pool, up to the sill
-      track([[-19, 0.05, 61], [-30, 0.7, 62.5], [-46, 4.4, 69], [-64, 7.8, 75], [-84, 11.6, 76.2], [-101, 15.4, 75], [-112, 19, 67], [-115.2, 23, 53], [-115.4, 27.9, 37.5], [-115.4, 30.06, 29], [-115.4, 30.06, 25], [-115.4, 30.05, 21]], { color: C.orange, w: 4.4, post: (f) => (f.p[0] < -77 || f.p[0] > -57 ? null : 0) }); yield; for (const [x, y] of [[-84, 10.4], [-97, 13.4]]) { box(x - 0.5, y - 0.6, 74.5, x + 0.5, y + 0.4, 80, C.red, { fin: 'gloss' }); yield; } cbox(-41, 0, 67, 11, 1.4, 4.6, C.violet, { ry: 0.38, fin: 'gloss' }); cbox(-51, 0, 70.7, 11, 3.5, 4.6, C.teal, { ry: 0.33, fin: 'gloss' }); yield;
+      track([[-19, 0.05, 61], [-30, 0.7, 62.5], [-46, 4.4, 69], [-64, 7.8, 75], [-84, 11.6, 76.2], [-101, 15.4, 75], [-112, 19, 67], [-115.2, 23, 53], [-115.4, 27.9, 37.5], [-115.4, 30.06, 29], [-115.4, 30.06, 25], [-115.4, 30.05, 21]], { w: 4.4, post: (f) => (f.p[0] < -77 || f.p[0] > -57 ? null : 0) }); yield; for (const [x, y] of [[-84, 10.4], [-97, 13.4]]) { box(x - 0.5, y - 0.6, 74.5, x + 0.5, y + 0.4, 80, C.red, { fin: 'gloss' }); yield; } cbox(-41, 0, 67, 11, 1.4, 4.6, C.violet, { ry: 0.38, fin: 'gloss' }); cbox(-51, 0, 70.7, 11, 3.5, 4.6, C.teal, { ry: 0.33, fin: 'gloss' }); yield;
       prop('ball', { kind: 'soccer' }, at(-115.7, 0, -48)); yield; shadowDisc(-115.7, -48, 3.6);
     })();
 

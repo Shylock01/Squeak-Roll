@@ -208,6 +208,35 @@
     return g;
   }
 
+  // a wheel from the stone age (it goes with the dino suit): one chunky ring of stone with an open hole, its edges hewn off in big flat strokes, a few bold cracks. Drawn, not photographed: clean colours, no grain
+  const ROCK = 0.33, HOLE = 0.25, HEWN = (() => { const L = []; let q = 23; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; for (const s of [1, -1]) for (let i = 0; i < 9; i++) { const k = 0.6 + rnd() * 0.5, l = hypot(k, 1), d = i % 3 === 1 ? 0.085 : 0.035 + rnd() * 0.03; L.push({ s, a: ((i + 0.15 + rnd() * 0.6) / 9) * T, x: k / l, r: 1 / l, d: (k * ROCK + R - 0.03) / l - d }); } for (let i = 0; i < 12; i++) L.push({ s: 0, a: ((i + rnd() * 0.5) / 12) * T, x: (rnd() - 0.5) * 0.05, r: 1, d: R - 0.004 - rnd() * 0.012 }); return L; })();
+  const RIM = [[0, HOLE], [0.12, HOLE], [0.24, HOLE + 0.002], [0.288, HOLE + 0.014], [0.318, HOLE + 0.04], [ROCK, HOLE + 0.08], [ROCK, 0.45], [ROCK, 0.58], [ROCK, 0.65], [ROCK, 0.7], [ROCK, 0.745], [0.329, 0.785], [0.318, 0.815], [0.3, 0.836], [0.272, 0.848], [0.23, 0.85], [0.18, 0.85], [0.09, 0.85], [0, 0.85]];
+  const rockTop = (x) => (abs(x) < 0.2 ? R - 0.009 : R - 0.009 - (abs(x) - 0.2) * 0.55);
+  function* stoneWheel() { // carved in small steps: it takes longer than one picture (js/mouse.js, work)
+    const M1 = (n, c) => (MC.as ? MC.as(n, c) : c), STONE = MC.col('#8f9299'), LIGHT = MC.col('#b9bcc0'), DARK = '#6a6d77', LINE = '#4f5160', g = G.empty(), n = RIM.length - 1;
+    // the cross-section all the way round; every stroke of the chisel takes a flat slice off it. Gives [x, r, how much was taken]
+    const near = new Map(), close = (a) => { let L = near.get(a); if (!L) near.set(a, (L = HEWN.map((p) => [p, cos(a - p.a)]).filter((q) => q[1] >= 0.7))); return L; }; // the strokes that can reach this side of the wheel
+    const cut = (s, v, a, raw) => { const q = v * n, i = Math.min(n - 1, Math.floor(q)), f = q - i; let x = MC.lerp(RIM[i][0], RIM[i + 1][0], f), r = MC.lerp(RIM[i][1], RIM[i + 1][1], f), w = 0; if (r > 0.6 && !raw) for (let k = 0; k < 2; k++) for (const [p, c] of close(a)) { if (p.s && p.s !== s) continue; const o = p.x * (p.s ? x : x * s) + p.r * r * c - p.d; if (o > 0) { r -= o * p.r; if (p.s) { x -= o * p.x; w = max(w, o); } } } return [x, r, w]; };
+    for (const s of [1, -1]) {
+      const NU = 150, NV = 29, V7 = (v) => { const q = v * NV; return (q < 7 ? q : 7 + (q - 7) / 2) / n; }, hint = (p) => { const r = hypot(p[1], p[2]), k = r < HOLE + 0.06 ? -1 : r > 0.75 ? 1 : 0; return [s * max(0, abs(p[0]) - 0.2) * 7, (k * p[1]) / r, (k * p[2]) / r]; };
+      const make = (raw) => skin(NU, NV, (u, v) => { const [x, r] = cut(s, V7(v), u * T, raw); return spin(s * x, r, u); }, '#ffffff', hint), h = make(); yield; const h0 = make(true); yield;
+      // Light and colour of a hewn place melt into the rest over a hand's breadth, so its edges are soft lines. Hewn places are lighter, the hole is darker, broad soft washes lie over the rest
+      const done = new Map(); for (let i = 0; i < h.p.length; i += 3) {
+        const e = i / 3, sq = Math.floor(e / 6), j = Math.floor(sq / NU), own = j * (NU + 1) + (sq - j * NU) + [0, 1, NU + 2, 0, NU + 2, NU + 1][e % 6], old = done.get(own); if (i % 27000 === 0) yield; if (old !== undefined) { for (let k = 0; k < 3; k++) { h.n[i + k] = h.n[old * 3 + k]; h.c[e * 4 + k] = h.c[old * 4 + k]; } continue; } done.set(own, e); // every corner belongs to six triangles: worked out once
+        const x = h.p[i], y = h.p[i + 1], z = h.p[i + 2], r = hypot(y, z), a = Math.atan2(z, y), took = hypot(x - h0.p[i], y - h0.p[i + 1], z - h0.p[i + 2]); let W = Math.exp(-took * 130), L = 0; const N = [h0.n[i] * W, h0.n[i + 1] * W, h0.n[i + 2] * W];
+        if (r > 0.55) for (const p of HEWN) { if (p.s && p.s !== s) continue; const c = cos(a - p.a); if (c < 0.6) continue; const w = Math.exp(min(0, p.x * (p.s ? abs(x) : x) + p.r * r * c - p.d) * 130); W += w; if (p.s) L += w; N[0] += w * p.x * (p.s || 1); N[1] += w * p.r * cos(p.a); N[2] += w * p.r * sin(p.a); }
+        const l = hypot(...N) || 1; for (let k = 0; k < 3; k++) h.n[i + k] = N[k] / l;
+        const inner = clamp((HOLE + 0.075 - r) * 22, 0, 1) * clamp((abs(x) - 0.27) * 25, 0, 1), wash = clamp(0.5 + 1.6 * sin(y * 4.1 + x * 2 + 1) * sin(z * 3.7 - y * 1.6), 0, 1), c = r < HOLE + 0.012 ? MC.col(DARK) : MC.mix(MC.mix(STONE, '#a2a5a9', wash * 0.8), LIGHT, max(min(1, L / W), inner)); for (let k = 0; k < 3; k++) h.c[(i / 3) * 4 + k] = c[k];
+      }
+      yield; G.into(g, h);
+      const line = (L, w, m) => G.into(g, G.tube(L.map(([v, a]) => { const [x, r] = cut(s, v, a); return spin(s * (x + 0.001), r, a / T); }), (t) => w * (1 - 0.85 * t) + 0.002, M1('MATTE', m || LINE), 6)), V = (r) => { for (let i = 5; i < n; i++) if (r <= RIM[i + 1][1]) return (i + (r - RIM[i][1]) / (RIM[i + 1][1] - RIM[i][1] || 1)) / n; return 1; };
+      // two bold cracks on each side, broad at the edge and thin at the end, one of them with a branch
+      for (const [a, k] of s > 0 ? [[0.75, 1], [3.6, -1]] : [[2.0, 1], [5.1, -1]]) { line([[V(0.79), a], [V(0.7), a + 0.05 * k], [V(0.63), a + 0.02 * k], [V(0.55), a + 0.15 * k], [V(0.49), a + 0.14 * k], [V(0.42), a + 0.3 * k]], 0.021); line([[V(0.63), a + 0.02 * k], [V(0.585), a - 0.06 * k], [V(0.53), a - 0.075 * k]], 0.012); }
+      for (const [r, a, l] of [[0.6, 1.55, 0.1], [0.53, 1.72, 0.065], [0.56, 2.75, 0.09], [0.47, 4.35, 0.08], [0.6, 4.5, 0.11], [0.57, 5.95, 0.09], [0.48, 6.1, 0.06]]) G.into(g, at(ball(0.006, l / 2, 0.014, M1('MATTE', DARK), 0, 0, 0, 10, 8), M.t(s * (ROCK + 0.001), cos(a) * r, sin(a) * r), M.rx(a + 0.5)));
+    }
+    return g;
+  }
+
   MC.WARD = { skin, spin, out, face, ball, at, mirror }; // for the rooms' rewards: js/wardrobe-<room>.js
 
   // ---------- the lists shown on the customize screen ----------
@@ -239,5 +268,6 @@
     { id: 'blue', name: 'Blue cheese', look: { mat: MC.MAT ? MC.MAT.BLUE : 0 }, geom: cheese({ face: '#fdf6e2', rind: '#ece2c8', hole: null, tread: null, spots: ['#5a86ad', '#7fa9b8'], faceSpots: true, dots: false, plain: true }) },
     { id: 'brie', name: 'Brie', look: { mat: MC.MAT ? MC.MAT.BRIE : 0 }, geom: cheese({ face: '#ffeeb0', rind: '#fffaf0', hole: null, tread: null, spots: ['#efdfbd', '#f3e6cb'], dots: false }) },
     { id: 'cap', name: 'Bottle cap', geom: bottleCap, half: 0.24, look: { ...metal, metal: 0.25, mat: MC.MAT ? MC.MAT.TIN : 0 }, top: capTop }, { id: 'skate', name: 'Skateboard wheel', geom: skateWheel, look: { mat: MC.MAT ? MC.MAT.MATTE : 0 }, top: skateTop }, { id: 'quarter', name: 'Quarter', geom: quarter, half: 0.2, look: { ...metal, mat: MC.MAT ? MC.MAT.COIN : 0 }, top: coinTop },
+    { id: 'stone', name: 'Stone wheel', geom: stoneWheel, half: ROCK, look: { gloss: 0.15, shine: 20, rim: 0.2, mat: MC.MAT ? MC.MAT.ROCK : 0 }, top: rockTop },
   ];
 })();

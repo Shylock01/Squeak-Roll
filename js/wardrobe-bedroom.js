@@ -1,4 +1,4 @@
-// wardrobe-bedroom.js: the reward for all 25 crumbs of The Big Bedroom: a toy soldier's hat and a red toy drum to roll on.
+// wardrobe-bedroom.js: the reward for all 25 crumbs of Boy's Bedroom: a toy soldier's hat and a red toy drum to roll on.
 // Every room has such a pair, one accessory and one wheel that belong together: `unlock: '<room id>'` keeps them locked (a black silhouette on the
 // customize screen) until every crumb of that room is found. main.js and ui.js do the rest.
 (function () {

@@ -97,6 +97,14 @@
   const cream = (x, y, z) => { x = abs(x); const edge = 0.168 + 0.05 * smooth((x - 0.035) / 0.07) - 0.075 * smooth((x - 0.13) / 0.12) - 0.34 * max(0, z + 0.17); return smooth((edge - y) / 0.022 + 0.5) * smooth((0.075 - z) / 0.05); };
   const EYE_Y = 0.292, EYE_X = 0.112, EYE_Z = facePt(EYE_X, EYE_Y)[2], eyeAt = (sd) => M.mul(M.t(sd * EYE_X, 0, EYE_Z - 0.008), M.ry(-sd * 0.36), M.rx(0.1));
   const LIP = [[0, 0.127], [0.022, 0.111], [0.05, 0.107], [0.08, 0.117], [0.104, 0.139], [0.112, 0.153]]; // half of his double lip; the smile is drawn along it and the open mouth hangs from it
+  // His head and ears always have the same shape, only the hair changes colour. So each is made once, in black hair, and then only dyed: what is hair is known by its material,
+  // and how much of it is hair by how little cream is in it. That takes a tenth of the time of making it again
+  const molds = new Map();
+  function dyed(name, make, all) { // all: every bit of it has the colour of the hair
+    if (!MC.as) return make(); const key = `${name} ${fine}`, H = furry('#000000'), CR = MC.col(C.cream)[0]; let m = molds.get(key);
+    if (!m) { const was = C.fur; C.fur = H; try { m = make(); } finally { C.fur = was; } molds.set(key, m); }
+    const c = m.c.slice(), f = MC.col(C.fur); for (let i = 0; i < c.length; i += 4) if (all) { c[i] = f[0]; c[i + 1] = f[1]; c[i + 2] = f[2]; } else if (c[i + 3] === H[3] || c[i + 3] === -MC.MAT.FURS) { /* long and short hair */ const w = 1 - c[i] / CR; if (w > 0) { c[i] += w * f[0]; c[i + 1] += w * f[1]; c[i + 2] += w * f[2]; } } return { p: m.p, n: m.n, c };
+  }
   function headGeom(tuft) {
     const g = trim(G.grid(res(72), res(52), (u, v) => { const b = PI * v ** 1.18, a = u * T, d = [sin(b) * cos(a), sin(b) * sin(a), -cos(b)], p = cast(HC, d); return [p, slope(p)]; }, (x, y, z) => { const c = MC.mix(C.fur, furry(C.cream), cream(x, y, z)); return [c[0], c[1], c[2], MC.col(C.fur)[3] || 0]; }), (x, y, z) => z < -0.04 && (hypot((abs(x) - EYE_X) / 0.12, (y - EYE_Y) / 0.15) < 1 || (abs(x) < 0.24 && y < 0.25)));
     const N = facePt(0, 0.19); G.into(g, ball(0.046, 0.039, 0.037, C.nose, 0, 0.199, N[2] - 0.01, 18, 14)); G.into(g, ball(0.016, 0.009, 0.007, glow(C.white, 0.9), -0.013, 0.22, N[2] - 0.039, 8, 6));
@@ -215,24 +223,40 @@
   const SIT_X = 1.16, KICK = -1.2, PUSH_YAW = PI / 2, SIT_YAW = 2.45;
 
   MC.createMouse = function (R0, look0, lite) { // lite: also keep a lighter body for when he is small in the picture
-    const look = { fur: 'rolliko', acc: 'star', wheel: 'cheddar', ...look0 }, wheels = {}, pick = (list, id) => list.find((q) => q.id === id) || list[0];
+    const look = { fur: 'rolliko', acc: 'star', wheel: 'cheddar', ...look0 }, pick = (list, id) => list.find((q) => q.id === id) || list[0];
     let acc, wh, whirl = 0, far = false;
     const A = { ...parts(R0) }, soft = makeSoft(R0), tb = soft.tubes, opt = {};
     const O = (k, o) => (opt[k] = o);
     O('wheel', { gloss: 0.45, shine: 50, rim: 0.3 }); O('fur', { gloss: 0.12, shine: 18, rim: 0.55, fur: MC.MAT ? { mat: MC.MAT.FUR, len: 0.011, n: 5 } : null }); O('skin', { gloss: 0.3, shine: 40, rim: 0.4 });
     O('eye', { gloss: 0.9, shine: 90, rim: 0.1, cast: false }); O('eyes', { gloss: 0.42, shine: 60, rim: 0, cast: false, alpha: 0.999, iris: [0, 0, 1, 1], lid: [0, 1, 0, 0] }); O('star', { gloss: 0.4, shine: 30, rim: 0.3 }); O('bubble', { gloss: 1, shine: 120, rim: 1, alpha: 0.24, cast: false, noShadow: true });
-    // change hair colour, accessory or wheel: { fur, acc, wheel }
-    function setLook(n) {
-      const was = { ...look, on: !!A.torso }; Object.assign(look, n); const shade = (g) => { if (g && look.dark) for (let i = 0; i < g.c.length; i += 4) { g.c[i] = 0.035; g.c[i + 1] = 0.028; g.c[i + 2] = 0.05; g.c[i + 3] = 0; } return g; }; // dark: only its shape shows (not won yet)
-      const f = pick(MC.FURS, look.fur), swap = (k, g) => { if (A[k]) R0.free(A[k]); A[k] = g ? R0.mesh(g) : null; }, both = (k, f) => { swap(k, f()); if (lite) { fine = 0.62; try { swap(k + 'Lo', f()); } finally { fine = 1; } } };
-      acc = pick(MC.ACCESSORIES, look.acc); wh = pick(MC.WHEELS, look.wheel); C.fur = MC.as ? MC.as('FUR', f.fur) : f.fur; C.furDark = MC.as ? MC.as('FUR', f.dark) : f.dark;
-      const dressed = !was.on || was.acc !== look.acc || !was.dark !== !look.dark, black = (f) => (f && look.dark ? (t) => (f(t) ? '#090710' : 0) : f), wool = (f) => (f && !look.dark ? (t) => { const c = f(t); return c ? TAILOR.cloth(c) : 0; } : black(f)); C.sleeve = wool(acc.sleeve); C.leg = wool(acc.leg); // an outfit is a hat and a body piece
-      if (!was.on || was.fur !== look.fur || dressed) { both('torso', () => torsoGeom(acc, shade)); soft.paint(); }
-      if (!was.on || was.fur !== look.fur || was.acc !== look.acc) both('head', () => headGeom(acc.tuft));
-      if (!was.on || was.fur !== look.fur) { both('ear', earGeom); swap('eyes', eyeGeom()); }
-      if (dressed || was.fur !== look.fur) { swap('hat', acc.geom && shade(acc.geom(TAILOR))); swap('spin', acc.spin && shade(acc.spin())); }
-      const wk = wh.id + (look.dark ? ' dark' : ''); A.wheel = wheels[wk] || (wheels[wk] = R0.mesh(shade(wh.geom()))); O('wheel', { gloss: 0.45, shine: 50, rim: 0.3, mat: MC.MAT ? MC.MAT.CHEESE : 0, ...wh.look }); s.lg.fresh = s.rg.fresh = true;
-      if (was.on && was.acc !== look.acc) { idler.go = MOVES.proud; idler.last = 'proud'; idler.T = 0; }
+    // ---- his look: { fur, acc, wheel }. Every piece is kept for a while, so that going back to something is free ----
+    const kept = new Map(), KEEP = 34, whole = (g) => { while (g.next) { const n = g.next(); if (n.done) g = n.value; } return g; }; // a shape that takes long may be a function* with pauses (the stone wheel)
+     let on = {}, job = null; // on: what he really wears; job: what is being made for him
+    const shade = (g) => { if (g && look.dark) for (let i = 0; i < g.c.length; i += 4) { g.c[i] = 0.035; g.c[i + 1] = 0.028; g.c[i + 2] = 0.05; g.c[i + 3] = 0; } return g; }; // dark: only its shape shows (not won yet)
+    const dye = () => { // the colours the pieces are made in
+      const a = pick(MC.ACCESSORIES, look.acc), f = pick(MC.FURS, look.fur), black = (f) => (f && look.dark ? (t) => (f(t) ? '#090710' : 0) : f), wool = (f) => (f && !look.dark ? (t) => { const c = f(t); return c ? TAILOR.cloth(c) : 0; } : black(f));
+      C.fur = MC.as ? MC.as('FUR', f.fur) : f.fur; C.furDark = MC.as ? MC.as('FUR', f.dark) : f.dark; C.sleeve = wool(a.sleeve); C.leg = wool(a.leg); // an outfit is a hat and a body piece
+    };
+    const pieces = () => { // [where it goes, its name, how it is made]
+      const a = pick(MC.ACCESSORIES, look.acc), w = pick(MC.WHEELS, look.wheel), f = pick(MC.FURS, look.fur).id, d = look.dark ? ' dark' : '', L = [], both = (k, key, make) => { L.push([k, `${k} ${key}`, make]); if (lite) L.push([k + 'Lo', `${k}Lo ${key}`, () => { fine = 0.62; try { return make(); } finally { fine = 1; } }]); };
+      both('torso', `${f} ${a.id}${d}`, () => torsoGeom(a, shade)); both('head', `${f} ${a.tuft ? 1 : 0}`, () => dyed('head' + (a.tuft ? 1 : 0), () => headGeom(a.tuft))); both('ear', f, () => dyed('ear', earGeom)); L.push(['eyes', 'eyes ' + f, () => dyed('eyes', eyeGeom, true)]);
+      if (a.geom) L.push(['hat', `hat ${a.id}${d}`, () => shade(a.geom(TAILOR))]); if (a.spin) L.push(['spin', `spin ${a.id}${d}`, () => shade(a.spin())]); L.push(['wheel', `wheel ${w.id}${d}`, function* () { const g = w.geom(); return shade(g.next ? yield* g : g); }]); return L;
+    };
+    // all at once
+    function setLook(n) { Object.assign(look, n); job = null; wearIt(); }
+    // little by little, a piece at a time, while he still wears the old things: call work() every frame, then() comes when he has it on
+    function change(n, then) { Object.assign(look, n); job = { then, list: pieces().filter((q) => !kept.has(q[1])) }; }
+    function work(ms = 4) {
+      if (!job) return false; const t0 = performance.now(), L = job.list; dye();
+      while (L.length) { const q = L[0]; if (!q[3]) { const g = q[4] || q[2](); if (g.next) { q[4] = g; const n = g.next(); if (n.done) q[3] = n.value; } else q[3] = g; } else { kept.set(q[1], R0.mesh(q[3])); L.shift(); } if (performance.now() - t0 > ms) return true; }
+      const { then } = job; job = null; wearIt(); then && then(); return false;
+    }
+    function wearIt() {
+      dye(); for (const k of ['hat', 'spin']) A[k] = null; for (const [k, key, make] of pieces()) { const m = kept.get(key) || R0.mesh(whole(make())); kept.delete(key); kept.set(key, m); A[k] = m; } // the newest stand last
+      for (const [key, m] of kept) { if (kept.size <= KEEP) break; if (!Object.values(A).includes(m)) { R0.free(m); kept.delete(key); } }
+      acc = pick(MC.ACCESSORIES, look.acc); wh = pick(MC.WHEELS, look.wheel); if (on.fur !== look.fur || on.acc !== look.acc || !on.dark !== !look.dark) soft.paint();
+      O('wheel', { gloss: 0.45, shine: 50, rim: 0.3, mat: MC.MAT ? MC.MAT.CHEESE : 0, ...wh.look }); s.lg.fresh = s.rg.fresh = true;
+      if (on.acc && on.acc !== look.acc) { idler.go = MOVES.proud; idler.last = 'proud'; idler.T = 0; } on = { ...look };
     }
     O('hat', { gloss: 0.18, shine: 24, rim: 0.4, mat: MC.MAT ? MC.MAT.FELT : 0 });
     let P = { ...REST }, F = { ...REST }, prev = null, lastX = 0, lastZ = 0, mid = null, count = 0, tris = 0;
@@ -643,6 +667,6 @@
     const P0 = { ...REST }, LIMB = ['bx', 'by', 'bz', 'tp', 'tr', 'ty', 'sy', 'hy', 'hp', 'hr', 'hdy', 'hdz', 'ear', 'ears', 'lhx', 'lhy', 'lhz', 'rhx', 'rhy', 'rhz', 'lfx', 'lfy', 'lfz', 'lfp', 'lfr', 'lft', 'rfx', 'rfy', 'rfz', 'rfp', 'rfr', 'rft', 'splay', 'wsq', 'mouth', 'tail'];
     const blendLimbs = (p, k) => { k = smooth(k); for (const n of LIMB) p[n] = lerp(F[n], p[n], k); };
 
-    return { draw, setLook, look, head: (st) => mid ? mid.slice() : [st.x, st.y + TOP + 0.5, st.z], stats: () => ({ draws: count, tris }), pose: () => P, gaze: (x, y) => { fixed = [x, y]; }, mood: (n) => { if (n !== mood) { mood = n; if (n) idler.wait = Math.min(idler.wait, 0.7); } }, arms: () => { const q = dbg; dbg = []; return q; }, act: (n) => { if (n.jump !== undefined) s.jump = n.jump; if (n.cheer !== undefined) s.cheer = n.cheer; if (n.blink) s.blink = -0.08; if (MOVES[n]) { idler.go = MOVES[n]; idler.last = n; idler.T = 0; idler.d = 1; } return Object.keys(MOVES); } };
+    return { draw, setLook, change, work, look, head: (st) => mid ? mid.slice() : [st.x, st.y + TOP + 0.5, st.z], stats: () => ({ draws: count, tris }), pose: () => P, gaze: (x, y) => { fixed = [x, y]; }, mood: (n) => { if (n !== mood) { mood = n; if (n) idler.wait = Math.min(idler.wait, 0.7); } }, arms: () => { const q = dbg; dbg = []; return q; }, act: (n) => { if (n.jump !== undefined) s.jump = n.jump; if (n.cheer !== undefined) s.cheer = n.cheer; if (n.blink) s.blink = -0.08; if (MOVES[n]) { idler.go = MOVES[n]; idler.last = n; idler.T = 0; idler.d = 1; } return Object.keys(MOVES); } };
   };
 })();

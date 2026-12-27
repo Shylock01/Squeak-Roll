@@ -67,6 +67,12 @@
 
   // ================= buttons: last one standing =================
   // { t: 'buttons', layers: [41, 31, 21], rivals: 3, hold: 0.95 }  R: size of a button
+  const BUTTON = { gloss: 0.5, shine: 45, rim: 0.3, flashColor: [1, 0.35, 0.45] };
+  // the shape: a flat top, a soft edge, a side, a bottom; 44 corners round, 352 triangles
+  function disc() { const N = 44, g = { p: [], n: [], c: [] }, L = [[0, 0.02, 0, 1], [2.02, 0.02, 0, 1], [2.2, -0.05, 0.7, 0.714], [2.28, -0.21, 1, 0], [2.2, -0.52, 0.8, -0.6], [0, -0.58, 0, -1]], at = (k, i) => { const [r, y, a, b] = L[k], w = (i / N) * PI * 2, s = sin(w), c = cos(w); g.p.push(r * s, y, r * c); g.n.push(a * s, b, a * c); g.c.push(1, 1, 1, 0); }; for (let k = 0; k < L.length - 1; k++) for (let i = 0; i < N; i++) { if (L[k][0]) { at(k, i); at(k + 1, i); at(k, i + 1); } if (L[k + 1][0]) { at(k, i + 1); at(k + 1, i); at(k + 1, i + 1); } } return g; }
+  // its face: how deep and how dark at every point
+  const step3 = (a, b, x) => { const q = min(1, max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+  function face(x, z) { const r = hypot(x, z), hole = step3(0.29, 0.2, hypot(Math.abs(x) - 0.44, Math.abs(z) - 0.44)), dish = step3(1.6, 1.42, r), cord = max(0, 1 - ((r - 1.66) / 0.13) ** 2); return [0.05 + 0.15 * dish + 0.03 * dish * (1 - r / 1.5) + 0.035 * step3(1.97, 1.8, r) * (1 - dish) - 0.075 * Math.sqrt(cord) * (r < 1.79 ? 1 : 0) + 0.24 * hole, min(1, 0.8 * hole + 0.1 * step3(0.42, 0.29, hypot(Math.abs(x) - 0.44, Math.abs(z) - 0.44)) + 0.17 * max(0, 1 - Math.abs(r - 1.46) / 0.16) + 0.14 * max(0, 1 - Math.abs(r - 1.82) / 0.09))]; }
   MC.HAZARDS.buttons = (H, o, course) => {
     const [cx, , cz] = course.map.party.at, LY = o.layers, R0 = 2.5, DX = Math.sqrt(3) * R0, DZ = 1.5 * R0, rad = o.r ?? 15.5, tiles = [], by = new Map(), hold = o.hold ?? 0.95, key = (l, q, r) => l * 10000 + (q + 50) * 100 + r + 50; let B = [], rnd = MC.rng(9), over = false;
     LY.forEach((y, l) => { for (let r = -6; r <= 6; r++) for (let q = -8; q <= 8; q++) { const x = (q + (r & 1) * 0.5) * DX, z = r * DZ; if (hypot(x, z) > rad) continue; const T = { l, q, r, x: cx + x, z: cz + z, y, at: null, c: (q * 2 + r + 40) % 4 }; tiles.push(T); by.set(key(l, q, r), T); } });
@@ -85,8 +91,11 @@
         const alive = B.filter((b) => !b.out).length; sim.tag = [[`${alive + 1} left`, '', 1]];
         if ((st.phase === 'fall' || (st.y < LY[LY.length - 1] - 1.2 && st.phase === 'ride')) && !sim.lost) { over = true; sim.fail('No button left under you!', { place: alive + 1 }); } else if (!alive) { for (const T of tiles) if (!gone(T, t) || T.l === LY.length - 1) T.at = null; /* he has won: nothing drops any more, and he lands on whatever is there */ if (!st.air && /ride|walk/.test(st.phase)) { over = true; const k = max(0, LY.findIndex((y) => st.y > y - 1)); sim.note = ['You never left the top floor!', 'Won on the middle floor. Stay on top for gold!', 'Won on the last floor. Stay higher for a better medal!'][k]; sim.win(k); } }
       },
-      draw(R, t) { const { M, G } = MC, C = ['#ffb3cf', '#fff6ee', '#8fdcc6', '#f283ad'], e = R.cam.eye, now = H.t, st = course.who; for (const T of tiles) { const a = T.at === null ? -1 : now - T.at, f = a > hold ? a - hold : 0; if (f > 1.1) continue; if (st && LY[T.l] > st.y + 6) continue; const sh = a >= 0 && !f ? 0.09 * sin(now * 46 + T.q) * min(1, a * 2) : 0, y = T.y - 16 * f * f, near2 = hypot(T.x - e[0], T.z - e[2], T.y - e[1]) < 34;
-          R.draw(H.model(R, 'button' + T.c, () => { const c = C[T.c], g = G.lathe([[0.01, -0.12], [1.55, -0.12], [1.72, 0], [2.18, 0.02], [2.28, -0.14], [2.2, -0.55], [0.01, -0.6]], c, 28); for (let i = 0; i < 4; i++) G.into(g, G.xf(G.cyl(0.24, 0.24, 0.06, MC.mix(c, '#7a2650', 0.45), 12), M.t(cos(PI / 4 + i * PI / 2) * 0.62, -0.1, sin(PI / 4 + i * PI / 2) * 0.62))); G.into(g, G.xf(G.torus(1.63, 0.1, MC.mix(c, '#7a2650', 0.16), 30, 6), M.t(0, -0.04, 0))); return g; }), M.mul(M.t(T.x + sh, y, T.z), M.rx(f * 1.4), M.rz(sh * 0.5)), { gloss: 0.5, shine: 45, rim: 0.3, cast: near2, flash: a >= 0 ? 0.32 * min(1, a / hold) : 0, flashColor: [1, 0.35, 0.45], alpha: f ? max(0, 1 - f) : 1 }); }
+      // All buttons are one draw: a plain round shape, and everything on its face (dish, cord, four holes) is a relief picture
+      draw(R, t) { const e = R.cam.eye, now = H.t, st = course.who, m = H.crowd(R, 'buttons', () => [disc(), R.relief(2.1, face)]); if (!m.cols) m.cols = ['#ffb3cf', '#fff6ee', '#8fdcc6', '#f283ad'].map((q) => { const g = { p: [0, 0, 0], n: [0, 1, 0], c: [...MC.col(q).slice(0, 3), 0] }; return (MC.recolor ? MC.recolor(g) : g).c; });
+        for (const T of tiles) { const a = T.at === null ? -1 : now - T.at, f = a > hold ? a - hold : 0; if (f > 1.1) continue; if (st && LY[T.l] > st.y + 6) continue; const sh = a >= 0 && !f ? 0.09 * sin(now * 46 + T.q) * min(1, a * 2) : 0, c = m.cols[T.c], u = f * 0.7, w = sh * 0.25;
+          m.put(T.x + sh, T.y - 16 * f * f, T.z, 1, sin(u) * cos(w), -sin(u) * sin(w), cos(u) * sin(w), a >= 0 ? 0.32 * min(1, a / hold) : 0, c[0], c[1], c[2], f ? max(0, 1 - f) : 1, hypot(T.x - e[0], T.z - e[2], T.y - e[1]) < 34); }
+        R.draw(m, null, BUTTON);
         for (const b of B) if (!b.out) toy(R, H, b.x, b.y, b.z, b.h, b.i, t, 0.62, b.k < 1 ? -0.3 * cos(b.k * PI) : 0); } };
   };
   // on foot: from button to button, a jump when the one next to him is no good

@@ -1,4 +1,4 @@
-// songs-bedroom.js: the music of The Big Bedroom. 'bedroom' is the room's own song (race map quietly, all races with the whole band, Free Roam without the tune, only soft bass and a few notes: `calm`);
+// songs-bedroom.js: the music of Boy's Bedroom. 'bedroom' is the room's own song (race map quietly, all races with the whole band, Free Roam without the tune, only soft bass and a few notes: `calm`);
 // each of the four key races has a song of its own under its level id. How a song is written: the top of js/band.js.
 (function () {
   const { song } = globalThis.MC;

@@ -95,7 +95,7 @@
       if (!st.air) {
         const up = dx * Nx + dy * Ny + dz * Nz;
         if (steep) { if (Ny < 0.7 && up > 0.64) return; }
-        else if (dy > 0) { if (col.kind[i] === 'bounce' || dy >= 0.64 || dy >= Ny - 0.02 || up > 0.64) return; }
+        else if (dy > 0) { if (kindOf(col.kind[i]) === 'bounce' || dy >= 0.64 || dy >= Ny - 0.02 || up > 0.64) return; }
         else if (up < -0.8) { if (isHead) duck = true; return; }
         ex = dx - Nx * up; ey = dy - Ny * up; ez = dz - Nz * up; // stay on the surface he is on
         let l = Math.sqrt(ex * ex + ey * ey + ez * ez);
@@ -484,7 +484,7 @@
       for (let i = 0; i < 2; i++) { pushX = pushZ = 0; bonk = false; col.near(px, Y + 0.84, pz, F.body, onWall); col.near(px, Y + 1.15, pz, F.body, onWall); if (bonk && st.vy > 0) st.vy = 0; if (!pushX && !pushZ) break; px += pushX; pz += pushZ; const l = Math.hypot(pushX, pushZ), nx = pushX / l, nz = pushZ / l, into = runX * nx + runZ * nz; if (into < 0) { runX -= nx * into; runZ -= nz * into; } }
       if (st.vy > 0 && col.ceiling(px, pz, Y + 0.4) < Y + F.tall) st.vy = 0;
       const g = footGround(Math.max(old, Y) + F.step), steep = g.ny < 0.6; footKind = g.kind;
-      if (st.air) { if (st.vy <= 0 && Y <= g.y + 0.02) { const hit = -st.vy; Y = g.y; if (g.kind === 'bounce' && hit > 2) { st.vy = F.bounce; peak = Y; cap = Y + 3; emit('bounce', { power: 0.4, impact: hit }); } else if (peak - Y > Q.far) { st.air = false; st.vy = runX = runZ = st.speed = 0; st.landT = 0; st.can = null; peak = Y; cap = 1e9; doom = false; setPhase('stun', 1.5); emit('land', { impact: 6 }); emit('stun'); return; } else { st.air = false; st.vy = 0; st.landT = 0; if (hit > 5) emit('land', { impact: Math.min(6, hit * 0.3) }); } } }
+      if (st.air) { if (st.vy <= 0 && Y <= g.y + 0.02) { const hit = -st.vy; Y = g.y; if (kindOf(g.kind) === 'bounce' && hit > 2) { st.vy = F.bounce; peak = Y; cap = Y + 3; emit('bounce', { power: 0.4, impact: hit }); } else if (peak - Y > Q.far) { st.air = false; st.vy = runX = runZ = st.speed = 0; st.landT = 0; st.can = null; peak = Y; cap = 1e9; doom = false; setPhase('stun', 1.5); emit('land', { impact: 6 }); emit('stun'); return; } else { st.air = false; st.vy = 0; st.landT = 0; if (hit > 5) emit('land', { impact: Math.min(6, hit * 0.3) }); } } }
       else if (Y - g.y < 0.4 && !steep) { Y = lerp(Y, g.y, ease(40, dt)); if (g.y > Y) Y = Math.max(Y, g.y - 0.25); }
       else if (steep && Y - g.y < 0.4) { Y = g.y; px += g.nx * 6 * dt; pz += g.nz * 6 * dt; }
       else { st.air = true; st.airT = 0; st.vy = 0; }
@@ -544,7 +544,7 @@
     function gather() {
       const q = grid.get(cell(px, pz)); if (!q) return; const x = px + st.nx * 1.5, y = st.y + st.ny * (st.rest ? 0.9 : 1.5), z = pz + st.nz * 1.5;
       for (let j = 0; j < q.length; j++) {
-        const c = crumbs[q[j]], dx = c.x - x, dy = c.y - y, dz = c.z - z; if (dx * dx + dy * dy + dz * dz > Q.crumbR * Q.crumbR || collected.has(c.id)) continue;
+        const c = crumbs[q[j]], dx = c.x - x, dy = c.y - y, dz = c.z - z; if (dx * dx + dy * dy + dz * dz > Q.crumbR * Q.crumbR || c.hidden || collected.has(c.id)) continue;
         collected.add(c.id); st.got++; let left = 0; for (const e of crumbs) if (!collected.has(e.id)) left++; emit('crumb', { i: q[j], id: c.id, left });
       }
     }

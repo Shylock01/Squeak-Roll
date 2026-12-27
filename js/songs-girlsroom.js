@@ -1,5 +1,5 @@
-// songs-girlsroom.js: the music of the Girl's Bedroom, written anew in 1.8.3 ("more dainty and girly", nothing like the Big Bedroom). A jewellery box, not a toy band: music box, celesta, harp,
-// plucked strings, a flute and soft violins. No ukulele, marimba, kalimba, brass, slap bass, whistle or drum kit: those belong to the Big Bedroom. And nothing without a pitch at all (1.8.7): no snaps, shakers, triangle or drums. In music this bare they are heard as static. Every song has a tune instrument of its own (his idea): music box with celesta, crystal glasses, toy piano, celesta, flute, spinet. Waltzes where he strolls and flies, light tiptoe steps elsewhere.
+// songs-girlsroom.js: the music of the Girl's Bedroom, written anew in 1.8.3 ("more dainty and girly", nothing like the Boy's Bedroom). A jewellery box, not a toy band: music box, celesta, harp,
+// plucked strings, a flute and soft violins. No ukulele, marimba, kalimba, brass, slap bass, whistle or drum kit: those belong to the Boy's Bedroom. And nothing without a pitch at all (1.8.7): no snaps, shakers, triangle or drums. In music this bare they are heard as static. Every song has a tune instrument of its own (his idea): music box with celesta, crystal glasses, toy piano, celesta, flute, spinet. Waltzes where he strolls and flies, light tiptoe steps elsewhere.
 // 'girlsroom' is the room's own song (race map quietly, the six main races with everybody, Free Roam without the tune, only soft bass and a few notes: `calm`), and each key race has a song of its own under its level id. How a song is written: the top of js/band.js.
 (function () {
   const { song } = globalThis.MC;
@@ -26,6 +26,18 @@
         lead: 'c6 - eb6 - g6 -|f6 - d6 - b5 -|c6 - g5 - eb5 -|ab5 - c6 - f6 -|d6 - f6 - ab6 -|g6 - eb6 - bb5 -|c6 - eb6 - ab5 -|g5 - b5 - d6 -|g6 - f6 - eb6 -|d6 - b5 - g5 -|eb6 - d6 - c6 -|c6 - ab5 - f5 -|f5 - bb5 - d6 -|eb6 - bb5 - g5 -|ab5 - c6 - eb6 -|d6 - f6 - bb5 -' },
     },
     form: 'I A A2 B C A2 B A2', loop: 1,
+  });
+
+  // "Inside the Music Box": what plays in the little room behind the night door. The box alone, slowly, a lullaby in E flat, with a harp far behind it
+  song('girlsroom-box', {
+    beats: 3, bpm: 104, vol: 0.85, low8: 9, compAt: 60, arpAt: 63, padAt: 58,
+    mix: { lead: [0.6, 0, 0.26, 0.08], harm: [0.36, 0.25, 0.24, 0], bass: [0.4, 0, 0.1, 0], arp: [0.4, -0.3, 0.22, 0], pad: [0.4, 0, 0.26, 0] },
+    by: { lead: 'box', harm: 'cel', bass: 'cello', arp: 'harp', pad: 'silk' },
+    sections: {
+      A: { ch: 'Eb|Ab|Eb|Bb7|Eb|Ab|Bb7|Eb', bass: 'lull', arp: 'drops', lead: 'g5 - - - bb5 -|c6 - - - ab5 -|bb5 - g5 - eb5 -|f5 - - - - -|g5 - - - bb5 -|eb6 - c6 - ab5 -|bb5 - f5 - ab5 -|g5 - - - - -' },
+      B: { ch: 'Cm|Gm|Ab|Eb|Fm7|Bb7|Eb|Eb', bass: 'lull', arp: 'drops', pad: true, lead: 'eb6 - - - g6 -|d6 - - - bb5 -|c6 - eb6 - ab5 -|bb5 - - - g5 -|ab5 - c6 - eb6 -|d6 - bb5 - f5 -|g5 - - - - -|. . . . . .' },
+    },
+    form: 'A B', loop: 0,
   });
 
   // Polish Party: "Sugar Pop". A toy piano and a music box chatter like friends doing their nails, plucked strings, a harp for a guitar; F and C

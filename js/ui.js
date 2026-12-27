@@ -184,20 +184,29 @@
         b.type = 'button'; b.q = q; b.cv = cv; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', q.name);
         if (q.unlock) b.append(b.lock = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [svg('path', { d: 'M7.500 11V8a4.500 4.500 0 0 1 9 0v3', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.600 }), svg('rect', { x: 5, y: 10.500, width: 14, height: 10, rx: 2.600, fill: 'currentColor' })]));
         b.addEventListener('click', () => {
-          if (performance.now() < quiet) return; if (shut(q)) { call('onSoon'); /* denied: it only shakes */ b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
+          if (performance.now() < quiet || dragged) return; if (shut(q)) { call('onSoon'); /* denied: it only shakes */ b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
           call('onDress', k, q.id); wear();
         }); g.append(b); return b;
       });
     }
+    // two rows show; dragging brings the others (a finger scrolls by itself, a mouse is helped here). The bar at the side says that there is more
+    const thumb = el('i'), bar = el('div', 'rackbar', thumb), slid = () => { const g = racks[tab], all = g.scrollHeight, see = g.clientHeight; bar.style.display = all - see > 4 ? '' : 'none'; thumb.style.height = `${(100 * see) / all}%`; thumb.style.top = `${(100 * g.scrollTop) / all}%`; };
+    const rackBox = el('div', 'rackbox', [...Object.values(racks), bar]); let dragged = false, drag = null;
+    for (const g of Object.values(racks)) { g.addEventListener('scroll', slid, { passive: true }); g.addEventListener('pointerdown', (e) => { dragged = false; if (e.pointerType === 'mouse' && !e.button) drag = { g, y: e.clientY, from: g.scrollTop }; }, true); }
+    addEventListener('pointermove', (e) => { if (!drag) return; const d = e.clientY - drag.y; if (!dragged && Math.abs(d) < 6) return; dragged = true; drag.g.classList.add('drag'); drag.g.scrollTop = drag.from - d; }, true);
+    for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (!drag) return; const { g } = drag, top = g.scrollTop; drag = null; if (!dragged) return; const step = rowStep(g); g.scrollTo({ top: Math.round(top / step) * step, behavior: 'smooth' }); setTimeout(() => { g.classList.remove('drag'); dragged = false; }, 320); }, true);
+    const rowStep = (g) => { const y0 = g.items[0].offsetTop, b = g.items.find((q) => q.offsetTop > y0 + 4); return b ? b.offsetTop - y0 : 1; };
+    const toWorn = () => { const g = racks[tab], b = g.items.find((q) => q.q.id === look[tab]); if (b && g.clientHeight) g.scrollTop = Math.max(0, b.offsetTop - g.items[0].offsetTop - rowStep(g)); slid(); }; // what he wears is in sight when a tab opens
+    if (globalThis.ResizeObserver) new ResizeObserver(slid).observe(rackBox);
     const doneBtn = btn('big green', label('Done'), () => { call('onMenu'); });
-    const customEl = el('section', 'screen custom', [el('h2', 'puffy', 'Customize'), shield(el('div', 'sheet closet', [tabRow, ...Object.values(racks), worn, doneBtn]))]);
+    const customEl = el('section', 'screen custom', [el('h2', 'puffy', 'Customize'), shield(el('div', 'sheet closet', [tabRow, rackBox, worn, doneBtn]))]);
     const drawn = {};
     function wear() {
       for (const [k] of RACK) { tabs[k].setAttribute('aria-selected', k === tab); racks[k].hidden = k !== tab; for (const b of racks[k].items) { const on = b.q.id === look[k], w = shut(b.q); b.setAttribute('aria-checked', on); if (b.lock) { b.classList.toggle('shut', !!w); b.lock.style.display = w ? '' : 'none'; b.setAttribute('aria-disabled', !!w); b.setAttribute('aria-label', w ? `Locked. Find all ${w.of} crumbs in ${w.room}` : b.q.name); } if (on && k === tab) worn.textContent = b.q.name; } }
       const key = (tab === 'acc' ? look.fur : 'x') + racks[tab].items.map((b) => (shut(b.q) ? 1 : 0)).join(''); // hats are modelled on a mouse of the chosen colour
       if (drawn[tab] !== key) { drawn[tab] = key; for (const b of racks[tab].items) call('onSnap', tab, b.q.id, b.cv, !!shut(b.q)); }
     }
-    function openTab(k) { tab = k; call('onCustom', k); wear(); }
+    function openTab(k) { tab = k; call('onCustom', k); wear(); toWorn(); }
 
     // ---- how to play ----
     const MOVES = [
@@ -384,6 +393,7 @@
       setFull(on) { fullBtn.firstChild.firstChild.setAttribute('href', on ? '#i-unfull' : '#i-full'); fullBtn.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); },
       tally(got, of, hop) { tallyN.textContent = String(got); tallyOf.textContent = `/ ${of}`; if (hop) { tally.classList.remove('hop'); void tally.offsetWidth; tally.classList.add('hop'); } },
       place(name, done) { placeEl.textContent = name; if (done) { const s = svg('svg', { class: 'tick', viewBox: '0 0 32 32', role: 'img', 'aria-label': 'all crumbs found' }); s.innerHTML = '<circle cx="16" cy="16" r="13.500" fill="#22c65e" stroke="#2a1746" stroke-width="3"/><path d="M10 16.600 14.300 20.800 22.200 12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'; placeEl.append(s); } placeEl.classList.remove('on'); void placeEl.offsetWidth; placeEl.classList.add('on'); },
+      blink() { const b = el('div', 'blink'); hudEl.append(b); setTimeout(() => b.remove(), 700); },
       cheer(on) { party(on); if (on) hudEl.append(confetti); },
       wantKey(id) { const s = [...hudKeys.querySelectorAll('svg')][Object.keys(MC.KEYS).indexOf(id)]; if (!s) return; s.style.color = MC.KEYS[id].c; s.classList.remove('want'); void s.getBoundingClientRect(); s.classList.add('want'); setTimeout(() => { s.classList.remove('want'); if (s.classList.contains('no')) s.style.color = '#d8c49a'; }, 1500); },
       hint(name) {
