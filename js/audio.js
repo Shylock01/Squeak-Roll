@@ -123,7 +123,7 @@
 
     const wake = () => { const p = ctx.resume && ctx.resume(); if (p && p.catch) p.catch(() => {}); };
     const unlock = safe(() => {
-      if (!ctx) { build(); if (!ctx) return; const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(); } // iOS wants a sound inside the first tap
+      if (!ctx) { build(); if (!ctx) return; } if (ctx.state !== 'running') { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(); } // iOS wants a sound inside the first tap
       if (ctx.state !== 'running' && !document.hidden) { wokenAt = performance.now(); wake(); }
       if (want && !(song && song.def.id === want.id) && !(turn && starting === want.id)) playSong(want.id, want.full);
     });
@@ -146,6 +146,9 @@
     return {
       band: beat,
       unlock,
+      // Asked for when the game opens, before anybody has touched anything. An installed app may play at once; a page in a browser stays silent until the first tap, that is the browser's rule. heard(): called when sound does run
+      early: safe((heard) => { if (!ctx) build(); if (!ctx) return; ctx.addEventListener('statechange', () => { if (ctx.state === 'running') heard(); }); if (!document.hidden) wake(); }),
+      get live() { return !!ctx && ctx.state === 'running'; }, get waits() { return !dead && !!ctx && ctx.state !== 'running'; },
       // how many beats of the running song have been heard so far (for things that move to the music); null while there is none
       beat() { if (!ctx || !song || ctx.state !== 'running' || song.def.led) return null; const len = 15 / song.song.bpm; return Math.max(0, (song.step - (song.at - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0)) / len) / 4); },
       mute(on) { muted = !!on; try { if (ctx) { const g = master.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(muted ? 0 : 1, t); } } catch (e) { /* silent anyway */ } },

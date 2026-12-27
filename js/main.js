@@ -47,6 +47,14 @@
   if (!store.get('rolliko', 0)) { const l = store.get('look', null); store.set('rolliko', 1); if (l) store.set('look', { wheel: l.wheel }); } // his makeover: everyone meets the new Rolliko once, whatever they wore before
   const actor = MC.createMouse(R, store.get('look', {}) || {}, true), audio = MC.createAudio();
   audio.mute(!sound);
+  // The loading screen goes when the picture of the menu is there. If the browser will not let the song play before the first touch, it turns into the title: Rolliko, the logo and "Tap to start!", so that song and menu begin together
+  let titled = false, since = 0, later = 0; function untitle() { titled = false; document.body.classList.remove('titled'); $('loading')?.remove(); }
+  function loaded() {
+    const L = $('loading'); if (!L || titled) return; since = since || performance.now(); if (audio.waits && sound && performance.now() - since < 700) { later = later || setTimeout(() => { later = 0; loaded(); }, 100); return; } /* an app that may play needs a moment to get going */ if (!sound || !audio.waits || (/[#&]test/.test(location.hash) && !/title/.test(location.hash))) return untitle();
+    titled = true; document.body.classList.add('titled'); L.classList.add('title'); L.querySelector('p').textContent = 'Tap to start!'; L.setAttribute('role', 'button'); L.tabIndex = 0; L.focus({ preventScroll: true });
+    const go = () => { if (!titled) return; audio.unlock(); audio.play('tap'); untitle(); }; L.addEventListener('click', go); addEventListener('keydown', (e) => { if (titled) { e.stopPropagation(); e.preventDefault(); go(); } }, true);
+  }
+  audio.early(() => { if (titled) untitle(); });
   // ---------- menu and customize screen: he stands in front of a picture of the room (js/back.js). He is always at the same spot; only the picture changes ----------
   const backs = MC.createBacks(R), layers = []; let wanted = ''; // layers: the pictures on show, the newest last and fading in; wanted: the room that should be seen
   const stand = { phase: 'ready', phaseT: 0, phaseLen: 0, x: 0, y: 0, z: 0, h: 0, speed: 0, vy: 0, roll: 0, lean: 0, crouch: 0, charge: 0, charging: false, air: false, airT: 0, landT: 10, tip: 0, tipDir: 1, invuln: 0, s: 0, d: 0, time: 0, falls: 0, progress: 0, nx: 0, ny: 1, nz: 0, got: 0, mouse: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }, wheel: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 } };
@@ -54,8 +62,8 @@
   function leave() { if (world && world !== place) world.dispose(R); world = roam = course = haz = map = sim = null; dots.length = 0; press = look = null; ui.pad(null); ui.foot(false); ui.act(null); R.turnTo('menu'); } // out of the race or the room
   function scenery(dt) {
     const e = backs.want(wanted), top = layers[layers.length - 1]; backs.tick([wanted, ...layers.map((q) => q.e.id)]);
-    if (e.ready && top?.e !== e) { const i = layers.findIndex((q) => q.e === e); if (i >= 0) layers.splice(i, 1); layers.push({ e, k: 0 }); if (layers.length === 1) layers[0].k = 1; $('loading')?.remove(); }
-    if (e.failed) $('loading')?.remove(); const q = layers[layers.length - 1]; if (q && layers.length > 1) { q.t = (q.t || 0) + dt; const k = Math.min(1, q.t / 0.32); q.k = k * k * (3 - 2 * k); if (k >= 1) layers.splice(0, layers.length - 1); } if (layers[0]) layers[0].k = 1;
+    if (e.ready && top?.e !== e) { const i = layers.findIndex((q) => q.e === e); if (i >= 0) layers.splice(i, 1); layers.push({ e, k: 0 }); if (layers.length === 1) layers[0].k = 1; loaded(); }
+    if (e.failed) loaded(); const q = layers[layers.length - 1]; if (q && layers.length > 1) { q.t = (q.t || 0) + dt; const k = Math.min(1, q.t / 0.32); q.k = k * k * (3 - 2 * k); if (k >= 1) layers.splice(0, layers.length - 1); } if (layers[0]) layers[0].k = 1;
     if (e.ready || e.failed) { const L = allThemes().map((q) => q.id), i = L.indexOf(wanted); for (const id of [L[i + 1], L[i - 1]]) if (id && !backs.all.has(id)) { backs.want(id); break; } } // the neighbours' pictures as well
   }
   let roam = null; // the Free Roam place, or null in the races
@@ -500,7 +508,7 @@
 
   // ---------- go ----------
   setTimeout(() => audio.ready(['menu', ...MC.themes.map((q) => q.id)]), 400);
-  show(); R.turnTo('menu'); ui.screen('menu'); audio.music('menu'); setTimeout(() => $('loading')?.remove(), 6000); // it goes as soon as the picture is there
+  show(); R.turnTo('menu'); ui.screen('menu'); audio.music('menu'); setTimeout(loaded, 6000); // it goes as soon as the picture is there
   addEventListener('resize', () => { R.resize(); redraw(); });
   if (/[#&]test/.test(location.hash)) MC.test = { snap, tiles, ui, audio, best, opened, openAtlas, choose, back, get atlas() { return atlas; }, kept, prepare, backs, layers, stand, get wanted() { return wanted; }, get work() { return work; }, get place() { return place; }, get haz() { return haz; }, tick, start, menu, R, get sim() { return sim; }, get course() { return course; }, get roam() { return roam; }, found, cam, get mode() { return mode; }, actor, custom, dress, get world() { return world; }, set coached(v) { coached = v; } };
   else { last = performance.now(); requestAnimationFrame(frame); }

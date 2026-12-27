@@ -42,6 +42,11 @@ svg { display: block; overflow: visible; }
 /* ---------- first paint and the no-3D message ---------- */
 #loading, #nogl { position: absolute; inset: 0; z-index: 5; background: radial-gradient(120% 70% at 50% 105%, #fff 0, #d8f4ff 34%, transparent 70%), var(--sky); display: flex; flex-direction: column; align-items: center; padding: calc(var(--st) + 14px) 20px calc(var(--sb) + 20px); text-align: center; }
 #loading p { margin: auto; font: 600 18px/1.3 var(--body); }
+/* the title: the menu without its cards and buttons, until the first tap (js/main.js, loaded) */
+#loading.title { background: none; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } #loading.title .logo { visibility: hidden; }
+#loading.title p { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) + 15vh); margin: 0; font: 700 36px/1.1 var(--show); color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; stroke-linejoin: round; filter: drop-shadow(0 3px 0 var(--ink)); animation: taptap 1.1s ease-in-out infinite alternate; } @keyframes taptap { to { transform: scale(1.07); } }
+.menu .dock, .menu > button { transition: opacity .3s, transform .35s var(--boing); } .titled .menu .dock { opacity: 0; transform: translateY(60px); } .titled .menu > button { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #loading.title p { animation: none; } }
 #nogl { justify-content: center; gap: 22px; }
 #nogl p { max-width: 32ch; padding: 18px 22px; border: var(--line) solid var(--ink); border-radius: var(--r-l); background: var(--cream); box-shadow: inset 0 -8px 0 var(--cream-lip); font-size: 17px; }
 .logo { width: min(92vw, 480px, 52vh); aspect-ratio: 1261 / 527; flex: none; margin-top: calc(min(24px, 2.8vh) + 9px); }
