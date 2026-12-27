@@ -45,6 +45,7 @@
   let R; MC.quality = { high: 2, medium: 1, low: 0 }[store.get('gfx', 'high')] ?? 2;
   try { R = new MC.Renderer(canvas); } catch (e) { console.warn(e); $('loading')?.remove(); if ($('nogl')) $('nogl').hidden = false; return; }
   if (!store.get('rolliko', 0)) { const l = store.get('look', null); store.set('rolliko', 1); if (l) store.set('look', { wheel: l.wheel }); } // his makeover: everyone meets the new Rolliko once, whatever they wore before
+  { const l = store.get('look', null); if (l && l.wheel && !MC.WHEELS.some((w) => w.id === l.wheel)) store.set('look', { ...l, wheel: 'cheddar' }); } // he rode a wheel that is no longer there
   const actor = MC.createMouse(R, store.get('look', {}) || {}, true), audio = MC.createAudio();
   audio.mute(!sound);
   // The loading screen goes when the picture of the menu is there. If the browser will not let the song play before the first touch, it turns into the title: Rolliko, the logo and "Tap to start!", so that song and menu begin together
@@ -95,16 +96,19 @@
   function down(e) {
     if (mode === 'custom') { orbit = { id: e.pointerId, x: e.clientX }; return; }
     if (mode !== 'race' && mode !== 'count') return;
-    if ((press && !afoot()) || (press && look) || (e.pointerType === 'mouse' && e.button)) return;
+    if ((press && !afoot() && (!roam || look)) || (press && look) || (e.pointerType === 'mouse' && e.button)) return;
     e.preventDefault(); audio.unlock();
-    const b = ui.padBox(), foot = afoot(); if (Math.hypot(e.clientX - b.x, e.clientY - b.y) > b.r + (foot ? 34 : 20) && (foot || Math.hypot(e.clientX - b.x, e.clientY - b.y + 66) > 40)) { if (foot && !look) { look = { id: e.pointerId, x: e.clientX }; try { canvas.setPointerCapture(e.pointerId); } catch { /* gone */ } } return; } // a little forgiving round the rim; elsewhere, on foot, a drag looks round
+    const b = ui.padBox(), foot = afoot(); if (Math.hypot(e.clientX - b.x, e.clientY - b.y) > b.r + (foot ? 34 : 20) && (foot || Math.hypot(e.clientX - b.x, e.clientY - b.y + 66) > 40)) { if ((foot || roam) && !look) { look = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; try { canvas.setPointerCapture(e.pointerId); } catch { /* gone */ } } return; } if (press && !foot) return; // a little forgiving round the rim; elsewhere a drag looks round (in Free Roam on the wheel too)
     if (foot) { press = { id: e.pointerId, foot: true, cx: b.x, cy: b.y, x: e.clientX, y: e.clientY, r: b.r }; try { canvas.setPointerCapture(e.pointerId); } catch { /* gone */ } knob(); return; }
     press = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, up: false, back: 0, r: b.r }; knob();
     try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
   }
   function move(e) {
     if (orbit && e.pointerId === orbit.id) { cam.turn -= (e.clientX - orbit.x) * 0.011; orbit.x = e.clientX; return; }
-    if (look && e.pointerId === look.id) { cam.h += (e.clientX - look.x) * 0.0085; look.x = e.clientX; cam.hold = 1.2; return; }
+    if (look && e.pointerId === look.id) { // left and right all the way round; up and down as far as roamCamera lets it
+      const x = e.clientX - look.x, y = e.clientY - look.y; if (!look.far && Math.hypot(x, y) < 8) return; look.far = 1; look.x = e.clientX; look.y = e.clientY; cam.hold = 1.5; // a thumb that only rests there moves nothing
+      look.w = lerp(look.w ?? Math.abs(x), Math.abs(x), 0.25); look.v = lerp(look.v ?? Math.abs(y), Math.abs(y), 0.25); const flat = clamp((look.v / (look.w + 0.01) - 0.2) / 0.4, 0, 1), dx = x * 0.005, dy = y * 0.0038 * flat; // a swipe to the side stays level
+      if (roam) { cam.goH = (cam.goH || 0) + dx; cam.goV = (cam.goV || 0) + dy; } else cam.h += dx; return; } // roamCamera glides there
     if (!press || e.pointerId !== press.id) return;
     if (press.foot) { press.x = e.clientX; press.y = e.clientY; knob(); return; }
     press.x = e.clientX; press.y = e.clientY;
@@ -122,6 +126,7 @@
   // on foot the stick is an ordinary one: from the middle of the circle, any direction, further is faster
   const stick = () => { const k = press.r * 0.72; if (course?.drums || course?.party?.side) return [clamp((press.x - press.cx) / k, -1, 1), 0]; /* left and right only */ let x = (press.x - press.cx) / k, y = (press.cy - press.y) / k; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } return [x, y]; };
   function knob() { if (!press) return ui.pad(null); if (press.foot) { const [x, y] = stick(); return ui.pad({ x: x * (press.r - 16), y: -y * (press.r - 16) }); } let x = press.x - press.x0, y = press.y - press.y0; /* the knob stays inside the drop: a circle that narrows towards its tip */ const k = clamp(-y / 66, 0, 1), cy = -66 * k, m = lerp(press.r - 14, 12, k), l = Math.hypot(x, y - cy); if (l > m) { x *= m / l; y = cy + ((y - cy) * m) / l; } ui.pad({ x, y, back: press.back > 0 }); }
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const lift = (e) => { if (orbit && e.pointerId === orbit.id) orbit = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press = null; knob(); } };
   const cancel = (e) => { orbit = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press.up = false; writeInput(); sim.step(STEP); press = null; knob(); } }; // a system gesture must not fire a jump
   canvas.addEventListener('pointerdown', down);
@@ -396,26 +401,32 @@
   const WIDE = [0, 0.45, -0.45], MID = [0], LIFTS = [0, 0.3, 0.6, 0.95, -0.2];
   // How open is it around him, 0..1? Free air up behind him where a high camera would be, overhead and to both sides.
   function roomy(st, C, far) {
-    const s = Math.sin(cam.h ?? st.h), c = Math.cos(cam.h ?? st.h), y = st.y + 2.2; let f = 1; for (const a of [-0.4, 0, 0.4]) { const S = Math.sin((cam.h ?? st.h) + a), K = Math.cos((cam.h ?? st.h) + a); for (const e of [0.35, 0.6]) f = Math.min(f, C.ray(st.x, y, st.z, -S * Math.cos(e), Math.sin(e), K * Math.cos(e), far + 2) / far); }
+    const H = (cam.h ?? st.h) + (cam.yaw || 0), s = Math.sin(H), c = Math.cos(H), y = st.y + 2.2; let f = 1; for (const a of [-0.4, 0, 0.4]) { const S = Math.sin(H + a), K = Math.cos(H + a); for (const e of [0.35, 0.6]) f = Math.min(f, C.ray(st.x, y, st.z, -S * Math.cos(e), Math.sin(e), K * Math.cos(e), far + 2) / far); }
     const up = C.ray(st.x, y, st.z, 0, 1, 0, 18), l = C.ray(st.x, y + 1.5, st.z, -c, 0, -s, 14), r = C.ray(st.x, y + 1.5, st.z, c, 0, s, 14), q = (v, a, b) => clamp((v - a) / (b - a), 0, 1);
     return q(f, 0.7, 1) * q(up, 9, 15) * (0.25 + 0.75 * (q(l, 4, 11) + q(r, 4, 11)) / 2);
   }
   function roamCamera(st, dt, fov, tall) {
     const falling = st.phase === 'fall', C = roam.collider;
-    if (!cam.ready) { cam.h = st.h; cam.y = st.y; cam.x = st.x; cam.z = st.z; cam.ready = true; cam.dy = cam.side = cam.pitch = cam.gaze = 0; cam.zoom = 1; cam.lift = cam.close = 0; cam.foot = afoot() ? 1 : 0; cam.hold = cam.calm = 0; cam.near = 0.2; cam.tiltOk = false; cam.open = cam.roomy = roomy(st, C, 14); cam.look = 0; }
-    if (!falling) { cam.x = st.x; cam.z = st.z; cam.hold = Math.max(0, cam.hold - dt); cam.calm = Math.max(0, cam.calm - dt); { const q = Math.atan2(Math.sin(st.h - cam.h), Math.cos(st.h - cam.h)); if (st.phase === 'walk') { if (!cam.hold) cam.h += Math.sin(q) * 1.9 * clamp(st.speed / 7, 0, 1) * dt; } else cam.h += q * (1 - Math.exp(-(st.phase === 'climb' ? 4 : /lift|mount/.test(st.phase) || cam.calm > 0 ? lerp(16, 2.6, clamp(cam.calm / 1, 0, 1)) : 16) * dt)); } cam.y = damp(cam.y, st.y, Math.abs(st.y - cam.y) > 4 ? 16 : st.air ? 10 : 14, dt); }
+    if (!cam.ready) { cam.h = st.h; cam.y = st.y; cam.x = st.x; cam.z = st.z; cam.ready = true; cam.dy = cam.side = cam.pitch = cam.gaze = 0; cam.zoom = 1; cam.lift = cam.close = 0; cam.foot = afoot() ? 1 : 0; cam.hold = cam.calm = cam.yaw = cam.up = cam.min = cam.goH = cam.goV = 0; cam.near = 0.2; cam.tiltOk = false; cam.open = cam.roomy = roomy(st, C, 14); cam.look = 0; }
+    if (!falling) { cam.x = st.x; cam.z = st.z; if (!look) cam.hold = Math.max(0, cam.hold - dt); cam.calm = Math.max(0, cam.calm - dt); { // Where he has turned the camera to: yaw from behind the wheel, up from the usual height. It stays while he holds it and as long as Rolliko stands; once he rolls or walks it comes home by itself
+      { const k = 1 - Math.exp(-7 * dt), h = cam.goH * k, v = cam.goV * k; cam.goH -= h; cam.goV -= v; cam.yaw = wrap(cam.yaw + h); const u = cam.up + v; if (v) { cam.up = clamp(u, Math.min(cam.up, cam.lo ?? -2), Math.max(cam.up, cam.hi ?? 2)); if (cam.up !== u) cam.goV = 0; } } // the camera follows the finger with a short, soft glide
+      if (/walk|stun/.test(st.phase)) { cam.h += cam.yaw; cam.yaw = 0; } const home = cam.hold ? 0 : /lift|mount/.test(st.phase) ? 3 : /climb/.test(st.phase) ? 1.6 : 1.7 * clamp((Math.abs(st.speed) - 1) / 5, 0, 1); cam.yaw *= Math.exp(-home * dt); cam.up *= Math.exp(-home * dt);
+      const q = Math.atan2(Math.sin(st.h - cam.h), Math.cos(st.h - cam.h)); if (st.phase === 'walk') { if (!cam.hold) cam.h += Math.sin(q) * 1.9 * clamp(st.speed / 7, 0, 1) * dt; } else cam.h += q * (1 - Math.exp(-(st.phase === 'climb' ? 4 : /lift|mount/.test(st.phase) || cam.calm > 0 ? lerp(16, 2.6, clamp(cam.calm / 1, 0, 1)) : 16) * dt)); } cam.y = damp(cam.y, st.y, Math.abs(st.y - cam.y) > 4 ? 16 : st.air ? 10 : 14, dt); }
     cam.side = damp(cam.side, /tip|dizzy|lift/.test(st.phase) ? st.tipDir : 0, 5, dt);
     const down = !!(st.rest && st.rest.fall && st.air), foot = afoot() && !down; cam.foot = damp(cam.foot, foot ? 1 : 0, 4, dt); cam.plunge = damp(cam.plunge || 0, down ? 1 : 0, down ? 7 : 3, dt); const hd = lerp(2.3, 1.25, cam.foot), near = lerp(1, 0.68, cam.foot) * (1 + 0.3 * cam.plunge); // on foot he is small: closer and lower
-    const s = Math.sin(cam.h), c = Math.cos(cam.h), slope = st.air ? clamp(st.vy * 0.03, -0.5, 0.4) : -((st.nx || 0) * s - (st.nz || 0) * c) / Math.max(0.35, st.ny ?? 1); // rise per unit forward
+    const s = Math.sin(cam.h + cam.yaw), c = Math.cos(cam.h + cam.yaw), turned = clamp((Math.abs(cam.yaw) + Math.abs(cam.up)) * 4, 0, 1), slope = st.air ? clamp(st.vy * 0.03, -0.5, 0.4) : -((st.nx || 0) * s - (st.nz || 0) * c) / Math.max(0.35, st.ny ?? 1); // rise per unit forward
     cam.pitch = damp(cam.pitch, clamp(Math.atan(slope) * 0.55, -0.6, 0.6), 4, dt);
-    if (!falling && --cam.look <= 0) { cam.look = 6; cam.roomy = roomy(st, C, 14); } cam.open = damp(cam.open, st.phase === 'climb' || down ? 0 : cam.roomy, cam.roomy > cam.open ? 1.1 : 2.4, dt); const O = cam.open * cam.open * (3 - 2 * cam.open); // out in the open he is seen from higher up
+    if (!falling && !(cam.hold && turned) && --cam.look <= 0) { cam.look = 6; cam.roomy = roomy(st, C, 14); } cam.open = damp(cam.open, st.phase === 'climb' || down ? 0 : cam.roomy, cam.roomy > cam.open ? 1.1 : 2.4, dt); const O = cam.open * cam.open * (3 - 2 * cam.open); // out in the open he is seen from higher up
     const back = near * lerp(lerp(7.4, 8.1, tall), lerp(11.2, 12.4, tall), O) * VIEWS[view][0] + Math.abs(cam.side) * 0.7 + clamp(Math.abs(st.speed) - 12, 0, 8) * 0.12, up = near * lerp(lerp(3.6, 4.4, tall), lerp(7.6, 8.8, tall), O) * VIEWS[view][1], off = cam.side * 0.75 * tall, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), hx = st.x, hy = cam.y + hd, hz = st.z;
     // Where he wants the camera: a distance and a height angle behind his head. If something is in the way, look for a
     // clearer angle, usually higher, over his head; only then come closer.
     const H = back * cp + (up - hd) * sp, V = (up - hd) * cp - back * sp, L = Math.hypot(H, V), el0 = Math.atan2(V, H);
     const feel = (el, wide) => { let f = 1; const ce = Math.cos(el) * L, se = Math.sin(el) * L; for (const a of wide) { const ex = -s * ce + c * (off + a), ez = c * ce + s * (off + a), l = Math.hypot(ex, se, ez), q = C.ray(hx, hy, hz, ex / l, se / l, ez / l, l + 0.45); if (q < l + 0.45) f = Math.min(f, (q - 0.45) / l); } return Math.max(0, f); };
-    let lift = 0; if (feel(el0, WIDE) < 0.8) { let top = -9; for (const e of LIFTS) { const v = feel(clamp(el0 + e, -0.3, 1.25), MID) - Math.abs(e) * 0.32; if (v > top) { top = v; lift = e; } } }
-    cam.lift = damp(cam.lift, lift, lift > cam.lift ? 6 : 2.2, dt); const el = clamp(el0 + cam.lift, -0.3, 1.25), free = feel(el, WIDE), least = lerp(3.3, 2.6, cam.foot) / L;
+    // The floor he stands on is a plane, tilted with a ramp: the lens always stays above it (0.5 on the wheel, 0.35 on foot)
+    const rise = st.air ? 0 : clamp(-((st.nx || 0) * s - (st.nz || 0) * c) / Math.max(0.35, st.ny ?? 1), -1.2, 1.2), low = Math.asin(clamp(-(hd - lerp(0.5, 0.35, cam.foot)) / (L * Math.hypot(1, rise)), -1, 1)) - Math.atan(rise);
+    cam.min = low > cam.min ? damp(cam.min, low, 16, dt) : damp(cam.min, low, 6, dt); cam.lo = Math.min(0, Math.max(low, cam.min) - el0); cam.hi = 1.38 - el0; if (cam.hold) cam.up = clamp(cam.up, cam.lo, cam.hi);
+    let lift = 0; if (turned < 0.5 && feel(el0, WIDE) < 0.8) { let top = -9; for (const e of LIFTS) { const v = feel(clamp(el0 + e, -0.3, 1.25), MID) - Math.abs(e) * 0.32; if (v > top) { top = v; lift = e; } } }
+    cam.lift = damp(cam.lift, lift, lift > cam.lift ? 6 : 2.2, dt); const el = clamp(clamp(el0 + cam.lift, -0.3, 1.25) + cam.up, Math.min(el0, Math.max(low, cam.min)), 1.38), free = feel(el, WIDE), least = lerp(3.3, 2.6, cam.foot) / L;
     cam.zoom = free < cam.zoom ? damp(cam.zoom, free, 20, dt) : damp(cam.zoom, free, 2.5, dt); cam.zoom = clamp(Math.min(cam.zoom, free + 0.1), least, 1); const k = cam.zoom, ce = Math.cos(el) * L * k, se = Math.sin(el) * L * k;
     const eye = [hx - s * ce + c * off, hy + se, hz + c * ce + s * off];
     cam.near = damp(cam.near, k > free ? (k - free) * L + 0.35 : 0.2, k > free ? 18 : 8, dt); // still in a wall? cut away just the part in front of the lens
@@ -425,7 +436,7 @@
     if (falling && st.mouse) { cam.dy = damp(cam.dy, 1, 3, dt); const q = clamp(cam.dy, 0, 1) * 0.55; at = [lerp(at[0], st.mouse.x, q), lerp(at[1], st.mouse.y, q), lerp(at[2], st.mouse.z, q)]; }
     if (cam.plunge > 0.01 && st.rest) { const q = cam.plunge * 0.6, w = st.rest, y = Math.max(st.y - 7, lerp(st.y + 0.8, w.y + 0.8, 0.5)); at = [lerp(at[0], lerp(st.x, w.cx, 0.4), q), lerp(at[1], y, q), lerp(at[2], lerp(st.z, w.cz, 0.4), q)]; } // both of them on the way down
     cam.eye = eye; cam.at = at; cam.fov = fov + 0.06 * clamp(Math.abs(st.speed) / 14, 0, 1.4) + 0.3 * cam.close;
-    const Z = roam.gaze && roam.gaze(st); if (Z) cam.sight = Z; cam.gaze = damp(cam.gaze || 0, Z ? 1 : 0, 2.6, dt); if (cam.gaze > 0.004 && cam.sight) { const k = MC.smooth(cam.gaze), Q = cam.sight; for (let i = 0; i < 3; i++) { cam.eye[i] = lerp(cam.eye[i], Q.eye[i], k); cam.at[i] = lerp(cam.at[i], Q.at[i], k); } cam.fov = lerp(cam.fov, Math.max(cam.fov, Math.min(1.35, Q.fov)), k); } // something high up is worth a look: the room says from where (gaze in js/roam-<room>.js)
+    const Z = !cam.hold && roam.gaze && roam.gaze(st); if (Z) cam.sight = Z; cam.gaze = damp(cam.gaze || 0, Z ? 1 : 0, 2.6, dt); if (cam.gaze > 0.004 && cam.sight) { const k = MC.smooth(cam.gaze), Q = cam.sight; for (let i = 0; i < 3; i++) { cam.eye[i] = lerp(cam.eye[i], Q.eye[i], k); cam.at[i] = lerp(cam.at[i], Q.at[i], k); } cam.fov = lerp(cam.fov, Math.max(cam.fov, Math.min(1.35, Q.fov)), k); } // something high up is worth a look: the room says from where (gaze in js/roam-<room>.js)
   }
 
   // ---------- coaching on the very first race ----------
@@ -492,7 +503,7 @@
   function draw(dt) {
     if (front()) return drawFront(dt); if (mode === 'atlas') return; /* the race map is a drawing: nothing to render */ const st = sim.st; if (dt > 0 || !cam.ready) camera(dt); if (MC.test?.nodraw) { actor.draw(R, st, t, dt, { menu: false, speedMax: 12, flash: 0 }); R.queue.length = R.sprites.length = 0; return; }
     const themed = place && world !== place && !!themeOf(map);
-    R.begin({ eye: cam.eye, at: cam.at, fov: cam.fov, near: roam ? cam.near : 0.45, far: roam || themed ? 420 : 1000, focus: [st.x + Math.sin(cam.h) * 9, st.y, st.z - Math.cos(cam.h) * 9], shadowSize: roam ? 46 : 34 }, roam?.ambient ? roam.ambient(st) || world.env : themed ? dusk(place.ambient?.(st) || place.env) : world.env);
+    R.begin({ eye: cam.eye, at: cam.at, fov: cam.fov, near: roam ? cam.near : 0.45, far: roam || themed ? 420 : 1000, focus: [st.x + Math.sin(cam.h + (roam ? cam.yaw || 0 : 0)) * 9, st.y, st.z - Math.cos(cam.h + (roam ? cam.yaw || 0 : 0)) * 9], shadowSize: roam ? 46 : 34 }, roam?.ambient ? roam.ambient(st) || world.env : themed ? dusk(place.ambient?.(st) || place.env) : world.env);
     if (themed) place.draw(R, t, st); world.draw(R, t, st); crumbs(st); markers(st); if (roam?.gates) { MC.drawGates(R, roam.gates, t, (k) => hasKey(placeId, k)); }
     if (prize && mode === 'finish' && modeT > 0.5) { const k = Math.min(1, (modeT - 0.5) / 0.5); MC.drawKey(R, prize, st.x, st.y + (map.foot ? 2.7 : 4.1) + Math.sin(t * 3) * 0.12, st.z, t * 2.2, 0.95 * k * (1 + 0.4 * Math.sin(k * Math.PI))); }
     const blink = st.invuln > 0 ? (Math.sin(st.invuln * Math.PI * (st.invuln < 1.2 ? 9 : 6)) > 0 ? 0.8 : 0) : 0;

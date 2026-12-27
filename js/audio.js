@@ -6,7 +6,7 @@
 
   MC.createAudio = function () {
     let ctx = null, dead = false, muted = false, master, sfx, tunes, noiseBuf, rollN = null, wokenAt = -9;
-    let want = null, song = null, timer = 0, lastFinish = null; const lastAt = {};
+    let want = null, song = null, timer = 0, lastFinish = null, lull = null; const lastAt = {};
     const safe = (f) => function (...a) { if (dead) return undefined; try { return f(...a); } catch (e) { return undefined; } };
 
     function build() {
@@ -82,6 +82,10 @@
       locked: (t) => { tone({ t, f: [[0, 240], [0.12, 170]], type: 'triangle', v: 0.26, dur: 0.16 }); tone({ t: t + 0.13, f: [[0, 200], [0.12, 140]], type: 'triangle', v: 0.22, dur: 0.16 }); },
       unlock: (t) => { [67, 72, 76, 79, 84].forEach((m, i) => marimba(t + i * 0.06, m, 0.17, sfx, 0.7)); },
       key: (t, v, to) => { [[0.25, 79], [0.36, 84], [0.47, 88], [0.58, 91], [0.8, 88], [0.92, 91], [1.04, 96]].forEach(([d, m]) => { marimba(t + d, m, 0.16, to, 0.6); pluck(t + d, m, 0.06, to, 0.5); }); },
+      // Brahms' lullaby (1868), its first four bars, on the music box, in E flat like the room's own song, which steps back for it
+      lullaby: (t, v, to) => { const Q = 0.4, box = (b, m, v) => { if (!(band && band.one('fairy', t + b * Q, m, v, 3, to))) { tone({ t: t + b * Q, f: hz(m), v: v * 0.16, dur: 1.3, to }); tone({ t: t + b * Q, f: hz(m) * 2, v: v * 0.04, dur: 0.6, to }); } };
+        for (const [b, m] of [[0, 79], [0.5, 79], [1, 82], [2.5, 79], [3, 79], [4, 82], [6, 79], [6.5, 82], [7, 87], [8, 86], [9.5, 84], [10, 84], [11, 82]]) box(b, m, [0, 0.5, 2.5, 3, 6, 6.5, 9.5].includes(b) ? 0.72 : 1); // the short notes softer, or their ringing covers the long ones
+        for (const [b, m] of [[1, 63], [2, 70], [3, 67], [4, 63], [5, 70], [6, 67], [7, 63], [8, 70], [9, 67], [10, 63], [11, 67], [12, 70]]) box(b, m, 0.42); },
       gate: (t, v, to) => { thud(t, 0.4, 120); tone({ t, f: [[0, 120], [0.8, 210]], type: 'sawtooth', v: 0.05, dur: 0.9, lp: [600, 1000] }); [[0.1, 67], [0.22, 72], [0.34, 76], [0.46, 79], [0.62, 84], [0.62, 76], [0.86, 79], [0.98, 84], [0.98, 88], [0.98, 72]].forEach(([d, m]) => { marimba(t + d, m, 0.18, to, d > 0.9 ? 0.95 : 0.45); pluck(t + d, m, 0.08, to, 0.5); }); },
       nudge: (t) => { tone({ t, f: [[0, 300], [0.05, 470], [0.17, 350]], v: 0.15, dur: 0.18, vib: [22, 22] }); },
       lose: (t, v, to) => { [[0.35, 67, 0.42], [0.8, 66, 0.42], [1.25, 65, 0.42], [1.7, 64, 1.3]].forEach(([d, m, l], i) => { const f = hz(m - 12); tone({ t: t + d, f: i < 3 ? [[0, f * 1.03], [l, f * 0.97]] : [[0, f], [0.3, f * 1.03], [0.6, f * 0.98], [0.9, f * 1.01], [l, f * 0.86]], type: 'triangle', v: 0.17, dur: l, a: 0.03, to }); marimba(t + d, m, 0.1, to, l * 0.8); }); }, // wah, wah, wah, waaah
@@ -161,6 +165,7 @@
           if (lastFinish) { lastFinish.gain.cancelScheduledValues(t); lastFinish.gain.setTargetAtTime(0, t, 0.02); }
           to = ctx.createGain(); to.connect(sfx); lastFinish = to; duck(name === 'best' ? 3 : 1.7); const mine = to; setTimeout(() => { try { mine.disconnect(); } catch (e) { /* gone */ } if (lastFinish === mine) lastFinish = null; }, 4500);
         }
+        if (name === 'lullaby') { if (lull) lull.gain.setTargetAtTime(0, t, 0.06); lull = to = ctx.createGain(); to.gain.value = 0.62; to.connect(sfx); duck(5.4); const mine = to; setTimeout(() => { try { mine.disconnect(); } catch (e) { /* gone */ } if (lull === mine) lull = null; }, 9000); } // touched again: from the start, not two at once
         FX[name](t, typeof value === 'number' && isFinite(value) ? value : undefined, to);
       }),
       // which song: 'menu', a room's id or a key race's id (MC.SONGS); null = silence

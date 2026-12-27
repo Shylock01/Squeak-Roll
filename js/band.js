@@ -195,7 +195,9 @@
       const z = best[Math.floor(Math.random() * best.length)]; lastHit = z; const u = d === 'm' ? Math.floor(Math.random() * 2) : 0; sample(bank.drums, u ? all[1] : z, t, (d === 'n' ? 1.55 : d === 'b' ? 0.62 : 1) * (0.985 + Math.random() * 0.03), KIT[d] * Math.pow(v, 1.3), to, { ring: 1 }); }
 
     // ---------- a song being played ----------
-    return { load: (def) => Promise.all(needs(def).map(load)), real, keep(defs) { const k = new Set(defs.flatMap(needs)); for (const n in bank) if (!k.has(n)) delete bank[n]; }, // forget what no song needs now
+    return { load: (def) => Promise.all(needs(def).map(load)), real,
+      one(p, t, m, v, l, to) { if (!REAL[p] || !REAL[p].every((o) => o.synth || bank[o.k])) return false; note(p, t, m, v, l, to, 0); return true; }, // a single note of one of the instruments, for a sound effect; false while it is not loaded
+      keep(defs) { const k = new Set(defs.flatMap(needs)); for (const n in bank) if (!k.has(n)) delete bank[n]; }, // forget what no song needs now
       open(def, full = 1) {
       const s = compile(def), bus = ctx.createGain(), ch = {}, drives = [], tone2 = () => { q.real = true; for (const [w, cab, hp] of drives) { w.curve = null; cab.frequency.value = 9000; hp.frequency.value = 70; } }, now = ctx.currentTime; bus.gain.value = (def.vol || 1); bus.connect(out);
       const echo = ctx.createDelay(1), back = ctx.createGain(), soft = ctx.createBiquadFilter(); echo.delayTime.value = Math.min(0.95, 45 / def.bpm); back.gain.value = 0.34; soft.type = 'lowpass'; soft.frequency.value = 2600; echo.connect(soft); soft.connect(back); back.connect(echo); const ep = pan(0.35); if (ep) { soft.connect(ep); ep.connect(bus); } else soft.connect(bus);

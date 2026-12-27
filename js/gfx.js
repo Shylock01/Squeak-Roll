@@ -154,6 +154,15 @@
       P.forEach((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], k = i % 2 ? 0.3 : 0.36, A = [0, 1].map((c) => p[c] + (a[c] - p[c]) * k), B = [0, 1].map((c) => p[c] + (b[c] - p[c]) * k); for (let j = 0; j <= 4; j++) { const t = j / 4; out.push([0, 1].map((c) => A[c] * (1 - t) ** 2 + 2 * p[c] * t * (1 - t) + B[c] * t * t)); } });
       return out;
     },
+    // a friendly crescent moon in the XY plane, about its own middle: a thick cookie with soft edges and round tips. R = its outer radius, depth = how thick, rim = how much bigger all round (for an edge in another colour behind it)
+    moon(R, depth, color, rim = 0) {
+      const o = 0.42, q = 0.77, A = 0.98 - rim * 0.5, n = 44, P = [], H = [], L = [0], D = [], seg = 24; let s = 0;
+      for (let i = 0; i <= n; i++) { const a = A + (i / n) * (T - 2 * A), d = o * Math.cos(a) + Math.sqrt(q * q - (o * Math.sin(a)) ** 2), h = (1 - d) / 2, w = 0.5 * (h + Math.sqrt(h * h + 0.0075)); P.push([(Math.cos(a) * (d + 1) / 2 + 0.24) * R, Math.sin(a) * (d + 1) / 2 * R]); H.push((w + rim) * R); if (i) L.push(s += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); }
+      const tip = H[0], ease = (i) => tip * (1 - Math.cos((i / 7) * Math.PI / 2)); for (let i = 0; i <= 7; i++) D.push(ease(i)); for (let i = 1; i < 30; i++) D.push(tip + (i / 30) * (s - 2 * tip)); for (let i = 7; i >= 0; i--) D.push(s - ease(i));
+      const at = (d) => { let i = 1; while (i < n && L[i] < d) i++; const k = Math.min(1, (d - L[i - 1]) / (L[i] - L[i - 1])), m = (x, y) => x + (y - x) * k, a = P[i - 1], b = P[i], l = L[i] - L[i - 1], c = Math.sqrt(Math.max(1e-5, 1 - (1 - Math.min(1, Math.min(d, s - d) / tip)) ** 2)); return { x: m(a[0], b[0]), y: m(a[1], b[1]), nx: (b[1] - a[1]) / l, ny: -(b[0] - a[0]) / l, h: m(H[i - 1], H[i]) * c, z: (depth / 2) * Math.pow(c, 0.5) }; };
+      const Q = D.map(at), N = Q.length - 1, soft = (v) => Math.sign(v) * Math.pow(Math.abs(v), 0.55), pt = (i, a) => { const e = Q[Math.max(0, Math.min(N, i))], c = soft(Math.cos(a)) * e.h; return [e.x + e.nx * c, e.y + e.ny * c, soft(Math.sin(a)) * e.z]; };
+      return grid(seg, N, (u, v) => { const i = Math.round(v * N), a = u * T, p = pt(i, a), n = V.norm(V.cross(V.sub(pt(i + 1, a), pt(i - 1, a)), V.sub(pt(i, a + 0.09), pt(i, a - 0.09)))), e = Q[i]; return [p, V.dot(n, [p[0] - e.x, p[1] - e.y, p[2]]) < 0 ? V.mul(n, -1) : n]; }, color);
+    },
     // a cone with a round tip, standing like cyl(0, r, h): for horns, teeth, spikes
     nub: (r, h, color, seg = 14) => G.tube(Array.from({ length: 13 }, (_, i) => [0, -h / 2 + h * Math.sin((i / 12) * Math.PI / 2), 0]), (t) => { const q = Math.sin(t * Math.PI / 2); return r * (1 - 0.42 * q) * Math.sqrt(Math.max(0, 1 - q ** 6)) + 1e-4; }, color, seg),
     into(g, h) { for (const k of ['p', 'n', 'c']) { const a = g[k], b = h[k]; for (let i = 0; i < b.length; i++) a.push(b[i]); } return g; },
@@ -176,7 +185,7 @@
   const VS = `#version 300 es
   layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=3) in vec2 aU;
   #if @C@
-  uniform vec4 uFur;
+  uniform vec4 uFur,uSk; uniform highp sampler2D uRelief; layout(location=7) in vec2 aV;
   #else
   const vec4 uFur=vec4(0.);
   #endif
@@ -190,7 +199,12 @@
     vQ=vec4(iQ.xyz,sqrt(max(0.,1.-dot(iQ.xyz,iQ.xyz)))); vF=vec2(iQ.w,iC.a); vN=turn(vQ,aN); vP=iP.xyz+iP.w*turn(vQ,aP); vL=aP; vM=aN; vU=aU; vS=uS*vec4(vP+normalize(vN)*.05,1.); gl_Position=uVP*vec4(vP,1.); }
   #else
   void main(){ float a=floor(aC.a*255.+.5); int id=a<127.5?int(a):0; float gl=a<127.5?0.:(a-128.)/127.; if(id==0&&gl<.01) id=uDef; vI=id; vC=vec4(aC.rgb,gl);
-    vec4 w=uM*vec4(aP,1.); vN=uN*aN; vec3 n=normalize(vN+1e-6); w.xyz+=(n-vec3(0.,.35*uFur.x,0.))*uFur.y*uFur.x; vP=w.xyz; vL=aP; vM=aN; vU=aU; vS=uS*vec4(w.xyz+n*.05,1.); gl_Position=uVP*w; }
+  #if @C@
+    vec3 pos=uSk.y>0.?aP+aN*textureLod(uRelief,aV,uSk.x-1.).a*uSk.y:aP; // displacement: the outline itself is bumpy
+  #else
+    vec3 pos=aP;
+  #endif
+    vec4 w=uM*vec4(pos,1.); vN=uN*aN; vec3 n=normalize(vN+1e-6); w.xyz+=(n-vec3(0.,.35*uFur.x,0.))*uFur.y*uFur.x; vP=w.xyz; vL=aP; vM=aN; vU=aU; vS=uS*vec4(w.xyz+n*.05,1.); gl_Position=uVP*w; }
   #endif`;
   const FS = `#version 300 es
   #define QL @Q@
@@ -200,12 +214,13 @@
   precision highp float; precision highp int; precision highp sampler2DShadow; precision highp sampler2DArray;
   in vec3 vP,vN,vL,vM; in vec4 vC,vS; in vec2 vU; flat in int vI; out vec4 o;
   #if CUT
-  uniform vec4 uFur;
+  uniform vec4 uFur,uSk; uniform highp sampler2D uRelief; // uSk: from 1 up = it has a skin (js/skins.js), and how much softer its outline is, how far its outline is pushed out, how deep its relief is, 1 = ice, less = how polished
   #else
   const vec4 uFur=vec4(0.);
   #endif
   uniform vec3 uEye,uSun,uSunC,uAS,uAG,uFog,uRT,uRB; uniform vec2 uFogR; uniform vec4 uMat,uFlash; uniform float uAlpha,uSh,uTime,uGobo,uMetal,uAdd;
   uniform sampler2DShadow uShadow,uStill; uniform mat4 uS2; uniform float uSt; uniform sampler2D uTex; uniform sampler2DArray uMT; uniform float uHasTex;
+  uniform vec4 uBlush; // cheeks painted into the skin: middle x, y, half width, half height
   uniform vec4 uMA[40],uMB[40],uMC[40]; const int NL=QL>0?6:3; uniform vec4 uLP[6],uLC[6];
   float tap(sampler2DShadow m,vec3 p,float t){ float s=0.;
   #if QL>0
@@ -280,7 +295,27 @@
   #endif
       b.rgb=mix(b.rgb,b.rgb*b.rgb*vec3(.5,.36,.42),t.a); } }
   #endif
-    float ro=clamp(.82-uMat.x*.95,.16,.85),me=uMetal,sh=0.,own=0.,cav=1.; vec3 alb=lin(b.rgb);
+    float skg=1.,pol=0.;
+  #if CUT
+    if(uSk.x>.5){ // a skin: colour and relief as pictures round a simple shape. Which way the pictures run is read from the surface itself
+      vec3 pa=dFdx(vP),pb=dFdy(vP); vec2 q=vU,dx=dFdx(vU),dy=dFdy(vU); if(uSk.w>.5&&!gl_FrontFacing) n=-n; vec3 A=cross(pb,n),B=cross(n,pa); float ar=dot(pa,A); ar=abs(ar)<1e-12?1e-12:ar;
+      vec3 gu=(A*dx.x+B*dy.x)/ar,gv=(A*dx.y+B*dy.y)/ar,tu=normalize(gu+1e-9),tv=normalize(gv+1e-9); float D=uSk.z; vec2 k=vec2(0.);
+      if(dist<70.){ vec3 e=-(v-n*dot(v,n))/max(dot(v,n),.4); k=vec2(dot(gu,e),dot(gv,e))*D;
+  #if QL>0
+        const int S=QL>1?8:4; float z=0.,z0=0.,g0=0.; for(int i=0;i<=S;i++){ z=float(i)/float(S); float g=1.-textureGrad(uRelief,q+k*z,dx,dy).b-z; if(g<=0.){ z=mix(z0,z,g0/max(g0-g,1e-4)); break; } z0=z; g0=g; } q+=k*z;
+  #endif
+      }
+      vec4 t=textureGrad(uRelief,q,dx,dy),c=textureGrad(uTex,q,dx,dy); vec2 m=t.xy*2.-1.; vec3 N=n; n=normalize(N*sqrt(max(.05,1.-dot(m,m)))+tu*m.x+tv*m.y); b.rgb=c.rgb;
+  #if QL>0
+      { float up=dot(uSun,N); if(up>.08){ vec3 e=uSun-N*up; vec2 w=vec2(dot(gu,e),dot(gv,e))/max(up,.55)*D*(1.-t.b); float oc=0.; for(int i=1;i<=4;i++){ float z=float(i)*.25; oc=max(oc,textureGrad(uRelief,q+w*z,dx,dy).b-t.b-(1.-t.b)*z); } dip=1.-.7*smoothstep(.02,.22,oc); } } // edges throw their shadow into the hollows
+  #endif
+      if(uSk.w>.5){ // wet ice: the far side only as a soft glow of colour; bright glints that jump from cut to cut, the sky in it, whiter where one looks along it
+        if(!gl_FrontFacing){ vec4 f=textureLod(uTex,vU,5.5); b.rgb=f.rgb*.85; a*=f.a*.6; }
+        else { vec3 rr=reflect(-v,n); float ed=pow(1.-clamp(dot(n,v),0.,1.),3.),g1=smoothstep(.90,.975,dot(rr,uSun)),g2=smoothstep(.25,.95,rr.y); b.rgb=mix(b.rgb,vec3(.55,.88,1.),clamp(ed*.5+g2*.16,0.,.7)); b.rgb=mix(b.rgb,vec3(1.),g1*.8); a*=clamp(c.a+ed*.45+g2*.12+g1*.5,0.,1.); } }
+      else { skg=c.a; if(uSk.w>.01){ vec3 rr=reflect(-v,n); float w=atan(rr.x,rr.z)*2.+rr.y*2.6; pol=uSk.w*(.34+1.15*smoothstep(-.05,.75,rr.y)+.55*pow(.5+.5*sin(w),6.)-.42*smoothstep(-.25,-.8,rr.y)); } } } // polished: broad soft lights that slide over it as it turns, and catch every edge that leans up
+  #endif
+    float ro=clamp(clamp(.82-uMat.x*.95,.16,.85)/max(.3,skg),.1,.95),me=uMetal,sh=0.,own=0.,cav=1.; vec3 alb=lin(b.rgb);
+    if(uBlush.z>0.&&id>0&&vL.z<0.){ float q=length((vec2(abs(vL.x),vL.y)-uBlush.xy)/uBlush.zw); alb=mix(alb,lin(vec3(.96,.63,.56)),.68*smoothstep(1.,.3,q)); }
     if(id>0){ vec4 A=uMA[id],B=uMB[id]; vec3 q=vL*A.y,dx=dFdx(q),dy=dFdy(q),g=vec3(0.); vec4 t=vec4(.5); if(A.z+B.z>.16) t=lay(A.x,q,dx,dy,vM,uMC[id].x,g); // what is smooth needs no pattern
   #if CUT
       if(uFur.x>0.&&t.a<uFur.x+.04) discard;
@@ -305,6 +340,7 @@
       if(mi>.5&&r.y>.02){ vec2 p=r.xz/(r.y+.22), f=abs(fract(p*.42+vec2(.3,.12))-.5); float b=(1.-smoothstep(.17,.215,f.x))*(1.-smoothstep(.27,.315,f.y))*smoothstep(.012,.03,f.y)*smoothstep(.01,.024,f.x)*(1.-smoothstep(1.6,3.4,length(p))); c+=vec3(1.,.98,.95)*b*mix(.36,.95,fr)*mix(.6,1.,sd); } } // shiny plastic mirrors soft window panes
     for(int i=0;i<NL;i++){ vec4 P=uLP[i]; if(P.w<=0.) continue; vec3 L=P.xyz-vP; float d2=dot(L,L),x=d2/(P.w*P.w); if(x>=1.) continue; float at=(1.-x)*(1.-x)/(1.+d2*12./(P.w*P.w)); L*=inversesqrt(d2+1e-4); float nl=clamp((dot(n,L)+.25)/1.25,0.,1.); vec3 H=normalize(v+L); c+=uLC[i].rgb*at*nl*(dif+min(ggx(clamp(dot(n,H),0.,1.),max(al,.03))*.2,6.)*F0); }
     float rim=pow(1.-nv,3.)*(.4+.6*l); c+=amb*alb*rim*sh*2.4+uAS*rim*uMat.z*(id>0?.06:.16); if(id>0){ float r2=pow(1.-nv,2.4)*(.3+.7*hemi)*uMC[id].z; c+=(alb*.75+.10)*vec3(.66,.76,1.0)*r2*.75; } // sky light catching every rounded edge
+    c=max(c+alb*(uAS*1.05+.16)*pol,c*.45);
     vec3 base=lin(b.rgb); float gw=max(b.a,own); c=mix(c,(b.a>=own?base:alb),gw)+base*max(b.a-.6,0.)*1.1; 
   #if CROWD
     c=mix(c,uFlash.rgb,vF.x);
@@ -428,7 +464,7 @@
     }
     // 0 quick: straight to the screen; 1 good: glow; 2 best: darker corners, fine detail, fur
     // c: 0 plain, 1 with pictures, fur and eyes, 2 crowds (made when the first one is needed)
-    build(q, c) { const W = c === 2 ? 1 : 0, C = c === 1 ? 1 : 0; return this.prog(VS.replace('@C@', C).replace('@W@', W), FS.replace('@Q@', q).replace('@C@', C).replace('@W@', W).replace('@S@', q > 0 && this.slim ? 1 : 0)); }
+    build(q, c) { const W = c === 2 ? 1 : 0, C = c === 1 ? 1 : 0; return this.prog(VS.replaceAll('@C@', C).replace('@W@', W), FS.replace('@Q@', q).replace('@C@', C).replace('@W@', W).replace('@S@', q > 0 && this.slim ? 1 : 0)); }
     setQuality(q) {
       if (!this.hdr) q = 0; this.q = q;
       if (!this.mains[q]) this.mains[q] = [0, 1].map((c) => this.build(q, c));
@@ -452,7 +488,7 @@
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     }
     // upload a geometry; keep the handle and pass it to draw(). raw: leave the shape as it is (g.i: its own index list)
-    mesh(g, uv, tex, raw) { if (uv || raw) return this.plain(g, uv, tex); const m = this.blank(); this.fill(m, MC.pack(g, this.q > 0)); return m; }
+    mesh(g, uv, tex, raw) { if (g.uv && !uv) { const m = this.plain(g, g.uv, null); m.skin = g.skin || null; return m; } if (uv || raw) return this.plain(g, uv, tex); const m = this.blank(); this.fill(m, MC.pack(g, this.q > 0)); return m; }
     blank() { return this.mine({ vao: null, n: 0, bufs: [], tex: null, L: null, ctr: [0, 0, 0], ext: [0, 0, 0], rad: 0 }); }
     mine(m) { if (this.stage) { m.place = this.stage; this.made.push(m); } return m; } // made: what belongs to the place being built, in case it is given up
     // the same, but got ready in a worker and uploaded bit by bit: call pump() every frame until it says 0, or settle() to have it all now. Not drawn before that
@@ -471,7 +507,7 @@
       const put = (loc, data, size, type, norm) => { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, type, norm, 0, 0); };
       put(0, new Float32Array(g.p), 3, gl.FLOAT, false); put(1, new Float32Array(g.n), 3, gl.FLOAT, false);
       const c = new Uint8Array(g.c.length); for (let i = 0; i < c.length; i++) c[i] = i % 4 === 3 ? enc4(g.c[i]) : Math.max(0, Math.min(255, Math.round(g.c[i] * 255))); put(2, c, 4, gl.UNSIGNED_BYTE, true);
-      if (uv) put(3, new Float32Array(uv), 2, gl.FLOAT, false); if (g.i) { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.i, gl.STATIC_DRAW); }
+      if (uv) put(3, new Float32Array(uv), 2, gl.FLOAT, false); if (g.dv) put(7, new Float32Array(g.dv), 2, gl.FLOAT, false); if (g.i) { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.i, gl.STATIC_DRAW); }
       gl.bindVertexArray(null);
       let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < g.p.length; i += 3) for (let k = 0; k < 3; k++) { const q = g.p[i + k]; if (q < a[k]) a[k] = q; if (q > b[k]) b[k] = q; }
       const ctr = V.mul(V.add(a, b), 0.5); return this.mine({ vao, n: g.i ? g.i.length : n, soup: !g.i, bufs, tex: tex || null, L: null, ctr, ext: V.sub(b, ctr), rad: V.len(V.sub(b, ctr)) });
@@ -499,6 +535,22 @@
       for (let j = 0, i = 0; j < N; j++) for (let k = 0; k < N; k++, i++) { const a = (H[k < N - 1 ? i + 1 : i] - H[k ? i - 1 : i]) / (2 * st), b = (H[j < N - 1 ? i + N : i] - H[j ? i - N : i]) / (2 * st), l = 127.5 / Math.hypot(a, b, 1); px[i * 4] = Math.round(a * l + 127.5); px[i * 4 + 1] = Math.round(b * l + 127.5); px[i * 4 + 2] = Math.round((255 * H[i]) / D); px[i * 4 + 3] = Math.round(255 * K[i]); }
       const tex = gl.createTexture(), an = gl.getExtension('EXT_texture_filter_anisotropic'); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
       return { tex, k: [1 / (2 * half), D, Math.log2(N), 0] };
+    }
+    // The skin of a simple shape (js/skins.js): two pictures, painted once by the graphics chip itself from a few lines of shader. tex: colour, and shine or see-through; rel: which way it leans, how deep, how far out.
+    // skinSoon: hand the lines to the driver now; skinReady: has it read them? skin: the pictures (at most three wheels' at a time are kept, they are painted again in no time)
+    skinSoon(S) { this.baker = this.baker || new Map(); if (!this.baker.has(S.id)) this.baker.set(S.id, this.prog(MC.SKIN_VS, MC.skinShader(S))); return this.baker.get(S.id); }
+    skinReady(S) { if (S.pic && !S.pic.get()) { let done = this.asked?.get(S); if (done === undefined) { (this.asked = this.asked || new Map()).set(S, false); S.pic.start().then(() => this.asked.set(S, true)); } if (!done) return false; } const x = this.gl.getExtension('KHR_parallel_shader_compile'), P = this.skinSoon(S); return !x || this.gl.getProgramParameter(P.p, x.COMPLETION_STATUS_KHR); }
+    skin(S) {
+      const gl = this.gl, all = (this.skins = this.skins || new Map()); let b = all.get(S.id); if (b && b.wait && S.pic.get()) { gl.deleteTexture(b.tex); gl.deleteTexture(b.rel); all.delete(S.id); b = null; } if (b) { if (b.at !== this.frame) { b.at = this.frame; all.delete(S.id); all.set(S.id, b); } return b; }
+      const k2 = this.q > 0 ? 1 : 0.5, [NX, NY] = (S.size || [1024, 1024]).map((x) => x * k2), P = this.skinSoon(S), u = P.u, old = gl.getParameter(gl.FRAMEBUFFER_BINDING), vp = gl.getParameter(gl.VIEWPORT), on = [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.POLYGON_OFFSET_FILL].filter((x) => gl.isEnabled(x)), an = gl.getExtension('EXT_texture_filter_anisotropic'), fb = gl.createFramebuffer(), was = gl.getParameter(gl.CURRENT_PROGRAM), mask = gl.getParameter(gl.COLOR_WRITEMASK); gl.colorMask(true, true, true, true);
+      const blank = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(NX, NY))) + 1, gl.RGBA8, NX, NY); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4); return t; };
+      b = { tex: blank(), rel: blank(), k: [1 + (S.soft || 0), S.lift || 0, S.deep, S.ice ? 1 : S.polish || 0], at: this.frame, wait: !!S.pic && !S.pic.get() }; if (b.wait) S.pic.start();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.tex, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, b.rel, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      for (const x of on) gl.disable(x); gl.viewport(0, 0, NX, NY); gl.useProgram(P.p); gl.uniform2fv(u.uPr, S.prof.flat()); gl.uniform4f(u.uW, S.W, S.half, S.disc, NX); gl.uniform2f(u.uPx, NX, NY); let ink = null; const pic = S.pic && S.pic.get(); if (u.uInk) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(u.uInk, 4); }
+      if (pic) { ink = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ink); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); }
+      gl.bindVertexArray(this.emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3); if (ink) gl.deleteTexture(ink); gl.activeTexture(gl.TEXTURE4); for (const t of [b.tex, b.rel]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, old); gl.deleteFramebuffer(fb); gl.viewport(...vp); for (const x of on) gl.enable(x); gl.bindVertexArray(null); gl.useProgram(gl.isProgram(was) ? was : null); gl.colorMask(...mask);
+      all.set(S.id, b); for (const [k, q] of all) { if (all.size <= 3) break; gl.deleteTexture(q.tex); gl.deleteTexture(q.rel); all.delete(k); } return b;
     }
     // Which leaves of a mesh are in the picture, and how round do they have to be? Notes them down in rs (byte offsets) and rc (counts), nearest first,
     // and leaves [from, how many, distance of the nearest] in this.hit. pl: four planes that look inwards; px: how many pixels one unit fills at distance 1 (flat: at any distance)
@@ -585,12 +637,13 @@
       const rt = toLin(col(e.reflectTop || as).slice(0, 3)), rb = toLin(col(e.reflectLow || ag).slice(0, 3)); gl.uniform3fv(u.uRT, rt.map((x) => x * 0.62)); gl.uniform3fv(u.uRB, rb.map((x) => x * 0.34));
       gl.uniform2f(u.uFogR, e.fogNear, e.fogFar); gl.uniform1f(u.uSh, useSh ? 1 : 0); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uGobo, e.dapple || 0);
       gl.uniform4fv(u.uLP, lampP); gl.uniform4fv(u.uLC, lampC);
-      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S2 ? this.stTex : this.shTex); gl.uniform1i(u.uStill, 3); gl.uniform1f(u.uSt, S2 ? 1 : 0); gl.uniformMatrix4fv(u.uS2, false, S2 || ID); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.mats); gl.uniform1i(u.uMT, 2); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(u.uTex, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.shTex); gl.uniform1i(u.uShadow, 0); }; let P = null; const use = (c) => { const q = this.main[c]; if (P !== q) { if (q.frame !== this.frame) { q.frame = this.frame; common(q); } else gl.useProgram(q.p); P = q; } return q.u; }; this.frame = (this.frame || 0) + 1;
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S2 ? this.stTex : this.shTex); gl.uniform1i(u.uStill, 3); gl.uniform1f(u.uSt, S2 ? 1 : 0); gl.uniformMatrix4fv(u.uS2, false, S2 || ID); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.mats); gl.uniform1i(u.uMT, 2); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(u.uTex, 1); if (u.uSk) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(u.uRelief, 4); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.shTex); gl.uniform1i(u.uShadow, 0); }; let P = null; const use = (c) => { const q = this.main[c]; if (P !== q) { if (q.frame !== this.frame) { q.frame = this.frame; common(q); } else gl.useProgram(q.p); P = q; } return q.u; }; this.frame = (this.frame || 0) + 1;
       const c3 = (loc, c) => { c = col(c); gl.uniform3f(loc, c[0], c[1], c[2]); };
       const put = (q, fur) => {
-        const [mesh, m, o] = q, sl = fur || o.shell, u = use(mesh.crowd ? 2 : sl || mesh.tex || o.iris ? 1 : 0); if (mesh.crowd) { const k = mesh.relief; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, k ? k.tex : this.white); gl.uniform1i(u.uRelief, 4); gl.uniform4fv(u.uRl, k ? k.k : [0, 0, 0, 0]); } gl.uniformMatrix4fv(u.uM, false, m); gl.uniformMatrix3fv(u.uN, false, M.normal(m)); gl.uniform4f(u.uMat, o.gloss ?? 0.12, o.shine ?? 40, o.rim ?? 0.25, o.noShadow ? 1 : 0); gl.uniform1f(u.uAlpha, (o.alpha ?? 1) * q[3]); gl.uniform1i(u.uDef, o.mat || 0); gl.uniform1f(u.uMetal, o.metal || 0); gl.uniform1f(u.uAdd, o.add ? 1 : 0); if (o.iris) { gl.uniform4fv(u.uIris, o.iris); gl.uniform4fv(u.uLid, o.lid); }
+        const [mesh, m, o] = q, sl = fur || o.shell, skin = mesh.skin ? this.skin(mesh.skin) : null, u = use(mesh.crowd ? 2 : sl || mesh.tex || o.iris || skin ? 1 : 0); if (mesh.crowd) { const k = mesh.relief; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, k ? k.tex : this.white); gl.uniform1i(u.uRelief, 4); gl.uniform4fv(u.uRl, k ? k.k : [0, 0, 0, 0]); } gl.uniformMatrix4fv(u.uM, false, m); gl.uniformMatrix3fv(u.uN, false, M.normal(m)); gl.uniform4f(u.uMat, o.gloss ?? 0.12, o.shine ?? 40, o.rim ?? 0.25, o.noShadow ? 1 : 0); gl.uniform1f(u.uAlpha, (o.alpha ?? 1) * q[3]); gl.uniform1i(u.uDef, o.mat || 0); gl.uniform1f(u.uMetal, o.metal || 0); gl.uniform1f(u.uAdd, o.add ? 1 : 0); if (o.blush || u.rosy) { gl.uniform4fv(u.uBlush, o.blush || [0, 0, 0, 0]); u.rosy = !!o.blush; } if (o.iris) { gl.uniform4fv(u.uIris, o.iris); gl.uniform4fv(u.uLid, o.lid); }
         if (sl) gl.uniform4f(u.uFur, sl[0], sl[1], sl[2], 1); else gl.uniform4f(u.uFur, 0, 0, 0, 0);
         const f = o.flashColor ? col(o.flashColor) : [1, 1, 1]; gl.uniform4f(u.uFlash, f[0], f[1], f[2], o.flash || 0); gl.uniform1f(u.uHasTex, mesh.tex ? 1 : 0); if (mesh.tex) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mesh.tex); }
+        if (skin || u.skinned) { gl.uniform4fv(u.uSk, skin ? skin.k : [0, 0, 0, 0]); u.skinned = !!skin; if (skin) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, skin.tex); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, skin.rel); if (q[2].alpha < 1) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.go(mesh, q[4], q[5]); gl.cullFace(gl.BACK); gl.depthMask(true); gl.colorMask(false, false, false, false); this.go(mesh, q[4], q[5]); gl.colorMask(true, true, true, true); gl.depthMask(false); this.go(mesh, q[4], q[5]); gl.disable(gl.CULL_FACE); return; } } } // see-through: first its far side, then how near the near one is (so only its foremost skin shows, and it does not blur with what is far behind it), then the near one
         this.go(mesh, q[4], q[5]);
       };
       // solid things from near to far: what is hidden behind them costs next to nothing

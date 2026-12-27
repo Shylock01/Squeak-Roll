@@ -19,38 +19,6 @@
 
   // ---------- cheese wheel: axle along X, centred on the origin ----------
   // o: face, rind colours; hole / tread [inner, outer] dimple colours or null; big / small scale the holes; spots: rind patches; dots
-  MC.cheeseWheelGeom = function (o) {
-    o = { face: C.cheese, rind: C.rind, hole: ['#f8bb3a', '#e9962a'], tread: ['#ffe26a', '#f9b52e'], dots: C.cream, ...o };
-    const g = G.empty(), N = 72, R = RAD;
-    const skin = (rho, x, nr, nx, u) => { const c = cos(u * T), s = sin(u * T); return [[x, rho * c, rho * s], V.norm([nx, nr * c, nr * s])]; };
-    const drip = (u) => (o.plain ? 0.69 : 0.625) + (o.plain ? 0 : 0.03 * sin(u * T * 9) + 0.018 * sin(u * T * 4 + 1));
-    // profile of the tread for |x| <= HALF
-    const prof = (x) => { const e = max(0, abs(x) - FLAT); return R - EDGE + sqrt(max(0, EDGE * EDGE - e * e)); };
-    for (const sd of [1, -1]) {
-      G.into(g, G.grid(N, 3, (u, v) => { const r = drip(u) * v; return skin(r, sd * HALF, r * 0.35, sd, u); }, o.face));
-      // the rind laps over the face with a little rolled lip
-      G.into(g, G.grid(N, 3, (u, v) => { const a = (v * PI) / 2; return skin(drip(u) - 0.012 + 0.02 * (1 - cos(a)), sd * (HALF - 0.004 + 0.016 * sin(a)), -cos(a), sd * (0.2 + sin(a)), u); }, o.rind));
-      G.into(g, G.grid(N, 1, (u, v) => skin(lerp(drip(u) + 0.008, R - EDGE, v), sd * (HALF + 0.012 * (1 - v)), 0.1 * v, sd, u), o.rind));
-      G.into(g, G.grid(N, 4, (u, v) => { const a = (v * PI) / 2; return skin(R - EDGE + EDGE * sin(a), sd * (FLAT + EDGE * cos(a)), 0.1 * (1 - v) + sin(a), sd * cos(a), u); }, o.rind));
-    }
-    G.into(g, G.grid(N, 1, (u, v) => skin(R, lerp(FLAT, -FLAT, v), 1, 0, u), o.rind));
-    // dimples: discs that hug the surface but carry the normals of a hollow bowl
-    const tint = (h, inner, outer, seg = 18, rings = 2) => { for (let j = 0, i = 0; j < rings; j++) for (let q = 0; q < seg; q++) for (const v of [j, j, j + 1, j, j + 1, j + 1]) { const c = MC.mix(inner, outer, (v / rings) ** 2); h.c[i++] = c[0]; h.c[i++] = c[1]; h.c[i++] = c[2]; h.c[i++] = 0; } return h; };
-    const onTread = (a0, x0, lift) => (p, q, tx, ta) => { const x = x0 + p, a = a0 + q / R, rho = prof(x) + lift, c = cos(a), s = sin(a); const nr = 1, e = clamp((x) / HALF, -1, 1); const bx = max(0, abs(x) - FLAT) / EDGE * Math.sign(e); return [[x + bx * lift, rho * c, rho * s], V.norm([bx - tx, nr * c + ta * s, nr * s - ta * c])]; };
-    const onFace = (sd, y0, z0) => (p, q, tp, tq) => [[sd * (HALF + 0.004), y0 + p, z0 + q], V.norm([sd, -tp, -tq])];
-    const hole = (put, r, inner, outer, k = 1.1) => tint(bowlGrid(put, r, k), inner, outer);
-    const bowlGrid = (put, r, k) => G.grid(18, 2, (u, v) => { const q = v * r, a = u * T; return put(cos(a) * q, sin(a) * q, cos(a) * v * k, sin(a) * v * k); }, '#ffffff');
-    if (o.tread) for (const [a, x, r] of [[0.1, -0.06, 0.125], [0.62, 0.13, 0.075], [1.15, -0.12, 0.09], [1.62, 0.07, 0.13], [2.2, -0.13, 0.07], [2.62, 0.1, 0.095], [3.2, -0.07, 0.13], [3.75, 0.13, 0.08], [4.2, -0.11, 0.1], [4.72, 0.08, 0.125], [5.3, -0.13, 0.075], [5.72, 0.12, 0.09]])
-      G.into(g, hole(onTread(a, x * (o.big ? 0.75 : 1), 0.005), r * (o.big || 1), o.tread[0], o.tread[1]));
-    if (o.dots) for (let i = 0; i < 18; i++) for (const sd of [1, -1]) G.into(g, tint(G.grid(8, 1, (u, v) => onTread(((i + (sd > 0 ? 0 : 0.5)) / 18) * T, sd * 0.283, 0.006)(cos(u * T) * v * 0.026, sin(u * T) * v * 0.026, 0, 0), '#ffffff'), o.dots, o.dots, 8, 1));
-    if (o.hole) for (const sd of [1, -1]) for (const [y, z, r] of [[0.1, 0.12, 0.15], [-0.3, 0.2, 0.11], [0.38, -0.12, 0.12], [-0.12, -0.3, 0.14], [-0.42, -0.16, 0.075], [0.36, 0.3, 0.075], [0.12, -0.44, 0.07], [-0.08, 0.46, 0.065], [-0.17, -0.03, 0.06]])
-      G.into(g, hole(onFace(sd, y, z * sd), r * (o.small || (o.big ? 1.12 : 1)), o.hole[0], o.hole[1], 1.2));
-    // uneven patches: mould, wax or bloom
-    const vein = o.faceSpots ? 2.3 : 1, patch = (put, r, c, ph) => G.into(g, tint(G.grid(18, 2, (u, v) => { const a = u * T, q = v * r * (1 + 0.16 * sin(a * 3 + ph) + 0.1 * sin(a * 5 + ph * 2)); const x = cos(a) * q * vein, y = sin(a) * q * 1.25 + (vein > 1 ? sin(cos(a) * v * 2.6) * r * 0.7 : 0), c1 = cos(ph * 2.1), s1 = sin(ph * 2.1); return put(x * c1 - y * s1, x * s1 + y * c1, 0, 0); }, '#ffffff'), c, c));
-    if (o.spots) for (let i = 0; i < 17; i++) patch(onTread((i / 17) * T, 0.17 * sin(i * 2.4), 0.004), (o.faceSpots ? 0.034 : 0.055) + 0.035 * (0.5 + 0.5 * sin(i * 5.1)), o.spots[i % 2], i);
-    if (o.faceSpots) for (const sd of [1, -1]) for (let i = 0; i < 30; i++) { const r = 0.07 + 0.5 * sqrt(i / 30), a = i * 2.4; patch(onFace(sd, cos(a) * r, sin(a) * r), 0.018 + 0.022 * (0.5 + 0.5 * sin(i * 4.3)), o.spots[i % 2], i); }
-    return g;
-  };
 
   // ---------- body parts ----------
   // fur that lies flat: where long hair would hide something
@@ -71,6 +39,7 @@
   const onT = (a, y, d = 0) => { const r = trad(y) + d; return [sin(a) * r, y, -cos(a) * r * TZ]; }, outT = (p) => [p[0], (p[1] - 0.29) * 0.6, p[2]];
   // for the clothes in wardrobe.js: patch = a piece of cloth lying on him between two heights and two angles, hem = a cord along it
   const TAILOR = {
+    head: (o, d, off = 0) => { const p = cast(o, d); return V.add(p, V.mul(slope(p), off)); }, // the point of his head one meets from o in direction d, lifted off it
     G, M, V, C, ball, mirror, surf, on: onT, rad: trad, cloth: (c, m = 'FELT') => (MC.as ? MC.as(m, c) : c),
     patch: (y0, y1, a0, a1, d, color, nu = 40, nv = 10) => { const f = (q, a) => (typeof q === 'function' ? q(a) : q); return surf(nu, nv, (u, v) => { const a = lerp(a0, a1, u); return onT(a, lerp(f(y0, a), f(y1, a), v), d); }, color, outT); },
     hem: (y, a0, a1, d, r, color, n = 28) => { const p = []; for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); p.push(onT(a, typeof y === 'function' ? y(a) : y, d)); } return G.tube(p, r, color, 6); },
@@ -100,34 +69,41 @@
   // His head and ears always have the same shape, only the hair changes colour. So each is made once, in black hair, and then only dyed: what is hair is known by its material,
   // and how much of it is hair by how little cream is in it. That takes a tenth of the time of making it again
   const molds = new Map();
-  function dyed(name, make, all) { // all: every bit of it has the colour of the hair
-    if (!MC.as) return make(); const key = `${name} ${fine}`, H = furry('#000000'), CR = MC.col(C.cream)[0]; let m = molds.get(key);
+  function dyed(name, make, all, skin = C.cream) { // skin: the colour the hair turns into
+    // all: every bit of it has the colour of the hair
+    if (!MC.as) return make(); const key = `${name} ${fine}`, H = furry('#000000'), CR = MC.col(skin)[0]; let m = molds.get(key);
     if (!m) { const was = C.fur; C.fur = H; try { m = make(); } finally { C.fur = was; } molds.set(key, m); }
     const c = m.c.slice(), f = MC.col(C.fur); for (let i = 0; i < c.length; i += 4) if (all) { c[i] = f[0]; c[i + 1] = f[1]; c[i + 2] = f[2]; } else if (c[i + 3] === H[3] || c[i + 3] === -MC.MAT.FURS) { /* long and short hair */ const w = 1 - c[i] / CR; if (w > 0) { c[i] += w * f[0]; c[i + 1] += w * f[1]; c[i + 2] += w * f[2]; } } return { p: m.p, n: m.n, c };
   }
   function headGeom(tuft) {
     const g = trim(G.grid(res(72), res(52), (u, v) => { const b = PI * v ** 1.18, a = u * T, d = [sin(b) * cos(a), sin(b) * sin(a), -cos(b)], p = cast(HC, d); return [p, slope(p)]; }, (x, y, z) => { const c = MC.mix(C.fur, furry(C.cream), cream(x, y, z)); return [c[0], c[1], c[2], MC.col(C.fur)[3] || 0]; }), (x, y, z) => z < -0.04 && (hypot((abs(x) - EYE_X) / 0.12, (y - EYE_Y) / 0.15) < 1 || (abs(x) < 0.24 && y < 0.25)));
     const N = facePt(0, 0.19); G.into(g, ball(0.046, 0.039, 0.037, C.nose, 0, 0.199, N[2] - 0.01, 18, 14)); G.into(g, ball(0.016, 0.009, 0.007, glow(C.white, 0.9), -0.013, 0.22, N[2] - 0.039, 8, 6));
-    // rosy cheeks
-    { const p = facePt(0.186, 0.176), n = slope(p), o = 0.0035; G.into(g, mirror(surf(20, 3, (u, v) => facePt(p[0] + cos(u * T) * v * 0.044, p[1] + sin(u * T) * v * 0.032, o), C.blush, () => n))); }
+    // his rosy cheeks are painted on by the shader (`blush` of opt.head), in the skin itself
     // the smile: from under his nose down, then up to both cheeks
     const mark = (pts, r, c = C.line, seg = 8) => cord(pts.map(([x, y]) => facePt(x, y, 0.002)), r, c, seg);
     G.into(g, mark([[0, 0.158], [0, 0.142], [0, 0.127]], 0.0062)); // the lips themselves are lipsGeom: they bend
-    // brows, whiskers, tufts at the cheeks and by the ears
-    G.into(g, mirror(mark([[0.07, 0.416], [0.098, 0.433], [0.132, 0.431], [0.158, 0.414]], (t) => 0.0088 * (1 - 0.3 * abs(t - 0.45) * 2), C.line)));
+    // whiskers, tufts at the cheeks and by the ears; the brows are browGeom: they move
     for (const [y, dy] of [[0.168, 0.022], [0.128, -0.034]]) { const a = facePt(0.17, y); G.into(g, mirror(cord([a, [0.285, y + dy * 0.55, a[2] - 0.004], [0.385, y + dy - 0.006, a[2] + 0.05]], (t) => 0.0072 * (1 - 0.22 * t), C.line, 8))); } // two on each side, round at the ends
     for (const [y, z, w, l, r] of [[0.175, 0.02, 0.02, 0.05, 0.02], [0.138, 0.012, 0.026, 0.055, 0.021], [0.1, 0.02, 0.024, 0.05, 0.02]]) { const p = cast([0, y, z], [1, 0, 0]), q = cast([0, y - l * 0.6, z], [1, 0, 0]); G.into(g, mirror(fluff([p[0] - 0.012, y + 0.02, z - 0.008], [max(q[0], p[0] - 0.02) + w, y - l * 0.62, z + 0.018], r, C.fur))); }
     if (tuft) for (const [x, h, lean] of [[0, 0.12, 0], [-0.045, 0.085, -0.06], [0.045, 0.085, 0.06]]) G.into(g, cord([[x * 0.6, 0.54, -0.03], [x + lean * 0.4, 0.545 + h * 0.6, -0.04], [x + lean, 0.545 + h, 0.01], [x + lean * 1.1, 0.545 + h * 1.02, 0.035]], (t) => 0.034 * (1 - t * 0.6), C.fur, 10));
     return g;
   }
+  // One eyebrow (his left), lying on his forehead: origin in its middle, x outwards, y up, z away from the skin. browAt(up) finds that place on the forehead, however high it is
+  const BROW = [0.114, 0.427], browAt = (up, inw = 0) => { const p = facePt(BROW[0] - inw, BROW[1] + up, 0.002), n = slope(p), x = V.norm(V.cross(n, [0, 1, 0])), X = x[0] < 0 ? V.mul(x, -1) : x, y = V.cross(n, X), Y = y[1] < 0 ? V.mul(y, -1) : y; return [...X, 0, ...Y, 0, ...n, 0, ...p, 1]; };
+  const browGeom = () => { const m = browAt(0), o = m.slice(12, 15), to = (p) => { const d = V.sub(p, o); return [0, 4, 8].map((k) => d[0] * m[k] + d[1] * m[k + 1] + d[2] * m[k + 2]); }; return cord([[0.07, 0.416], [0.098, 0.433], [0.132, 0.431], [0.158, 0.414]].map(([x, y]) => to(facePt(x, y, 0.002))), (t) => 0.0088 * (1 - 0.3 * abs(t - 0.45) * 2), C.line, 8); };
   // ear: origin at its root, a big cup facing forward
+  const EAR_DEEP = '#f4958d'; // as much red as the pink: dyed() tells hair from skin by the red
   function earGeom() {
     const RX = 0.192, RY = 0.226, CX = 0.122, CY = 0.178, PR = [[0, 0.05], [0.35, 0.05], [0.65, 0.043], [0.87, 0.027], [0.98, 0.004], [1, -0.014], [0.975, -0.031], [0.92, -0.036], [0.86, -0.028], [0.8, -0.01], [0.7, 0.008], [0.5, 0.02], [0.25, 0.026], [0, 0.028]], K = PR.length - 1;
     const pr = (v) => { const q = clamp(v, 0, 1) * K, i = min(K - 1, Math.floor(q)), f = q - i, a = PR[max(0, i - 1)], b = PR[i], c = PR[i + 1], d = PR[min(K, i + 2)], h = (k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f ** 3); return [max(0, h(0)), h(1)]; };
     const at = (u, v) => { const [r, z] = pr(v), a = u * T, egg = 1 - 0.07 * sin(a); return [CX + cos(a) * r * RX * egg, CY + sin(a) * r * RY, z]; };
-    const g = surf(48, 26, (u, v) => at(u, v * 0.62), C.fur, (p) => [p[0] - CX, p[1] - CY, p[2] > 0 ? 0.3 : -0.2]);
-    G.into(g, surf(48, 14, (u, v) => at(u, 0.62 + 0.38 * v), (x, y) => { const q = hypot((x - CX) / RX, (y - CY) / RY); return MC.mix(C.pink, C.pinkDeep, smooth((0.62 - q) / 0.5) * 0.75); }, () => [0, 0, -1])); for (const [x, y, dx, dy] of [[0.012, 0.115, 0.062, 0.062], [0.018, 0.08, 0.082, 0.034], [0.026, 0.05, 0.078, 0.006]]) G.into(g, fluff([x, y, 0.004], [x + dx, y + dy, -0.03], 0.021, C.fur)); // hair at the root
-    return trim(g, (x, y, z) => z < 0.006);
+    // one single skin from the back over the rim into the cup; the pink is only its colour and fades into the fur
+    const rad = (x, y) => { const X = (x - CX) / RX, Y = (y - CY) / RY, l = hypot(X, Y); return l < 1e-6 ? 0 : l / (1 - 0.07 * (Y / l)); }, cup = (x, y, z) => { const q = rad(x, y); return z < 0.039 - 0.045 * q ** 4 ? smooth((0.9 - q) / 0.075) : 0; };
+    // which way it faces comes from the shape alone, all the way round the rim: guessing it (as surf does) turned a thin strip inside the rim the wrong way, a bright line
+    const face = (u, v) => { const e = 1e-3, p = at(u, v), n = V.cross(V.sub(at(u, min(1, v + e)), at(u, max(0, v - e))), V.sub(at(u + e, v), at(u - e, v))); return [p, V.len(n) < 1e-9 ? [0, 0, v < 0.5 ? 1 : -1] : V.norm(n)]; };
+    const g = G.grid(res(48), res(40), face, (x, y, z) => { const k = cup(x, y, z), c = MC.mix(C.fur, MC.mix(C.pink, EAR_DEEP, smooth((0.62 - rad(x, y)) / 0.5) * 0.75), k); return [c[0], c[1], c[2], MC.col(C.fur)[3] || 0]; });
+    for (const [x, y, dx, dy] of [[0.012, 0.115, 0.062, 0.062], [0.018, 0.08, 0.082, 0.034], [0.026, 0.05, 0.078, 0.006]]) G.into(g, fluff([x, y, 0.004], [x + dx, y + dy, -0.03], 0.021, C.fur)); // hair at the root
+    return trim(g, (x, y, z) => z < 0.006 || cup(x, y, z) > 0.02);
   }
   // His eyes are no balls: a thin skin that follows his face, on which the shader (gfx.js, eye()) draws white, iris, highlights, lid and lash line. Origin at the height of his eyes
   const EYE_MAT = 39, eyeGeom = () => mirror(surf(26, 22, (u, v) => { const x = 0.018 + u * 0.196, y = -0.115 + v * 0.232, r = min(1, hypot((x - EYE_X) / 0.07, y / 0.095)), p = facePt(x, EYE_Y + y, 0.0035 + 0.0055 * (1 - r * r)); return [p[0], p[1] - EYE_Y, p[2]]; }, (() => { const c = MC.col(C.fur); return [c[0], c[1], c[2], -EYE_MAT]; })(), () => [0, 0, -1]));
@@ -196,7 +172,7 @@
   function parts(R) {
     let p = shared.get(R); if (p) return p;
     p = { foot: G.xf(footGeom(), M.mul(M.t(0, 0.005, 0), M.s(1.24, 1.12, 1.22))), hand: handGeom(0), paw: handGeom(0.6), stars: starRing(), bubble: G.sphere(1, '#c9f2ff', 32, 20) };
-    p.eye_swirl = swirlGeom(); for (let i = 1; i <= MOUTHS; i++) p['mouth' + i] = mouthGeom((i / MOUTHS) * 1.2); for (let i = 0; i <= LIPS; i++) p['lips' + i] = lipsGeom(i / LIPS);
+    p.eye_swirl = swirlGeom(); p.brow = browGeom(); for (let i = 1; i <= MOUTHS; i++) p['mouth' + i] = mouthGeom((i / MOUTHS) * 1.2); for (let i = 0; i <= LIPS; i++) p['lips' + i] = lipsGeom(i / LIPS);
     for (const k in p) p[k] = R.mesh(p[k]);
     shared.set(R, p); return p;
   }
@@ -209,7 +185,7 @@
     hy: 0, hp: 0, hr: 0, hdy: 0, hdz: 0, ear: 0, ears: 0,
     lhx: -0.52, lhy: 0.6, lhz: -0.05, rhx: 0.52, rhy: 0.6, rhz: -0.05,
     lfx: -0.13, lfy: 0.045, lfz: 0.02, lfp: 0, lfr: 0, lft: 0, rfx: 0.13, rfy: 0.045, rfz: 0.02, rfp: 0, rfr: 0, rft: 0, splay: 0.42,
-    wx: 0, wy: 0, wz: 0, wa: 0, wt: 0, wsq: 1, tail: 0, mouth: 0, wide: 0, glad: 0, elb: 0, ex: 0, ey: 0, // ex, ey: where a move makes his eyes go; glad: happy closed eyes; elb: elbows out
+    wx: 0, wy: 0, wz: 0, wa: 0, wt: 0, wsq: 1, tail: 0, mouth: 0, wide: 0, glad: 0, elb: 0, ex: 0, ey: 0, br: 0, bt: 0, bq: 0, // br: brows up or down; bt: + worried (inner ends up), - determined; bq: one up, one down; ex, ey: where a move makes his eyes go; glad: happy closed eyes; elb: elbows out
   };
   const KEYS = Object.keys(REST);
   const BELLY = { by: 0.03, bz: 0.32, tp: 1.42, hp: 0, hdy: -0.085, hdz: 0.03, lhx: -0.315, lhy: 0.0, lhz: -0.2, rhx: 0.315, rhy: 0.0, rhz: -0.2, lfx: -0.4, lfy: -0.2, lfz: 0.34, lfp: -1.1, lfr: 1.35, rfx: 0.4, rfy: -0.2, rfz: 0.34, rfp: -1.1, rfr: 1.35, splay: 0, ear: 0.45 };
@@ -227,20 +203,20 @@
     let acc, wh, whirl = 0, far = false;
     const A = { ...parts(R0) }, soft = makeSoft(R0), tb = soft.tubes, opt = {};
     const O = (k, o) => (opt[k] = o);
-    O('wheel', { gloss: 0.45, shine: 50, rim: 0.3 }); O('fur', { gloss: 0.12, shine: 18, rim: 0.55, fur: MC.MAT ? { mat: MC.MAT.FUR, len: 0.011, n: 5 } : null }); O('skin', { gloss: 0.3, shine: 40, rim: 0.4 });
+    O('wheel', { gloss: 0.45, shine: 50, rim: 0.3 }); O('fur', { gloss: 0.12, shine: 18, rim: 0.55, fur: MC.MAT ? { mat: MC.MAT.FUR, len: 0.011, n: 5 } : null }); O('head', { ...opt.fur, blush: [0.188, 0.178, 0.074, 0.054] }); /* rosy cheeks: where on his face, how wide and high */ O('skin', { gloss: 0.3, shine: 40, rim: 0.4 });
     O('eye', { gloss: 0.9, shine: 90, rim: 0.1, cast: false }); O('eyes', { gloss: 0.42, shine: 60, rim: 0, cast: false, alpha: 0.999, iris: [0, 0, 1, 1], lid: [0, 1, 0, 0] }); O('star', { gloss: 0.4, shine: 30, rim: 0.3 }); O('bubble', { gloss: 1, shine: 120, rim: 1, alpha: 0.24, cast: false, noShadow: true });
     // ---- his look: { fur, acc, wheel }. Every piece is kept for a while, so that going back to something is free ----
-    const kept = new Map(), KEEP = 34, whole = (g) => { while (g.next) { const n = g.next(); if (n.done) g = n.value; } return g; }; // a shape that takes long may be a function* with pauses (the stone wheel)
+    let hurry = false; const kept = new Map(), KEEP = 34, whole = (g) => { hurry = true; while (g.next) { const n = g.next(); if (n.done) g = n.value; } hurry = false; return g; }; // a shape that takes long may be a function* with pauses (the stone wheel)
      let on = {}, job = null; // on: what he really wears; job: what is being made for him
-    const shade = (g) => { if (g && look.dark) for (let i = 0; i < g.c.length; i += 4) { g.c[i] = 0.035; g.c[i + 1] = 0.028; g.c[i + 2] = 0.05; g.c[i + 3] = 0; } return g; }; // dark: only its shape shows (not won yet)
+    const shade = (g) => { if (g && look.dark) g.skin = null; if (g && look.dark) for (let i = 0; i < g.c.length; i += 4) { g.c[i] = 0.035; g.c[i + 1] = 0.028; g.c[i + 2] = 0.05; g.c[i + 3] = 0; } return g; }; // dark: only its shape shows (not won yet)
     const dye = () => { // the colours the pieces are made in
       const a = pick(MC.ACCESSORIES, look.acc), f = pick(MC.FURS, look.fur), black = (f) => (f && look.dark ? (t) => (f(t) ? '#090710' : 0) : f), wool = (f) => (f && !look.dark ? (t) => { const c = f(t); return c ? TAILOR.cloth(c) : 0; } : black(f));
       C.fur = MC.as ? MC.as('FUR', f.fur) : f.fur; C.furDark = MC.as ? MC.as('FUR', f.dark) : f.dark; C.sleeve = wool(a.sleeve); C.leg = wool(a.leg); // an outfit is a hat and a body piece
     };
     const pieces = () => { // [where it goes, its name, how it is made]
       const a = pick(MC.ACCESSORIES, look.acc), w = pick(MC.WHEELS, look.wheel), f = pick(MC.FURS, look.fur).id, d = look.dark ? ' dark' : '', L = [], both = (k, key, make) => { L.push([k, `${k} ${key}`, make]); if (lite) L.push([k + 'Lo', `${k}Lo ${key}`, () => { fine = 0.62; try { return make(); } finally { fine = 1; } }]); };
-      both('torso', `${f} ${a.id}${d}`, () => torsoGeom(a, shade)); both('head', `${f} ${a.tuft ? 1 : 0}`, () => dyed('head' + (a.tuft ? 1 : 0), () => headGeom(a.tuft))); both('ear', f, () => dyed('ear', earGeom)); L.push(['eyes', 'eyes ' + f, () => dyed('eyes', eyeGeom, true)]);
-      if (a.geom) L.push(['hat', `hat ${a.id}${d}`, () => shade(a.geom(TAILOR))]); if (a.spin) L.push(['spin', `spin ${a.id}${d}`, () => shade(a.spin())]); L.push(['wheel', `wheel ${w.id}${d}`, function* () { const g = w.geom(); return shade(g.next ? yield* g : g); }]); return L;
+      both('torso', `${f} ${a.id}${d}`, () => torsoGeom(a, shade)); both('head', `${f} ${a.tuft ? 1 : 0}`, () => dyed('head' + (a.tuft ? 1 : 0), () => headGeom(a.tuft))); both('ear', f, () => dyed('ear', earGeom, false, C.pink)); L.push(['eyes', 'eyes ' + f, () => dyed('eyes', eyeGeom, true)]);
+      if (a.geom) L.push(['hat', `hat ${a.id}${d}`, () => shade(a.geom(TAILOR))]); if (a.pad) L.push(['pad', `pad ${a.id}${d}`, () => shade(a.pad(TAILOR))]); if (a.spin) L.push(['spin', `spin ${a.id}${d}`, () => shade(a.spin())]); L.push(['wheel', `wheel ${w.id}${d}`, function* () { if (w.skin && !look.dark) { R0.skinSoon(w.skin); while (!hurry && !R0.skinReady(w.skin)) yield; if (!hurry) { R0.skin(w.skin); yield; } } const g = w.geom(); return shade(g.next ? yield* g : g); }]); return L;
     };
     // all at once
     function setLook(n) { Object.assign(look, n); job = null; wearIt(); }
@@ -252,13 +228,13 @@
       const { then } = job; job = null; wearIt(); then && then(); return false;
     }
     function wearIt() {
-      dye(); for (const k of ['hat', 'spin']) A[k] = null; for (const [k, key, make] of pieces()) { const m = kept.get(key) || R0.mesh(whole(make())); kept.delete(key); kept.set(key, m); A[k] = m; } // the newest stand last
+      dye(); for (const k of ['hat', 'spin', 'pad']) A[k] = null; for (const [k, key, make] of pieces()) { const m = kept.get(key) || R0.mesh(whole(make())); kept.delete(key); kept.set(key, m); A[k] = m; } // the newest stand last
       for (const [key, m] of kept) { if (kept.size <= KEEP) break; if (!Object.values(A).includes(m)) { R0.free(m); kept.delete(key); } }
       acc = pick(MC.ACCESSORIES, look.acc); wh = pick(MC.WHEELS, look.wheel); if (on.fur !== look.fur || on.acc !== look.acc || !on.dark !== !look.dark) soft.paint();
       O('wheel', { gloss: 0.45, shine: 50, rim: 0.3, mat: MC.MAT ? MC.MAT.CHEESE : 0, ...wh.look }); s.lg.fresh = s.rg.fresh = true;
       if (on.acc && on.acc !== look.acc) { idler.go = MOVES.proud; idler.last = 'proud'; idler.T = 0; } on = { ...look };
     }
-    O('hat', { gloss: 0.18, shine: 24, rim: 0.4, mat: MC.MAT ? MC.MAT.FELT : 0 });
+    O('pad', { gloss: 0.6, shine: 70, rim: 0.4 }); O('hat', { gloss: 0.18, shine: 24, rim: 0.4, mat: MC.MAT ? MC.MAT.FELT : 0 });
     let P = { ...REST }, F = { ...REST }, prev = null, lastX = 0, lastZ = 0, mid = null, count = 0, tris = 0;
     // smoothed state
     const s = { sp: 0, lean: 0, leanV: 0, crouch: 0, tip: 0, air: 0, vy: 0, sway: 0, swayV: 0, wind: 0, land: 9, jump: 0, jumpD: 1, wasAir: false, joy: 0, cheer: 0, blink: 2, look: 0, lookT: 0, lookP: 0, earV: 0, ear: 0, h: 0, turn: 0, acc: 0, bub: 0, wave: 0, fdx: 0, fdy: 0, fdz: 0, wdx: 0, wdy: 0, wdz: 0, camYaw: 0, diz: 0, lg: { y: 0, p: 0, t: 0, fresh: true }, rg: { y: 0, p: 0, t: 0, fresh: true } };
@@ -297,6 +273,13 @@
       sit: { s: 7, n: 0.7, f: true, go: (p, T, k) => { mixIn(p, SIT, k); p.lfp += 0.16 * sin(T * 3.8) * k; p.rfp += 0.16 * sin(T * 3.8 + 1.6) * k; p.hr += 0.07 * sin(T * 1.9) * k; p.tr += 0.04 * sin(T * 1.9 + 0.5) * k; p.mouth = max(p.mouth, 0.35 * k); } },
       proud: { s: 3.0, n: 0, go: (p, T, k) => { const q = sin(T * 3.6); wrist(p, 1, 0.38, 0.36, -0.14, k); wrist(p, -1, 0.38, 0.36, -0.14, k); p.ty += 0.38 * q * k; p.hy -= 0.18 * q * k; p.hp += 0.28 * (1 - smooth((T - 1.3) / 0.5)) * k; p.ey -= (1 - smooth((T - 1.3) / 0.4)) * k; p.ex += 0.6 * q * (1 - smooth((T - 1.3) / 0.4)) * k; p.sy += 0.03 * k; p.mouth = max(p.mouth, 0.8 * k); if (T > 1.6 && k > 0.5) p.glad = 1; } }, // new clothes: he looks down at himself and turns
     };
+    // what his eyebrows do meanwhile: p, T, k, d as above
+    const BROWS = {
+      wave: (p, T, k) => { p.br += (0.4 + 0.4 * sin(T * 8.2)) * k; }, scratch: (p, T, k, d) => { p.bq += d * 0.9 * k; p.bt += 0.25 * k; }, wash: (p, T, k) => { p.br += 0.2 * k; },
+      stretch: (p, T, k) => { p.br += 0.5 * k; p.bt += 0.8 * k; }, belly: (p, T, k) => { p.br += 0.4 * k; }, hips: (p, T, k, d) => { p.bq += d * 0.9 * k; p.bt -= 0.35 * k; }, dance: (p, T, k) => { p.br += 0.2 * k; p.bq += 0.9 * sin(T * 6.6) * k; },
+      cap: (p, T, k) => { p.br -= 0.4 * k; p.bt -= 0.5 * k; }, sniff: (p, T, k) => { p.br += 0.4 * k; p.bq += 0.5 * sin(T * 5) * k; }, wobble: (p, T, k) => { p.br += 0.5 * k; p.bt += k; }, peek: (p, T, k) => { p.br += 0.7 * k; p.bt += 0.4 * k; },
+      tap: (p, T, k) => { p.br -= 0.6 * k; p.bt -= 0.8 * k; }, sit: (p, T, k) => { p.br += 0.3 * k; }, proud: (p, T, k, d) => { p.br += 0.4 * k; p.bq += d * 0.5 * k; },
+    };
     let mood = null; const idler = { go: null, last: '', T: 0, k: 0, d: 1, wait: 1.4, h: [0, 0, 0] };
     function idlePose(p, t, dt, k, wheel, menu) {
       if (k < 0.002) { idler.go = null; idler.k = 0; return; }
@@ -306,7 +289,7 @@
       const I = idler; if (!I.go && k > 0.75 && (I.wait -= dt) <= 0) {
         const L = Object.keys(MOVES).map((n) => { const q = MOVES[n]; return [n, n === I.last || (q.w && !wheel) || (q.f && wheel) || (q.hat && !acc.geom) ? 0 : q.n * (menu ? q.m || 1 : 1)]; }); let r = Math.random() * L.reduce((x, q) => x + q[1], 0);
         for (const [n, q] of L) if (q > 0 && (r -= q) <= 0) { I.go = MOVES[n]; I.last = n; break; } if (mood && MOVES[mood] && !(MOVES[mood].f && wheel) && Math.random() < 0.75) { I.go = MOVES[mood]; I.last = mood; } /* what this place makes him do: `moods` of a room */ I.T = 0; I.d = Math.random() < 0.5 ? -1 : 1; }
-      if (I.go) { I.T += dt; I.k = smooth(I.T / 0.5) * smooth((I.go.s - I.T) / 0.55); I.go.go(p, I.T, I.k * k, I.d); if (I.T >= I.go.s) { I.go = null; I.wait = 0.7 + Math.random() * (menu ? 2 : 2.8); } }
+      if (I.go) { I.T += dt; I.k = smooth(I.T / 0.5) * smooth((I.go.s - I.T) / 0.55); I.go.go(p, I.T, I.k * k, I.d); BROWS[I.last] && BROWS[I.last](p, I.T, I.k * k, I.d); if (I.T >= I.go.s) { I.go = null; I.wait = 0.7 + Math.random() * (menu ? 2 : 2.8); } }
     }
     // arms and head have weight: they follow a moment later and swing a little past
     const HANDS = [['lhx', 260, 24], ['lhy', 260, 24], ['lhz', 260, 24], ['rhx', 260, 24], ['rhy', 260, 24], ['rhz', 260, 24], ['hr', 300, 26], ['hp', 300, 26], ['hy', 240, 27], ['tr', 420, 34], ['tp', 420, 34], ['ty', 420, 34]], trail = {}; let trailOn = false;
@@ -357,7 +340,8 @@
       if (ex.menu) p.mouth = max(p.mouth, 0.42 + 0.14 * drift(t * 0.6, 11)); idlePose(p, t, dt, calm, true, ex.menu);
       // the wheel and the mouse lean as one about the contact point
       let a = lean, roll = lean * 0.86;
-      if (wob > 0) { const q = sin(t * 17) * 0.07 * wob; a += sin(t * 17 - 0.7) * 0.03 * wob; roll += q; p.hr -= q * 1.6; p.bx += q * 0.3; p.mouth = max(p.mouth, wob * 0.6); p.wide = max(p.wide, wob > 0.45 ? 1 : 0);
+      p.br -= 0.45 * smooth(sp / 0.6) * mv + 0.7 * k; p.bt -= 0.55 * smooth(sp / 0.6) * mv + 0.85 * k; // rolling along: determined
+      if (wob > 0) { p.br += 1.1 * wob; p.bt += 1.4 * wob; const q = sin(t * 17) * 0.07 * wob; a += sin(t * 17 - 0.7) * 0.03 * wob; roll += q; p.hr -= q * 1.6; p.bx += q * 0.3; p.mouth = max(p.mouth, wob * 0.6); p.wide = max(p.wide, wob > 0.45 ? 1 : 0);
         const w = s.wind, c = st.lean > 0 ? 'l' : 'r', sg = c === 'l' ? -1 : 1, e = smooth(wob * 1.6); // the high arm windmills
         p[c + 'hx'] = lerp(p[c + 'hx'], sg * (0.36 + 0.1 * cos(w)), e); p[c + 'hy'] = lerp(p[c + 'hy'], 0.5 + 0.27 * sin(w), e); p[c + 'hz'] = lerp(p[c + 'hz'], -0.02 + 0.22 * cos(w), e);
         const f = c === 'l' ? 'r' : 'l'; p[f + 'hy'] += e * (0.1 + 0.08 * sin(w * 1.3)); p[c + 'fy'] += e * 0.09 * (0.6 + 0.4 * sin(w)); p[c + 'fx'] += sg * e * 0.09; }
@@ -476,6 +460,12 @@
       }
       return V.norm([h[0] - cx, h[1] - cy, h[2] - cz]);
     }
+    // a hard cap on an elbow or a knee: it sits on the outside of the bend and turns with it. i: how far along the limb, out: which way it looks while the limb is straight
+    const capDir = {}; function capOn(tube, name, i, out, size, dt, long = 1) {
+      const P = tube.pts, n = tube.n, g = (q) => { const a = min(n - 2, Math.floor(q)), f = q - a; return [0, 1, 2].map((k) => lerp(P[a * 3 + k], P[a * 3 + 3 + k], f)); }, E = g(i), A = g(max(0, i - 3)), B = g(min(n - 1.001, i + 3)), L = V.norm(V.sub(B, A));
+      let o = V.add(V.sub(E, V.mul(V.add(A, B), 0.5)), V.mul(out, 0.012)); o = V.sub(o, V.mul(L, V.dot(o, L))); o = V.len(o) > 1e-5 ? V.norm(o) : out; const old = capDir[name]; if (old && dt < 0.2) { const e = 1 - Math.exp(-16 * dt), q = V.add(V.mul(old, 1 - e), V.mul(o, e)), w = V.sub(q, V.mul(L, V.dot(q, L))); if (V.len(w) > 0.1) o = V.norm(w); } capDir[name] = o;
+      const x = V.cross(o, L), r = tube.w[Math.round(i)] * size; return [x[0] * r, x[1] * r, x[2] * r, 0, o[0] * r, o[1] * r, o[2] * r, 0, L[0] * r * long, L[1] * r * long, L[2] * r * long, 0, E[0], E[1], E[2], 1];
+    }
     // ---- arms: an upper arm and a forearm of fixed length with a real elbow. They never stretch, always keep a little bend, and go round his body and head instead of through them ----
     const UPPER = 0.14, FORE = 0.103, FULL = (UPPER + FORE) * 0.945, SHORT = (UPPER + FORE) / 0.45, /* the poses were drawn for an arm of 0.45 */ ell3 = (p, c, r) => ell(p, c, r);
     const into = (m, p) => { const x = p[0] - m[12], y = p[1] - m[13], z = p[2] - m[14], q = [0, 0, 0]; for (let c = 0; c < 3; c++) { const a = m[c * 4], b = m[c * 4 + 1], d = m[c * 4 + 2]; q[c] = (x * a + y * b + z * d) / (a * a + b * b + d * d); } return q; };
@@ -535,7 +525,7 @@
       put(body('torso'), M.mul2(MR, TM), opt.fur); if (st.onBack) st.onBack(R, M.mul(MR, TM)); // something fixed to his back: it moves with his body
       const nk = M.pt(TM, 0, 0.487, 0), hs = 1 + (p.sy - 1) * 0.35;
       const HL = M.mul(M.t(nk[0], nk[1] + p.hdy, nk[2] - p.hdz), M.ry(p.hy), M.rz(-p.hr), M.rx(-p.hp), M.s(1 / sqrt(hs), hs, 1 / sqrt(hs))), HM = M.mul(MR, HL);
-      put(body('head'), HM, opt.fur);
+      put(body('head'), HM, opt.head);
       for (const sd of [1, -1]) { const lag = p.ear + s.ear + (sd > 0 ? 1 : -1) * s.sway * 0.12, tw = s.twitch > 0 && sd > 0 ? sin(s.twitch * 40) * 0.12 : 0; put(body('ear'), M.mul(HM, M.t(sd * 0.19, 0.345, 0.045), M.rz(-sd * (0.2 + p.ears + tw + (acc.ears || 0) * 0.12)), M.rx(lag), M.ry(-sd * 0.4), M.s(sd * 1.05, 1.05, 1.05)), opt.fur); }
       if (A.hat) { const m = M.mul(HM, M.t(...acc.pos), M.rx(-acc.tilt[1]), M.rz(-acc.tilt[0]), M.s(acc.size || 1)); put(A.hat, m, opt.hat); if (A.spin) { whirl = (whirl + dt * (2.5 + s.sp * 2.4 + 14 * s.air)) % T; put(A.spin, M.mul(m, M.t(0, acc.spinY, 0), M.ry(whirl)), opt.hat); } }
       // face
@@ -547,6 +537,14 @@
       { const sad = clamp(s.sad || 0, 0, 1), k = smooth((sad - 0.15) / 0.75), open = p.mouth * (1 - smooth(sad / 0.35)); // sad: the mouth closes and the lips themselves bend down and tremble
         put(A['lips' + Math.round(k * LIPS)], k > 0.9 ? M.mul(HM, M.t(0, 0.127, 0), M.s(1, 1 + 0.045 * sin(t * 22), 1), M.t(0, -0.127, 0)) : HM, opt.eye);
         if (open > 0.04) put(A['mouth' + clamp(Math.round((open / 1.2) * MOUTHS), 1, MOUTHS)], HM, opt.eye); }
+      { // eyebrows: they go with his eyes and his mouth, on top of what a pose or a move asks for (br, bt, bq)
+        const sad = clamp(s.sad || 0, 0, 1), dizzy = s.diz > 0.5, wide = !dizzy && p.wide > 0.5, joy = !dizzy && sad < 0.15 && (s.joy > 0.5 || p.glad > 0.5);
+        let up = p.br + 0.3 * (s.gy || 0) + 0.35 * min(1, p.mouth), tilt = p.bt, odd = p.bq, arch = 1 + 0.25 * clamp(up, -1, 1);
+        if (dizzy) { up = 0.25 + 0.3 * sin(t * 5); tilt = 0.5; odd = 0.9 * sin(t * 3.1); } else if (wide) { up = 1.1; tilt = max(tilt, 0.75); arch = 1.35; } else if (joy) { up = max(up, 0.75); tilt = clamp(tilt, -0.1, 0.2); arch = 1.4; }
+        up = lerp(up, -0.75 + 0.08 * sin(t * 22) * smooth((sad - 0.8) / 0.2), sad); tilt = lerp(tilt, 1.15, sad); odd *= 1 - sad; arch = lerp(arch, 0.8, sad);
+        const e = s.brow ? 1 - Math.exp(-15 * dt) : 1, b = s.brow || (s.brow = [0, 0, 0, 1]); [up, tilt, odd, arch].forEach((x, i) => { b[i] += (x - b[i]) * e; });
+        const nod = 0.14 * smooth(1 - abs(s.blinkK));
+        for (const sd of [1, -1]) { const h = clamp(b[0] + sd * 0.85 * b[2] - nod, -1.1, 1.2); put(A.brow, M.mul(HM, M.s(sd, 1, 1), browAt(h * (h > 0 ? (A.hat ? 0.007 : 0.02) : 0.03), 0.018 * max(0, -h)) /* coming down they also draw together */, M.t(0, 0, 0.0035 * max(0, h) + 0.004 * min(1, abs(b[1]))), M.rz(-0.42 * clamp(b[1], -1.2, 1.2)), M.s(1, b[3], 1)), opt.eye); } }
       if (s.sad > 0.4) { // tears
         for (const sd of [1, -1]) for (const o of [0, 0.5]) { const q = (t * 0.62 + o + (sd > 0 ? 0.21 : 0)) % 1, a = M.pt(HM, sd * (0.145 + 0.06 * q), EYE_Y - 0.09 - 0.26 * q * q - 0.04 * q, EYE_Z - 0.05 - 0.02 * q); R.sprite(a[0], a[1], a[2], 0.034 + 0.02 * min(1, q * 3), '#7fd0ff', 0.95 * min(1, q * 6) * min(1, (1 - q) * 5) * s.sad, 0); }
       }
@@ -560,6 +558,7 @@
         put(low > 0.5 && grab < 0.5 ? A.paw : A.hand, M.mul(MR, X, M.s(sd, 1, 1)), opt.skin);
         const c = k === 'L' ? 'l' : 'r', f = [p[c + 'fx'], p[c + 'fy'], p[c + 'fz']], hp = M.pt(TM, sd * 0.132, 0.12, -0.015);
         limb(tb['leg' + k], hp, f, 0.2 + tall + 0.28 * grab, 0.118, 0.053, sd * (0.4 + grab), 0.5 * grab, -0.8 * (1 - grab)); soft.bend(tb['leg' + k], 1, 0, 0);
+        if (A.pad) { put(A.pad, M.mul(MR, capOn(tb['arm' + k], 'e' + k, 14, V.norm([sd * 0.5, -0.2, 1]), 1, dt)), opt.pad); put(A.pad, M.mul(MR, capOn(tb['leg' + k], 'k' + k, 5.7, V.norm([sd * 0.35, 0.1, -1]), 1.12, dt, 0.72)), opt.pad); }
         put(A.foot, M.mul(MR, M.t(f[0], f[1], f[2]), M.rz(-sd * p[c + 'fr'] - p[c + 'ft']), M.ry(-sd * p.splay), M.rx(p[c + 'fp'])), opt.skin);
       }
       tailShape(TM, p, t, phase); if (acc.scarf) scarfShape(TM, p, t, ex); if (acc.cape) capeShape(TM, p, t, ex, phase);
@@ -647,7 +646,7 @@
       const p = P0; Object.assign(p, REST); let mixT = 0.16;
       if (ph === 'tip') { tipPose(p, st, u, t); mixT = 0; if (T0 < 0.12) blendLimbs(p, T0 / 0.12); }
       else if (ph === 'dizzy') dizzyPose(p, st, u, t, T0);
-      else if (ph === 'lift') { liftPose(p, st, u, t); if (s.fromFoot) mixT = 0.28; }
+      else if (ph === 'lift') { liftPose(p, st, u, t); p.br -= 0.7; p.bt -= 0.9; /* heavy! */ if (s.fromFoot) mixT = 0.28; }
       else if (ph === 'mount') mountPose(p, st, u, t);
       else if (ph === 'walk') { walkPose(p, st, t, dt); if (st.soar) { const q = st.soar; mixIn(p, { lhx: -0.52, rhx: 0.52, lhy: 0.62 + 0.03 * sin(t * 3), rhy: 0.62 - 0.03 * sin(t * 3), lhz: 0.02, rhz: 0.02, tum: 1.05 - 0.75 * (st.nose || 0), tp: 0.12, tr: 0, ty: 0, bx: 0, roll: 0.6 * (st.tilt || 0), my: 0.1 + 0.05 * (st.beat || 0), hp: -0.62 + 0.3 * (st.nose || 0), lfy: 0.05, rfy: 0.05, lfz: 0.1 + 0.03 * sin(t * 4), rfz: 0.1 - 0.03 * sin(t * 4), lfp: -0.9, rfp: -0.9 }, q); } if (st.flail > 0) flail(p, st, t, smooth(st.flail), 0); if (cheer && s.joy > 0.02) { const b = abs(sin(t * 5.2)); p.my += 0.34 * b * s.joy; mixIn(p, { lhx: -0.4, rhx: 0.4, lhy: 0.98 + 0.08 * sin(t * 10), rhy: 0.98 - 0.08 * sin(t * 10), mouth: 0.9, hp: -0.12, hy: s.camYaw * 0.7 }, s.joy); } if (s.sad > 0.001) { const sob = max(0, sin(t * 2.6)) ** 6; mixIn(p, { ...SAD, lfy: 0.1, rfy: 0.1, lfp: 1.1, rfp: 1.1, hr: 0.09 * sin(t * 0.9), hp: SAD.hp + 0.05 * sob, sy: 0.95 + 0.05 * sob, my: 0 }, s.sad); } mixT = 0.2; }
       else if (ph === 'stun') { stunPose(p, st, u, t, T0); mixT = 0.08; }

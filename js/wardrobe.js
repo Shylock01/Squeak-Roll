@@ -159,7 +159,6 @@
   const capTop = (x, a, k) => { const v = (x + CAP_H - 0.075) / (2 * CAP_H - 0.075); if (v <= 0) return 0.735 + 0.075 * Math.sqrt(max(0, 1 - Math.min(1, -v * (2 * CAP_H - 0.075) / 0.075) ** 2)); const q = Math.min(1, v); return 0.81 + 0.04 * q - k * (0.5 - 0.5 * cos(a * 21)) * capDepth(q); };
   const SKATE = [[0, 0.85], [0.15, 0.85], [0.2, 0.846], [0.27, 0.825], [0.318, 0.78], [0.342, 0.72], [0.36, 0.62]];
   const skateTop = (x) => { x = Math.abs(x); for (let i = 1; i < SKATE.length; i++) if (x <= SKATE[i][0]) return MC.lerp(SKATE[i - 1][1], SKATE[i][1], (x - SKATE[i - 1][0]) / (SKATE[i][0] - SKATE[i - 1][0])); return 0.6; };
-  const coinTop = (x) => R - 0.004 - max(0, Math.abs(x) - 0.17) * 0.9;
   function bottleCap() {
     const H = CAP_H, blue = '#1f8fe0', steel = '#dfe6ee', N = 21 * 8, crimp = (u, k) => (0.5 - 0.5 * cos(u * T * 21)) * k;
     const g = skin(48, 3, (u, v) => spin(-H, 0.0001 + 0.73 * v, u), (x, y, z) => { const r = hypot(y, z); return r > 0.66 ? blue : r > 0.4 ? '#ffffff' : '#ef4336'; }, () => [-1, 0, 0]);
@@ -187,23 +186,6 @@
       ring(0.275, 0.33, 0.215, 0.215, '#c9d2dc'); ring(0.165, 0.275, 0.2, 0.2, '#ffd23f'); ring(0.105, 0.165, 0.215, 0.215, '#c9d2dc'); wall(0.105, 0.215, 0.05, '#7d8794', -1); // bearing
       ring(0.0001, 0.105, 0.05, 0.05, '#3a3348');
       for (let i = 0; i < 12; i++) G.into(g, ball(0.012, 0.017, 0.017, '#eef3f7', sd * 0.203, cos((i / 12) * T) * 0.22, sin((i / 12) * T) * 0.22, 8, 6));
-    }
-    return g;
-  }
-  function quarter() {
-    const H = 0.2, si = '#cfd6df', lt = '#eaeff5', dk = '#a9b3c0', N = 100;
-    // reeded edge with the copper core showing
-    const g = skin(N * 4, 6, (u, v) => spin(-H + 0.03 + (2 * H - 0.06) * v, R - 0.02 * (0.5 - 0.5 * cos(u * T * N)), u), (x) => (Math.abs(x) < 0.05 ? '#d98a5a' : si), out);
-    const digits = { 2: [[-0.05, 0.06], [-0.035, 0.1], [0, 0.115], [0.04, 0.1], [0.048, 0.06], [0.02, 0.01], [-0.055, -0.1], [0.06, -0.1]], 5: [[0.05, 0.11], [-0.04, 0.11], [-0.048, 0.02], [0, 0.035], [0.045, 0.01], [0.05, -0.05], [0.02, -0.1], [-0.05, -0.09]], c: [[0.045, 0.045], [0.0, 0.07], [-0.045, 0.03], [-0.048, -0.03], [0, -0.07], [0.045, -0.045]], I: [[0, 0.11], [0, -0.11]] };
-    for (const sd of [1, -1]) {
-      const fl = (r0, r1, x0, x1, c, n = 2) => G.into(g, skin(72, n, (u, v) => spin(sd * (x0 + (x1 - x0) * v), r0 + (r1 - r0) * v, u), c, (p) => [sd * 0.6, p[1], p[2]]));
-      fl(0.0001, 0.74, H - 0.03, H - 0.03, si); fl(0.74, 0.765, H - 0.03, H, dk); fl(0.765, 0.82, H, H, lt); fl(0.82, R - 0.008, H, H - 0.03, lt);
-      const F = face(sd, H - 0.03), rel = (h) => G.into(g, at(h, F));
-      // a proud mouse portrait
-      rel(ball(0.24, 0.205, 0.05, lt, 0, 0.1, 0, 28, 12)); rel(mirror(ball(0.15, 0.15, 0.035, lt, 0.215, 0.32, 0, 24, 10))); rel(mirror(ball(0.1, 0.1, 0.012, dk, 0.215, 0.32, 0.03, 20, 8)));
-      rel(mirror(ball(0.03, 0.042, 0.02, '#6d7686', 0.085, 0.14, 0.042, 12, 8))); rel(ball(0.036, 0.028, 0.02, '#6d7686', 0, 0.065, 0.047, 12, 8)); rel(mirror(G.tube([[0.002, 0.03, 0.05], [0.035, 0.012, 0.047], [0.07, 0.03, 0.042]], 0.009, '#6d7686', 6)));
-      for (const [k, x] of [['2', -0.17], ['5', 0], ['c', 0.17], ['I', 0.17]]) rel(G.tube(digits[k].map(([a, b]) => [x + a * 1.05, -0.33 + b * 1.05, 0.012]), 0.02, '#7f899a', 7));
-      for (let i = 0; i < 13; i++) { const a = ((i - 6) / 13) * 4.6; rel(at(G.extrude(G.star(0.045, 0.02), 0.03, lt), M.rz(-a), M.t(0, 0.645, 0))); }
     }
     return g;
   }
@@ -250,24 +232,50 @@
   // Every accessory is an outfit of two pieces: something for his head (geom, with size, pos, tilt) and something for his body (body(K); scarf and cape have ends that
   // swing). sleeve(t), leg(t): the colour of the cloth along his arm or leg (0 = shoulder or hip, 1 = hand or foot), or 0 for fur. ears: a little more room between them
   const CROWN = [0, 0.448, -0.005], B = 1.16, upTo = (k, c) => (t) => (t < k ? c : 0);
+  // ---------- the skater: colours of the skateboard wheel. Helmet in the head's own coordinates; the pads are engine parts that follow his joints (capOn in mouse.js) ----------
+  const TEAL = '#35c9e8', CREAM = '#fdf9f0', NAVY = '#3a3358', shiny = (c) => cloth(c, 'TOYSHINE');
+  function helmet(K) {
+    const O = [0, 0.316, 0.03], Q = [0.316, 0.322, 0.302], soft = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const edge = (a) => { const b = abs(((a + PI) % T + T) % T - PI); return MC.lerp(0.482, 0.285, soft((b - 1.72) / 0.8)); }; // high over his brows and ears, low at the back
+    const pt = (a, el, d = 0) => { const c = max(0, cos(el)), n = V.norm([sin(a) * c / Q[0], sin(el) / Q[1], -cos(a) * c / Q[2]]); return [O[0] + sin(a) * c * Q[0] + n[0] * d, O[1] + sin(el) * Q[1] + n[1] * d, O[2] - cos(a) * c * Q[2] + n[2] * d]; }, low = (a) => Math.asin((edge(a) - O[1]) / Q[1]), out = (p) => [p[0], p[1] - O[1], p[2] - O[2]];
+    const g = K.surf(56, 18, (u, v) => { const a = u * T, e = low(a); return pt(a, e + (PI / 2 - e) * v); }, shiny(TEAL), out);
+    const rim = []; for (let i = 0; i <= 64; i++) { const a = (i / 64) * T; rim.push(pt(a, low(a), -0.004)); } G.into(g, G.tube(rim, 0.019, shiny('#ef4336'), 9)); // a soft red bumper round the edge
+    // along: over the top from front to back, x to the side
+    const over = (x, t, d) => { const k = Math.sqrt(1 - (x / Q[0]) ** 2), n = V.norm([x / Q[0] ** 2, sin(t) * k / Q[1], -cos(t) * k / Q[2]]); return [x + n[0] * d, O[1] + sin(t) * k * Q[1] + n[1] * d, O[2] - cos(t) * k * Q[2] + n[2] * d]; };
+    const t0 = low(0) + 0.05, t1 = PI - low(PI) - 0.05; G.into(g, K.surf(14, 30, (u, v) => { const x = (u - 0.5) * 2, w = 0.052 * (0.82 + 0.18 * sin(v * PI)); return over(x * w, t0 + (t1 - t0) * v, -0.004 + 0.02 * (1 - abs(x) ** 3) ** 0.5); }, shiny(CREAM), out)); // the broad ridge
+    for (const s of [-1, 1]) for (const [x, t, w, l] of [[0.118, 1.1, 0.026, 0.24], [0.118, 1.86, 0.026, 0.26], [0.202, 1.45, 0.024, 0.25]]) { // air slots: long rounded hollows with a soft frame
+      const spot = (r, q, d) => { const c = cos(q), z = sin(q); return over(s * x + r * w * Math.sign(c) * abs(c) ** 0.8, t + r * l * Math.sign(z) * abs(z) ** 0.8, d); }, frame = []; for (let i = 0; i <= 30; i++) frame.push(spot(1, (i / 30) * T, 0.006));
+      G.into(g, K.surf(28, 4, (u, v) => spot(v, u * T, 0.0085), shiny('#1d3f58'), out)); G.into(g, G.tube(frame, 0.0105, shiny('#1fa5c6'), 7)); }
+    // the strap: in front of his ears, down his cheeks, under his chin; two rivets and a buckle
+    const strap = (q, z, d) => K.head([0, 0.2, MC.lerp(-0.04, -0.125, soft((0.6 - sin(q)) / 1.6)) + z], [cos(q), sin(q), 0], d), a0 = 0.86, a1 = -PI - 0.86;
+    G.into(g, K.surf(70, 6, (u, v) => strap(a0 + (a1 - a0) * u, (v - 0.5) * 0.034, 0.002 + 0.009 * (1 - abs(v * 2 - 1) ** 4)), cloth(NAVY, 'FABRIC'), (p) => [p[0], p[1] - 0.2, 0]));
+    for (const s of [-1, 1]) { const p = pt(s * 1.3, low(s * 1.3) + 0.06, 0.004); G.into(g, ball(0.017, 0.017, 0.017, shiny('#ffd23f'), p[0], p[1], p[2], 12, 10)); }
+    return g;
+  }
+  function jointPad(K) { // the limb is a tube of radius 1 along z, the outside of the bend is +y
+    const at2 = (r, q, h) => { const f = 1.1 * r * cos(q), l = 1.22 * r * sin(q), R1 = h(r); return [sin(f) * R1, cos(f) * R1, l]; }, up = (p) => [p[0], p[1], p[2] * 0.5], puff = (r) => 1.0 + 0.46 * max(0, 1 - r ** 2.8) ** 0.55;
+    const g = K.surf(26, 9, (u, v) => at2(v, u * T, puff), shiny(TEAL), up); G.into(g, K.surf(22, 5, (u, v) => at2(v * 0.52, u * T, (r) => puff(r) + 0.09 * max(0, 1 - (r / 0.52) ** 4) ** 0.5), shiny(CREAM), up)); const ring = []; for (let i = 0; i <= 30; i++) ring.push(at2(1, (i / 30) * T, () => 1.04)); G.into(g, G.tube(ring, 0.15, shiny('#ef4336'), 7)); return g;
+  }
+  const band = (a, b, c) => (t) => (t > a && t < b ? c : 0);
   MC.ACCESSORIES = [
     { id: 'star', name: 'Star cap and bandana', geom: starCap, pos: [0, 0.45, 0.012], tilt: [0, -0.1], body: bandana },
+    { id: 'none', name: 'Nothing', tuft: true },
     { id: 'scarf', name: 'Woolly hat and scarf', scarf: true, geom: woolHat, pos: [0, 0.425, 0.012], tilt: [0.03, -0.08] }, { id: 'tophat', name: 'Top hat and waistcoat', geom: topHat, size: B, pos: [0, 0.452, -0.005], tilt: [0.05, -0.08], ears: 0.38, body: waistcoat, sleeve: upTo(2, '#fffaf0') },
     { id: 'straw', name: 'Straw hat and dungarees', geom: strawHat, size: B, pos: CROWN, tilt: [0.1, 0.02], ears: 0.42, body: overalls, sleeve: upTo(0.72, '#d9463c'), leg: upTo(0.86, '#4a7fc4') }, { id: 'beret', name: 'Beret and sailor shirt', geom: beret, size: B, pos: CROWN, tilt: [0.02, 0], ears: 0.36, body: sailorShirt, sleeve: (t) => (t < 0.8 ? (Math.floor(t * 9) & 1 ? '#fffaf0' : '#2f55a8') : 0) },
     { id: 'cape', name: 'Crown and cape', cape: true, geom: crown, pos: [0, 0.462, -0.005], tilt: [0.06, -0.08], body: royalCollar }, { id: 'dino', name: 'Dino suit', geom: dino, pos: [0, 0, 0], tilt: [0, 0], ears: 0.42, body: dinoSuit, sleeve: upTo(2, '#58c65a'), leg: upTo(0.9, '#58c65a') },
-    { id: 'propeller', name: 'Propeller cap and stripes', geom: beanie, spin: propeller, spinY: 0.282, size: B * 0.98, pos: [0, 0.436, 0], tilt: [0.04, -0.06], ears: 0.44, body: partyShirt, sleeve: (t) => (t < 0.52 ? '#ef4336' : t < 0.62 ? '#fff6e0' : 0) }, { id: 'fez', name: 'Fez and bazaar vest', geom: fez, size: B, pos: [0, 0.462, -0.005], tilt: [0.04, -0.08], ears: 0.32, body: bazaarVest },
-    { id: 'none', name: 'Nothing', tuft: true },
+    { id: 'propeller', name: 'Propeller cap and stripes', geom: beanie, spin: propeller, spinY: 0.282, size: B * 0.98, pos: [0, 0.436, 0], tilt: [0.04, -0.06], ears: 0.44, body: partyShirt, sleeve: (t) => (t < 0.52 ? '#ef4336' : t < 0.62 ? '#fff6e0' : 0) }, { id: 'fez', name: 'Fez and bazaar vest', geom: fez, size: B * 0.667, pos: [0, 0.528, -0.002], tilt: [0.04, -0.08], ears: 0.32, body: bazaarVest },
+    { id: 'skater', name: 'Skate helmet and pads', geom: helmet, pos: [0, 0, 0], tilt: [0, 0], ears: 0.5, pad: jointPad, sleeve: band(0.34, 0.7, NAVY), leg: band(0.3, 0.86, NAVY) },
   ];
-  const cheese = (o) => () => MC.cheeseWheelGeom(o);
   // half: half its thickness; top: the shape of its rolling surface (left out for the cheeses, which share one)
   const metal = { gloss: 0.75, shine: 45, rim: 0.45, metal: 0.92, mat: MC.MAT ? MC.MAT.STEEL : 0 };
+  // the wheels in the order of the outfits they belong to (star cap, nothing, woolly hat, top hat, straw hat, beret, crown, dino, propeller cap, fez, skate helmet), then the rewards of the rooms. Most are skins (js/skins.js): a simple shape with a painted relief
+  const K = MC.SKINS;
   MC.WHEELS = [
-    { id: 'cheddar', name: 'Cheddar', look: { mat: MC.MAT ? MC.MAT.CHEDDAR : 0 }, geom: cheese() },
-    { id: 'swiss', name: 'Swiss', look: { mat: MC.MAT ? MC.MAT.SWISS : 0 }, geom: cheese({ face: '#ffec94', rind: '#f7d468', hole: ['#eec04e', '#d79a2c'], tread: ['#eebf4c', '#d3942a'], big: 1.28, dots: false, plain: true }) },
-    { id: 'gouda', name: 'Red wax Gouda', look: { mat: MC.MAT ? MC.MAT.WAX : 0 }, geom: cheese({ face: '#ffd267', rind: '#d9263a', hole: ['#f3b84a', '#e3a035'], small: 0.55, tread: null, spots: ['#f25a64', '#b5162c'], dots: '#ffe9b0' }) },
-    { id: 'blue', name: 'Blue cheese', look: { mat: MC.MAT ? MC.MAT.BLUE : 0 }, geom: cheese({ face: '#fdf6e2', rind: '#ece2c8', hole: null, tread: null, spots: ['#5a86ad', '#7fa9b8'], faceSpots: true, dots: false, plain: true }) },
-    { id: 'brie', name: 'Brie', look: { mat: MC.MAT ? MC.MAT.BRIE : 0 }, geom: cheese({ face: '#ffeeb0', rind: '#fffaf0', hole: null, tread: null, spots: ['#efdfbd', '#f3e6cb'], dots: false }) },
-    { id: 'cap', name: 'Bottle cap', geom: bottleCap, half: 0.24, look: { ...metal, metal: 0.25, mat: MC.MAT ? MC.MAT.TIN : 0 }, top: capTop }, { id: 'skate', name: 'Skateboard wheel', geom: skateWheel, look: { mat: MC.MAT ? MC.MAT.MATTE : 0 }, top: skateTop }, { id: 'quarter', name: 'Quarter', geom: quarter, half: 0.2, look: { ...metal, mat: MC.MAT ? MC.MAT.COIN : 0 }, top: coinTop },
+    K.cheddar,
+    { id: 'cap', name: 'Bottle cap', geom: bottleCap, half: 0.24, look: { ...metal, metal: 0.25, mat: MC.MAT ? MC.MAT.TIN : 0 }, top: capTop },
+    K.ice, K.blue, K.hay, K.brie, K.ring,
     { id: 'stone', name: 'Stone wheel', geom: stoneWheel, half: ROCK, look: { gloss: 0.15, shine: 20, rim: 0.2, mat: MC.MAT ? MC.MAT.ROCK : 0 }, top: rockTop },
+    K.lolly, K.quarter,
+    { id: 'skate', name: 'Skateboard wheel', geom: skateWheel, look: { mat: MC.MAT ? MC.MAT.MATTE : 0 }, top: skateTop },
   ];
 })();
