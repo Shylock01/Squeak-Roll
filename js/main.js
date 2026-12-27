@@ -73,7 +73,7 @@
   }
   function reset() {
     here = '';
-    if (roam) { sim = MC.createRoamSim(roam); for (const c of roam.crumbs) if (found.has(c.id)) sim.collected.add(c.id); } else sim = MC.createSim(course, haz, themeOf(map) ? (x, z, y) => { const g = place.collider.ground(x, z, y); return g ? g.y : -99; } : null);
+    if (roam) { sim = MC.createRoamSim(roam); for (const c of roam.crumbs) if (found.has(c.id)) sim.collected.add(c.id); } else sim = MC.createSim(course, haz, themeOf(map) ? Object.assign((x, z, y) => { const g = place.collider.ground(x, z, y); return g ? g.y : -99; }, { near: (...a) => place.collider.near(...a) }) : null);
     dots.length = 0; acc = 0; cam.ready = false; press = null; ui?.meter(null); ui?.pad(null); ui?.foot(false); ui?.act(null); look = null;
   }
 
@@ -112,7 +112,7 @@
   const afoot = () => /walk|climb|stun/.test(sim.st.phase) || !!(map && map.foot && (mode === 'race' || mode === 'count')); let look = null;
   // on foot the stick is an ordinary one: from the middle of the circle, any direction, further is faster
   const stick = () => { const k = press.r * 0.72; if (course?.drums || course?.party?.side) return [clamp((press.x - press.cx) / k, -1, 1), 0]; /* left and right only */ let x = (press.x - press.cx) / k, y = (press.cy - press.y) / k; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } return [x, y]; };
-  function knob() { if (!press) return ui.pad(null); if (press.foot) { const [x, y] = stick(); return ui.pad({ x: x * (press.r - 16), y: -y * (press.r - 16) }); } if (press.back) backed = true; let x = press.x - press.x0, y = press.y - press.y0; /* the knob stays inside the drop: a circle that narrows towards its tip */ const k = clamp(-y / 66, 0, 1), cy = -66 * k, m = lerp(press.r - 14, 12, k), l = Math.hypot(x, y - cy); if (l > m) { x *= m / l; y = cy + ((y - cy) * m) / l; } ui.pad({ x, y, back: press.back > 0 }); }
+  function knob() { if (!press) return ui.pad(null); if (press.foot) { const [x, y] = stick(); return ui.pad({ x: x * (press.r - 16), y: -y * (press.r - 16) }); } let x = press.x - press.x0, y = press.y - press.y0; /* the knob stays inside the drop: a circle that narrows towards its tip */ const k = clamp(-y / 66, 0, 1), cy = -66 * k, m = lerp(press.r - 14, 12, k), l = Math.hypot(x, y - cy); if (l > m) { x *= m / l; y = cy + ((y - cy) * m) / l; } ui.pad({ x, y, back: press.back > 0 }); }
   const lift = (e) => { if (orbit && e.pointerId === orbit.id) orbit = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press = null; knob(); } };
   const cancel = (e) => { orbit = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press.up = false; writeInput(); sim.step(STEP); press = null; knob(); } }; // a system gesture must not fire a jump
   canvas.addEventListener('pointerdown', down);
@@ -155,7 +155,7 @@
   function start(id, brief = false) { // brief: a side race first says how it is won
     audio.unlock(); backs.rest(); layers.length = 0; load(id); prize = null;
     ui.hint(null); hintName = null; held = steered = jumped = 0;
-    if (roam) { sim.go(); go('race'); ui.screen('race'); audio.play('go'); audio.music(String(map.id).replace('roam:', ''), 'calm'); /* Free Roam: the song of the map goes on, with fewer and softer players */ ui.tally(count(), roam.crumbs.length); return; }
+    if (roam) { ui.hearts(null); ui.tag(null); /* left over from the race before */ sim.go(); go('race'); ui.screen('race'); audio.play('go'); audio.music(String(map.id).replace('roam:', ''), 'calm'); /* Free Roam: the song of the map goes on, with fewer and softer players */ ui.tally(count(), roam.crumbs.length); return; }
     audio.music(songOf(map), 1, !!MC.SONGS[map.id]); ui.hearts(null); ui.tag(null); if (brief && map.how) { go('brief'); ui.screen('brief'); ui.brief({ name: map.name, key: map.key, ...map.how }); return; }
     set();
   }
@@ -228,16 +228,16 @@
     switch (ev.type) {
       case 'jump': puff(st, 8, 1.6); jumped++; buzz(12); break;
       case 'land': puff(st, 4 + Math.round(6 * clamp((ev.impact || 0) / 8, 0, 1)), 2); buzz(8); break;
-      case 'bump': puff(st, 5, 1.2); buzz(15); if (roam && !backed && gateT <= 0 && bumps++ < 2) ui.toast('Slide down to reverse'); break;
+      case 'bump': puff(st, 5, 1.2); buzz(15); break;
       case 'tip': buzz([20, 60, 30]); break;
-      case 'foot': press = null; look = null; ui.pad(null); ui.foot(true); cam.hold = 0; if (walks++ < 2) ui.toast('On foot! Get back on any time'); break;
+      case 'foot': press = null; look = null; ui.pad(null); ui.foot(true); cam.hold = 0; break;
       case 'grab': audio.play('mount'); buzz(8); break;
-      case 'lift': press = null; look = null; ui.pad(null); ui.foot(false); cam.calm = 2.2; if (!roam) ui.toast('Up you get!'); break;
+      case 'lift': press = null; look = null; ui.pad(null); ui.foot(false); cam.calm = 2.2; break;
       case 'mount': puff(st, 6, 1.2); break;
       case 'thud': audio.play('land', ev.impact); puff(ev, 6, 1.8); buzz(8); break;
       case 'stun': audio.play('dizzy'); puff(st, 14, 2.4); buzz([30, 50, 40]); break;
       case 'fall': buzz(40); break;
-      case 'respawn': if (roam && !afoot()) ui.foot(false); ui.toast('Try again!'); cam.ready = false; for (let i = 0; i < 14; i++) spark(st.x, st.y + 1, st.z, 3, ['#ffffff', '#fff2a8'], 1); break;
+      case 'respawn': if (roam && !afoot()) ui.foot(false); cam.ready = false; for (let i = 0; i < 14; i++) spark(st.x, st.y + 1, st.z, 3, ['#ffffff', '#fff2a8'], 1); break;
       case 'rescue': for (let i = 0; i < 8; i++) spark(st.x, st.y + 1, st.z, 2, ['#ffffff', '#c8f4ff'], 1); break;
       case 'crumb': grab(ev); break;
       case 'bounce': puff(st, 10, 2.2); buzz(14); break;
@@ -247,26 +247,24 @@
       case 'beaten': lose({ why: `The ${ev.name} marble got there first!`, place: ev.place }); break;
       case 'song': songs.push(ev); break;
       case 'boom': cam.shake = Math.max(cam.shake || 0, ev.all ? 0.8 : 0.3); if (ev.all) buzz(10); break;
-      case 'ouch': audio.play('bump'); buzz([30, 30, 60]); if (ev.left > 0) ui.toast(ev.left === 1 ? 'Last heart!' : `${ev.left} hearts left`); break;
+      case 'ouch': audio.play('bump'); buzz([30, 30, 60]); break;
       case 'gameover': lose({ why: ev.why, place: ev.place }); break;
       case 'flop': lose({ why: `The drums got you! You made it through ${ev.part}% of the song.` }); break;
       case 'thump': cam.shake = 1; break;
       case 'star': for (let i = 0; i < 12; i++) spark(ev.x, ev.y, ev.z, 4, ['#ffe25a', '#ffffff', '#ffb52e'], 1); buzz(8); break;
-      case 'unlock': ui.toast('The way is open!'); break;
-      case 'say': ui.toast(ev.text); break; // for levels: sim.haz.emit('say', { text })
+      case 'unlock': audio.play('respawn'); break; // (the door itself shows that it is open)
       case 'finish': finish(ev.time); break;
     }
   }
   // ---------- crumbs ----------
-  let walks = 0, backed = false, bumps = 0; // has he been shown, or found, reverse yet?
   let combo = 0, comboT = 0, crumbMesh = null;
   let gift = null; // a reward waiting to be handed over
   function shut(id) { const Q = MC.ROOMS[id]; if (!Q) return null; const have = count(id); return have >= Q.crumbs ? null : { have, of: Q.crumbs, room: Q.name }; }
   function grab(ev) {
     comboT = 2.5; found.add(ev.id); store.set('crumbs', [...found]); const c = roam.crumbs.find((q) => q.id === ev.id), n = count(), all = roam.crumbs.length; ui.tally(n, all, true); buzz(8);
     if (c) for (let i = 0; i < 12; i++) spark(c.x, c.y, c.z, 3.2, ['#ffe25a', '#ffffff', '#ffb52e'], 1);
-    if (n >= all) { audio.play('best'); ui.toast('Every last crumb!'); ui.cheer(true); const w = (L) => L.find((q) => q.unlock === placeId), won = { acc: w(MC.ACCESSORIES), wheel: w(MC.WHEELS), of: all, room: MC.ROOMS[placeId].name }; if (won.acc || won.wheel) gift = { ...won, at: performance.now() + 2600 }; return; }
-    const mine = c && roam.crumbs.filter((q) => q.area === c.area); if (mine && mine.every((q) => found.has(q.id))) { const a = roam.areas.find((q) => q.id === c.area); ui.toast(a ? `${a.name}: all found!` : 'All found!'); audio.play('respawn'); }
+    if (n >= all) { audio.play('best'); ui.cheer(true); const w = (L) => L.find((q) => q.unlock === placeId), won = { acc: w(MC.ACCESSORIES), wheel: w(MC.WHEELS), of: all, room: MC.ROOMS[placeId].name }; if (won.acc || won.wheel) gift = { ...won, at: performance.now() + 2600 }; return; }
+    const mine = c && roam.crumbs.filter((q) => q.area === c.area); if (mine && mine.every((q) => found.has(q.id))) audio.play('respawn'); // (the checkmark by the area's name shows it)
   }
   function crumbGeom() {
     const G = MC.G, sh = [[-0.42, -0.24], [0.4, -0.3], [0.5, 0.1], [0.24, 0.34], [-0.1, 0.3]], side = '#ffc02e', g = G.extrude(sh, 0.44, [1, 0.87, 0.3, 0.3], [1, 0.76, 0.2, 0.25]);
@@ -288,9 +286,9 @@
       if (g.open) { if (g.k < 1) g.k = Math.min(1, g.k + dt / 1.1); continue; } if (mode !== 'race' || /fall|respawn/.test(st.phase)) continue;
       const dx = st.x - g.x, dz = st.z - g.z, c = Math.cos(g.h), s = Math.sin(g.h), across = dx * c + dz * s, along = dx * s - dz * c; if (Math.abs(across) > g.w / 2 + 1 || Math.abs(along) > 2.3 || st.y < g.y - 2 || st.y > g.y + g.tall) continue;
       if (hasKey(placeId, g.id)) {
-        for (const q of place.gates) if (q.id === g.id) q.open = true; opened.add(placeId + ':' + g.id); store.set('gates', [...opened]); place.collider.open(g.id); audio.play('gate'); buzz([30, 40, 80]); ui.toast(`${MC.KEYS[g.id].name} gates open!`); ui.cheer(true);
+        for (const q of place.gates) if (q.id === g.id) q.open = true; opened.add(placeId + ':' + g.id); store.set('gates', [...opened]); place.collider.open(g.id); audio.play('gate'); buzz([30, 40, 80]); ui.cheer(true);
         for (let i = 0; i < 46; i++) { const u = (Math.random() - 0.5) * g.w; spark(g.x + c * u, g.y + Math.random() * g.tall, g.z + s * u, 6, [MC.KEYS[g.id].c, '#ffffff', '#ffe25a'], i % 3 ? 1 : 4); }
-      } else if (gateT < 0) { gateT = 3.5; const m = MC.levelsOf(placeId).find((q) => q.key === g.id); audio.play('locked'); buzz(20); ui.toast(m ? `Win the ${MC.KEYS[g.id].name} Key in ${m.name}` : `Needs the ${MC.KEYS[g.id].name} Key`); }
+      } else if (gateT < 0) { gateT = 2; audio.play('locked'); buzz(20); ui.wantKey(g.id); } // the key he needs hops in the row of keys, in its colour
     }
   }
   // on foot: a bobbing ring over the wheel he left, and a glint at the foot of every ladder and rope nearby

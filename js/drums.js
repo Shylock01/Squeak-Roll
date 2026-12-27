@@ -22,7 +22,7 @@
   MC.createDrumSim = function (course, haz) {
     const D = course.drums, [cx, cy, cz] = D.at, events = [], st = { phase: 'ready', phaseT: 0, phaseLen: 0, nowheel: true, x: cx, y: cy, z: cz, h: 0, speed: 0, vy: 0, roll: 0, lean: 0, crouch: 0, charge: 0, charging: false, air: false, airT: 0, landT: 10, tip: 0, tipDir: 1, invuln: 0, step: 0, s: 0, d: 0, time: 0, falls: 0, progress: 0, flail: 0, tumble: 0, mouse: {}, wheel: {}, hearts: D.hearts };
     const sim = { input: { mx: 0, my: 0, cam: 0 }, st, events, course, ledges: [], step, go, haz, lost: null, T: 0, tap: (w) => { if (w === 'jump') wish = 0.13; } }, emit = (type, o) => events.push({ type, ...o }), L = (D.live = { T: 0, boom: [-9, -9, -9], hit: -9, hurtX: 0, over: false }); if (haz) { haz.reset(); haz.emit = (type, o) => emit(type, o); }
-    let vx = 0, wish = 0, n = 0, m = 0, told = false; const AHEAD = 0.16; // the sounds are booked this much early, so they come exactly on time
+    let vx = 0, wish = 0, n = 0, m = 0; const AHEAD = 0.16; // the sounds are booked this much early, so they come exactly on time
     const setPhase = (p) => { st.phase = p; st.phaseT = 0; };
     function go() { if (st.phase === 'ready') { setPhase('walk'); emit('go'); } }
     function move(dt, on) {
@@ -42,7 +42,6 @@
           const q = D.notes[m++]; let on = false; for (const l of q.lanes) { L.boom[l] = sim.T; if (Math.abs(st.x - cx - X[l]) < REACH && st.y - cy < 0.34) on = true; } emit('boom', { lanes: q.lanes, all: q.all });
           if (on && st.invuln <= 0) { st.hearts--; st.falls++; st.invuln = 1.35; st.vy = 14.5; st.air = true; st.airT = 0; st.flail = 1; st.tumble = 0; wish = 0; L.hit = sim.T; emit('hit', { x: st.x, y: st.y, z: st.z }); emit('ouch', { left: st.hearts }); if (st.hearts <= 0) { sim.lost = {}; L.over = true; st.invuln = 0; emit('flop', { part: Math.round(clamp(sim.T / D.end, 0, 0.99) * 100) }); setPhase('lost'); } }
         }
-        const nx = D.notes[m]; if (!told && nx && nx.all && nx.t - sim.T < 1.7) { told = true; emit('say', { text: 'Gold bar: jump!' }); }
         for (let i = m; i < D.notes.length && D.notes[i].t <= sim.T + AHEAD; i++) if (!D.notes[i].booked || D.notes[i].booked !== sim) { D.notes[i].booked = sim; emit('song', { at: D.notes[i].t, drum: D.notes[i].lanes, all: D.notes[i].all }); }
         st.progress = clamp(sim.T / D.end, 0, 1); if (st.phase === 'walk' && sim.T >= D.end) { L.over = true; setPhase('finish'); emit('finish', { time: D.hearts - st.hearts }); }
       } else { sim.T += dt; L.T = sim.T; move(dt, false); if (st.phase === 'finish' || st.phase === 'lost') st.h = wrap(st.h + wrap(0 - st.h) * ease(6, dt)); }

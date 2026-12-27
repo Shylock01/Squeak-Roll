@@ -49,8 +49,8 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
 
 /* ---------- candy buttons ---------- */
 .btn { --c: var(--cream); --e: var(--cream-lip); --d: 5px; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 48px; min-height: 52px; margin: 0; padding: 5px 16px calc(5px + var(--d)); border: var(--line) solid var(--ink); border-radius: var(--r-m); background: var(--c); color: var(--ink); font: 700 21px/1.1 var(--show); letter-spacing: .01em; cursor: pointer; pointer-events: auto; touch-action: manipulation; box-shadow: inset 0 calc(var(--d) * -1) 0 var(--e), inset 0 2.5px 0 rgba(255, 255, 255, .42), var(--drop); -webkit-user-select: none; user-select: none; transition: transform .06s }
-.btn > span, .card .open, .puffy, .toast { color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; stroke-linejoin: round; } /* lettering like the logo: white with the dark outline */
-.btn > span, .card .open > b, .card .open > span, .toast > span { filter: url(#holes); } /* the holes in A, O, P, e ... are the dark of the outline */
+.btn > span, .card .open, .puffy { color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; stroke-linejoin: round; } /* lettering like the logo: white with the dark outline */
+.btn > span, .card .open > b, .card .open > span { filter: url(#holes); } /* the holes in A, O, P, e ... are the dark of the outline */
 .btn > * { position: relative; }
 .btn:active, .btn.down { transform: translateY(3px); padding-bottom: 7px; padding-top: 8px; box-shadow: inset 0 -2px 0 var(--e), inset 0 2.5px 0 rgba(255, 255, 255, .25) }
 .btn:focus-visible, .card:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
@@ -150,7 +150,7 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
 .tally svg { width: 36px; height: 34px; } .tally.hop svg { animation: hop .35s var(--boing); } .tally small { font-size: 19px; color: var(--soft); }
 @keyframes hop { 40% { transform: translateY(-7px) rotate(-14deg) scale(1.22); } }
 .hearts { display: flex; gap: 6px; } .hearts:empty { display: none; } .hearts i { width: 38px; height: 34px; background: var(--red); clip-path: path('M19 33C6 24 1 17 1 10C1 4 5 1 10 1C14 1 17 3 19 7C21 3 24 1 28 1C33 1 37 4 37 10C37 17 32 24 19 33Z'); transition: background .3s, transform .3s; } .hearts i.gone { background: #4a3a66; transform: scale(.72); } .song .clock { display: none; }
-.gametag { display: flex; gap: 6px; align-items: center; } .gametag:empty { display: none; } .gametag span { font-family: 'Lilita One', Fredoka, system-ui, sans-serif; font-size: 18px; color: #fff; padding: 3px 8px 5px; border: var(--line) solid var(--ink); border-radius: var(--r-m); background: var(--ink); } .gametag .big { font-size: 26px; } .gametag:has(span:nth-child(4)) { gap: 4px; margin-right: 34px; } .gametag:has(span:nth-child(4)) span { font-size: 15px; padding: 3px 6px 4px; border-radius: var(--r-s, 10px); } .gametag:has(span:nth-child(4)) .big { font-size: 20px; } .party .clock, .party .way { display: none; } .pad .gobtn { position: absolute; left: 50%; top: 50%; width: 138px; height: 138px; margin: -72px 0 0 -69px; font-size: 44px; touch-action: none; animation: ask 1.1s ease-in-out infinite; } @keyframes ask { 50% { transform: scale(1.06); } } .pad.asks > svg, .pad.asks > .knob, .handy.asks { visibility: hidden; } .game .toast { top: calc(var(--st) + 76px); } .leap .down { transform: rotate(180deg); }
+.gametag { display: flex; gap: 6px; align-items: center; } .gametag:empty { display: none; } .gametag span { font-family: 'Lilita One', Fredoka, system-ui, sans-serif; font-size: 18px; color: #fff; padding: 3px 8px 5px; border: var(--line) solid var(--ink); border-radius: var(--r-m); background: var(--ink); } .gametag .big { font-size: 26px; } .gametag:has(span:nth-child(4)) { gap: 4px; margin-right: 34px; } .gametag:has(span:nth-child(4)) span { font-size: 15px; padding: 3px 6px 4px; border-radius: var(--r-s, 10px); } .gametag:has(span:nth-child(4)) .big { font-size: 20px; } .party .clock, .party .way { display: none; } .pad .gobtn { position: absolute; left: 50%; top: 50%; width: 138px; height: 138px; margin: -72px 0 0 -69px; font-size: 44px; touch-action: none; animation: ask 1.1s ease-in-out infinite; } @keyframes ask { 50% { transform: scale(1.06); } } .pad.asks > svg, .pad.asks > .knob, .handy.asks { visibility: hidden; } .leap .down { transform: rotate(180deg); }
 .rank { margin-top: 13px; font-size: 32px; } .rank small { font-size: 18px; } .rank.first { color: var(--yellow); } .rank:empty { display: none; }
 .roaming .rank, .roaming .clock, .roaming .way { display: none; } .hud:not(.roaming) .reset { display: none; } .hud .reset { right: auto; left: calc(var(--sl) + 10px); } .roaming .tally { display: flex; } .hudkeys { display: none; margin-top: 8px; padding: 2px 11px 6px; border: var(--line) solid var(--ink); border-radius: var(--r-m); background: var(--cream); box-shadow: inset 0 -4px 0 var(--cream-lip), var(--drop); } .roaming .hudkeys:not([hidden]) { display: block; } .hudkeys .keys { gap: 5px; } .hudkeys svg { width: 16px; height: 23px; }
 .place { position: absolute; left: 50%; top: calc(var(--st) + 100px); width: max-content; max-width: calc(100% - 24px); font-size: 27px; text-align: center; transform: translateX(-50%); opacity: 0; }
@@ -189,9 +189,7 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
 .count text { font-family: var(--show); font-size: 170px; text-anchor: middle; stroke-linejoin: round; }
 @keyframes pop { 0% { transform: scale(.2) rotate(-14deg); opacity: 0; } 38% { transform: scale(1.06) rotate(3deg); opacity: 1; } 75% { transform: scale(1); opacity: 1; animation-timing-function: ease-in; } 100% { transform: scale(.82); opacity: 0; } }
 @keyframes gopop { 0% { transform: scale(.3); opacity: 0; } 25% { transform: scale(1.14) rotate(-4deg); opacity: 1; } 40% { transform: scale(1) rotate(-3deg); } 68% { transform: scale(1.03) rotate(-3deg); opacity: 1; } 100% { transform: scale(1.5) rotate(-3deg); opacity: 0; } }
-.toast { position: absolute; left: 50%; top: calc(var(--st) + max(23%, 188px)); padding: 6px 20px 11px; border: var(--line) solid var(--ink); border-radius: var(--r-m); background: var(--green); box-shadow: inset 0 -5px 0 var(--green-lip), var(--drop); font: 700 23px/1.15 var(--show); white-space: nowrap; transform: translateX(-50%); opacity: 0; }
-.toast.on { animation: toast 1.5s both; }
-@keyframes toast { 0% { transform: translate(-50%, 14px) scale(.6); opacity: 0; animation-timing-function: var(--boing); } 18%, 78% { transform: translate(-50%, 0) scale(1); opacity: 1; } 100% { transform: translate(-50%, -14px) scale(.95); opacity: 0; } }
+.keys svg.want { opacity: 1; animation: want 1.4s; transform-origin: 50% 60%; } @keyframes want { 0%, 100% { transform: none; } 12% { transform: translateY(-5px) scale(1.5) rotate(-14deg); } 28% { transform: translateY(0) scale(1.4) rotate(12deg); } 44% { transform: translateY(-5px) scale(1.5) rotate(-10deg); } 60% { transform: scale(1.35) rotate(6deg); } 80% { transform: scale(1.3); } }
 .hint { position: absolute; left: 50%; top: calc(var(--st) + 104px); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); padding: 1px 20px 6px 6px; border: var(--line) solid var(--ink); border-radius: var(--r-m); background: var(--cream); box-shadow: inset 0 -4px 0 var(--cream-lip), var(--drop); font: 600 18px/1.2 var(--body); transform: translate(-50%, -16px) scale(.9); opacity: 0; transition: transform .25s var(--boing), opacity .15s; }
 .hint.on { transform: translate(-50%, 0); opacity: 1; }
 .hint svg { flex: none; width: 74px; height: 62px; }
@@ -278,7 +276,6 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
   .card { min-height: 132px; grid-template-columns: 72px 1fr; column-gap: 10px; } .card .plan { width: 72px; height: 72px; } .card h3 { font-size: 18px; } .card p { font-size: 14px; }
   .clock { font-size: 30px; } .way { margin-top: 14px; } .hud { padding-top: calc(var(--st) + 8px); }
   .count { padding-top: calc(var(--st) + 84px); } .count svg { width: 58vh; }
-  .toast { top: calc(var(--st) + 42%); }
   .hint { top: calc(var(--st) + 76px); font-size: 16px; padding-right: 18px; } .hint svg { width: 58px; height: 48px; }
   .ask { left: auto; right: calc(var(--sr) + 60px); } .gear { left: auto; right: calc(var(--sr) + 110px); } .full { top: calc(var(--st) + 10px); right: calc(var(--sr) + 160px); }
   .custom { flex-direction: row; align-items: center; } .custom h2 { align-self: flex-start; font-size: 30px; } .closet { width: min(52%, 400px); padding: 10px 12px 16px; } .tabs button { min-height: 40px; font-size: 16px; } .rack { gap: 8px; margin-top: 11px; min-height: 0; } .worn { margin: 9px 0 6px; font-size: 16px; } .closet .btn { min-height: 48px; font-size: 22px; }
@@ -300,7 +297,7 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
   .card, .hint { transition: none; }
   .count .pop, .count .pop.go { animation: blink .85s linear both; }
   .place.on { animation: still 2.8s linear both; } .tally.hop svg { animation: none; }
-  .toast.on { animation: still 1.5s linear both; }
+  .keys svg.want { animation: none; transform: scale(1.4); }
   @keyframes blink { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes still { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 }

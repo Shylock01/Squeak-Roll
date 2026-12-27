@@ -235,11 +235,10 @@
     const RAMP = [[34, 198, 94], [255, 206, 10], [255, 59, 65]];
     let meterOn = false, meterFull = false, meterC = -1;
 
-    // ---- countdown, toast, hint ----
+    // ---- countdown, hint ---- (no text bubbles during play: his decision, 1.8.11)
     const countEl = el('div', 'screen count'); countEl.setAttribute('aria-live', 'assertive');
     const COUNT = { 3: ['3', '#22c65e'], 2: ['2', '#ffce0a'], 1: ['1', '#ff8a1f'], 0: ['GO!', '#ff3b41'] };
     let countT = 0;
-    const toastEl = el('div', 'toast'); toastEl.setAttribute('role', 'status');
     const HINTS = { hold: 'Hold the circle to roll', steer: 'Drag left or right to lean', jump: 'Slide up, then let go to jump' };
     const hintEl = el('div', 'hint'); hintEl.setAttribute('role', 'status');
     const knob = el('div', 'knob', svg('svg', { viewBox: '0 0 58 58' }, svg('path', { d: 'M29 41V18M18.5 27.500L29 17L39.500 27.500', fill: 'none', stroke: '#2a1746', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
@@ -249,7 +248,7 @@
     const hand = svg('svg', { viewBox: '-22 -10 58 72', 'aria-hidden': 'true' }, use('thumb')), actTxt = el('span', 'cap'), jumpCap = el('span', 'cap', 'Jump'), jumpIcon = icon('i-jump'), jumpBtn = quick('yellow leap', [jumpIcon, jumpCap], 'onJump'), actBtn = quick('green act', [hand, actTxt], 'onAct');
     const handy = el('div', 'handy', [actBtn, jumpBtn]); jumpBtn.hidden = actBtn.hidden = true; const ACTS = { wheel: 'Get on', climb: 'Climb', hop: 'Hop off', drop: 'Let go' }; let can = null;
     const goBtn = quick('green gobtn', [label('Go!')], 'onGo'); goBtn.hidden = true; padEl.append(goBtn);
-    const overlay = el('div', 'screen', [padEl, handy, meterEl, toastEl, hintEl]);
+    const overlay = el('div', 'screen', [padEl, handy, meterEl, hintEl]);
 
     // ---- pause ----
     const resumeBtn = btn('big green', label('Resume'), () => call('onResume'));
@@ -337,7 +336,7 @@
         const from = now; now = name; padEl.hidden = name !== 'race' && name !== 'count'; handy.hidden = name !== 'race'; if (name === 'custom' && from === 'custom') return;
         const at = opts.where ? opts.where() : 'race'; homeTxt.textContent = contTxt.textContent = 'Room map'; atlasEl.hidden = name !== 'atlas'; if (name === 'atlas' || name === 'race' || name === 'count') { roaming = at === 'roam' && name !== 'atlas'; ROAM = rooms.find((q) => q.id === opts.room()) || ROAM; } menuEl.hidden = name !== 'menu'; customEl.hidden = name !== 'custom'; hudEl.hidden = !(name === 'count' || name === 'race' || name === 'pause'); pauseEl.hidden = name !== 'pause'; resEl.hidden = name !== 'results';
         overlay.classList.remove('gone'); hudEl.classList.remove('gone'); hudEl.inert = name === 'pause'; menuEl.inert = false; howEl.hidden = true; setEl.hidden = true;
-        if (name !== 'race' && name !== 'count') { clearTimeout(countT); countEl.textContent = ''; ui.meter(null); toastEl.classList.remove('on'); }
+        if (name !== 'race' && name !== 'count') { clearTimeout(countT); countEl.textContent = ''; ui.meter(null); }
         if (name === 'menu' || name === 'results' || name === 'pause') ui.hint(null);
         if (name !== 'results') confetti.textContent = '';
         if (name !== 'race' && name !== 'pause') ui.danger(0);
@@ -386,7 +385,7 @@
       tally(got, of, hop) { tallyN.textContent = String(got); tallyOf.textContent = `/ ${of}`; if (hop) { tally.classList.remove('hop'); void tally.offsetWidth; tally.classList.add('hop'); } },
       place(name, done) { placeEl.textContent = name; if (done) { const s = svg('svg', { class: 'tick', viewBox: '0 0 32 32', role: 'img', 'aria-label': 'all crumbs found' }); s.innerHTML = '<circle cx="16" cy="16" r="13.500" fill="#22c65e" stroke="#2a1746" stroke-width="3"/><path d="M10 16.600 14.300 20.800 22.200 12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'; placeEl.append(s); } placeEl.classList.remove('on'); void placeEl.offsetWidth; placeEl.classList.add('on'); },
       cheer(on) { party(on); if (on) hudEl.append(confetti); },
-      toast(text) { toastEl.replaceChildren(label(text)); toastEl.classList.remove('on'); void toastEl.offsetWidth; toastEl.classList.add('on'); },
+      wantKey(id) { const s = [...hudKeys.querySelectorAll('svg')][Object.keys(MC.KEYS).indexOf(id)]; if (!s) return; s.style.color = MC.KEYS[id].c; s.classList.remove('want'); void s.getBoundingClientRect(); s.classList.add('want'); setTimeout(() => { s.classList.remove('want'); if (s.classList.contains('no')) s.style.color = '#d8c49a'; }, 1500); },
       hint(name) {
         if (!name || !HINTS[name]) { hintEl.classList.remove('on'); return; }
         hintEl.replaceChildren(gesture(name), label(HINTS[name])); hintEl.classList.add('on');
@@ -407,7 +406,7 @@
         resEl.prepend(confetti); party(r.isBest);
       },
       setSound, dance,
-      over() { overlay.classList.add('gone'); hudEl.classList.add('gone'); toastEl.classList.remove('on'); }, // past the line: nothing in front of the cheering mouse
+      over() { overlay.classList.add('gone'); hudEl.classList.add('gone'); }, // past the line: nothing in front of the cheering mouse
       rank(n, of) { if (n === rankN) return; rankN = n; rankEl.textContent = n ? nth(n) : ''; rankEl.classList.toggle('first', n === 1); if (n && of) rankEl.append(el('small', '', ` / ${of}`)); }, // his place among the marbles
       tag(q) { const s = q ? JSON.stringify(q) : null; if (s === tagT) return; tagT = s; hudEl.classList.toggle('party', !!q); overlay.classList.toggle('game', !!q); tagEl.replaceChildren(...(q || []).map(([text, color, big]) => { const e = el('span', big ? 'big' : '', text); if (color) e.style.background = color; return e; })); }, // a party game: its own counters instead of clock and road: [[text, colour of the dot, big]]
       hearts(n, of) { if (n === heartN) return; heartN = n; hudEl.classList.toggle('song', n !== null); heartEl.replaceChildren(...(n === null ? [] : Array.from({ length: of || n }, (_, i) => el('i', i < n ? '' : 'gone')))); }, // a beat race: hearts instead of a clock
