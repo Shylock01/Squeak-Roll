@@ -1,6 +1,6 @@
 // Race 5: Carousel Canter. Unicorns travel round the music box on their platforms: step on, ride round the bend, step off.
 MC.level({
-  id: 'girlsroom-5', theme: 'girlsroom', n: 5, level: 4, gold: 50, par: 50, width: 6.4,
+  id: 'girlsroom-5', theme: 'girlsroom', n: 5, level: 4, gold: 47, par: 50, width: 6.4,
   name: 'Carousel Canter', blurb: 'Ride a unicorn round the bend!',
   pts: [[56, 30, 82], [30, 30, 86], [2, 29.6, 82], [-24, 29, 70], [-38, 28.6, 48], [-34, 28.4, 26], [-25, 28.4, 6], [-12, 28.4, -10], [8, 28.4, -15], [26, 28.6, -6], [35, 29, 14], [44, 29.4, 34], [60, 30, 46], [80, 30.6, 42], [89, 31, 24], [84, 31, 4], [68, 31.6, -8], [48, 32.4, -10], [30, 33, -18], [12, 33.6, -32], [-10, 34, -36], [-24, 34, -22]],
   gaps: [[122, 34], [236, 26], [374, 5.5]], steps: [[196, 0.6]],
