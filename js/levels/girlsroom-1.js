@@ -1,6 +1,6 @@
 // Race 1: Skip to It. The first roll through her room: over the soft friends, round the music box, and through skipping ropes that turn over the road.
 MC.level({
-  id: 'girlsroom-1', theme: 'girlsroom', n: 1, level: 1, width: 7.5,
+  id: 'girlsroom-1', theme: 'girlsroom', n: 1, level: 1, gold: 40, width: 7.5,
   name: 'Skip to It', blurb: 'Hop over the ropes, or roll under!',
   pts: [[-50, 24, 86], [-26, 24, 85], [0, 23.4, 80], [26, 22.6, 74], [43, 22.4, 58], [41, 22.4, 38], [24, 23, 27], [2, 23.4, 33], [-18, 24.4, 44], [-37, 25.4, 40], [-42, 25.4, 20], [-26, 25, 0], [0, 24, -8], [28, 23.4, -10], [54, 22.6, -4], [71, 22.4, 14], [73, 22.4, 38], [68, 22.4, 60]],
   gaps: [[104, 2.5], [226, 3], [320, 3]], steps: [[176, 0.5]],

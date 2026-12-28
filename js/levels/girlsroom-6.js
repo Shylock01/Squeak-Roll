@@ -1,6 +1,6 @@
 // Race 6: Midnight Ball. Night has fallen: along the star road past the moon cloud, high over the room, with everything the day has taught him.
 MC.level({
-  id: 'girlsroom-6', theme: 'girlsroom', n: 6, level: 5, par: 78, width: 6.6, night: true,
+  id: 'girlsroom-6', theme: 'girlsroom', n: 6, level: 5, gold: 65, par: 78, width: 6.6, night: true,
   name: 'Midnight Ball', blurb: 'The stars are out. Everybody is dancing!',
   pts: [[94, 32, 84], [96, 32, 62], [92, 33, 40], [78, 38.6, 32.6], [62, 43.4, 34.4], [46, 44.4, 39], [30, 44.8, 42], [8, 50, 38], [-14, 54, 30], [-26, 53, 12], [-26, 51.6, -10], [-14, 50, -28], [6, 48.4, -34], [22, 47, -26], [38, 45, -16], [58, 43, -14], [74, 40, -2], [76, 36.6, 14], [63, 34, 24], [45, 33.4, 21], [28, 33.2, 7], [10, 33, -4], [-14, 33, -2], [-33, 33, 12], [-41, 32.6, 32], [-36, 32.2, 54], [-18, 32, 70], [6, 31.6, 74], [30, 31, 72], [54, 30.6, 74]],
   gaps: [[94, 9], [168, 26], [262, 13], [366, 9], [486, 6]], steps: [[318, -0.6]], widths: [[0, 6.6], [116, 6.6], [124, 8.6], [136, 8.6], [144, 6.6], [416, 6.6], [424, 8.6], [438, 8.6], [446, 6.6]],

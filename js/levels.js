@@ -19,7 +19,7 @@
   };
   MC.soonDate = (now = new Date()) => { const [y, m, d] = MC.SOON.date.split('-').map(Number), t = new Date(y, m - 1, d), day = new Date(now.getFullYear(), now.getMonth(), now.getDate()); if (t < day) t.setTime(new Date(day.getFullYear(), day.getMonth(), day.getDate() + ((6 - day.getDay() + 7) % 7)).getTime()); return t.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }); };
   MC.level = function (m) {
-    const c = MC.buildCourse(m), gold = m.par || (c.length / 12) * 1.25; m.finishS = c.length - RUN_OUT; m.medals = { gold: half(gold), silver: half(gold * 1.3), bronze: half(gold * 1.7) }; m.length = c.length;
+    const c = MC.buildCourse(m), gold = m.par || (c.length / 12) * 1.25; m.finishS = c.length - RUN_OUT; m.medals = { gold: m.gold || half(gold), silver: half(gold * 1.3), bronze: half(gold * 1.7) }; m.length = c.length;
     const i = MC.maps.findIndex((q) => q.id === m.id); if (i < 0) MC.maps.push(m); else MC.maps[i] = m; return m;
   };
   MC.levelsOf = (theme) => { const T = MC.themes.find((q) => q.id === theme); return T.maps ? T.maps.map((id) => MC.maps.find((m) => m.id === id)) : MC.maps.filter((m) => m.theme === theme).sort((a, b) => a.n - b.n); };

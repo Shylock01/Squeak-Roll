@@ -1,6 +1,6 @@
 // Race 2: Tea Time. Along the tea garden and up between the slides: saucers sail over the gaps, teapots pour across the road.
 MC.level({
-  id: 'girlsroom-2', theme: 'girlsroom', n: 2, level: 2, par: 50, width: 7,
+  id: 'girlsroom-2', theme: 'girlsroom', n: 2, level: 2, gold: 40, par: 50, width: 7,
   name: 'Tea Time', blurb: 'Hop on a saucer, and mind the hot tea!',
   pts: [[64, 28, 84], [40, 29, 84], [14, 30, 80], [-12, 31, 82], [-38, 32, 84], [-64, 33, 80], [-84, 34, 66], [-90, 34.6, 46], [-85, 34.6, 24], [-83, 34.6, 0], [-83, 34.6, -20], [-83, 34.6, -33], [-79.4, 34.2, -41.6], [-71.6, 33.4, -45.4], [-64, 32.6, -41.6], [-60.6, 31.8, -33], [-60.6, 30.4, -14], [-56, 29.6, 8], [-42, 29, 24], [-22, 28.4, 30], [0, 28, 40], [22, 28, 50], [44, 28, 44]],
   gaps: [[64, 9], [160, 9], [193, 3.5], [262, 9], [320, 5], [374, 6.5]], widths: [[196, 7.4], [240, 7]],

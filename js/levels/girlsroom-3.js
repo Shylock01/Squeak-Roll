@@ -1,6 +1,6 @@
 // Race 3: Blow Dry. Under the canopy of the bed and along the window: hair dryers blow across the road, and two of them blow him over wide gaps.
 MC.level({
-  id: 'girlsroom-3', theme: 'girlsroom', n: 3, level: 3, width: 6.8,
+  id: 'girlsroom-3', theme: 'girlsroom', n: 3, level: 3, gold: 45, width: 6.8,
   name: 'Blow Dry', blurb: 'Lean into the wind, or let it carry you!',
   pts: [[96, 36, -82], [96, 36, -58], [95, 36, -30], [95, 36, -4], [97, 35, 22], [95, 34.4, 46], [84, 34, 66], [62, 34.4, 76], [36, 35, 78], [10, 36, 74], [-14, 37, 62], [-28, 38, 44], [-26, 39, 24], [-10, 39, 8], [10, 38.6, -5], [34, 38, -14], [56, 37, -14], [70, 36, 0], [70, 35.4, 20], [58, 35, 36], [40, 34.4, 46], [18, 34, 48]],
   gaps: [[92, 12], [204, 12], [276, 4], [388, 5]], widths: [[60, 7.4], [110, 6.8]],
