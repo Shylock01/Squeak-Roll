@@ -171,8 +171,8 @@
     function tape(pts, w, color, o = {}) { const g = G.empty(), ty = o.y ?? (o.dash ? 0.13 : 0.09); for (let i = 0; i < pts.length - 1; i++) { const [a, b] = pts[i], [c, d] = pts[i + 1], l = hypot(c - a, d - b), nx = (-(d - b) / l) * w / 2, nz = ((c - a) / l) * w / 2, e = o.dash || l, m = max(1, floor(l / (e * (o.dash ? 1.8 : 1)))); for (let k = 0; k < m; k++) { const t0 = o.dash ? k / m : 0, t1 = o.dash ? t0 + 0.55 / m : 1, x0 = MC.lerp(a, c, t0), z0 = MC.lerp(b, d, t0), x1 = MC.lerp(a, c, t1), z1 = MC.lerp(b, d, t1); Q(g, [x0 - nx, ty, z0 - nz], [x0 + nx, ty, z0 + nz], [x1 + nx, ty, z1 + nz], [x1 - nx, ty, z1 - nz], color, [0, 1, 0]); } } add('matte', g, null, { solid: false, cast: false }); }
 
     const quads = (y, x0, z0, x1, z1, c, face = [0, 1, 0]) => Q(G.empty(), [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, face);
-    // a little creature: egg body, big ears, dot eyes
-    function mouseling(x, y, z, h, s, fur, cloth) { const m = at(x, y, z, -h, s), g = G.empty(), b = (r, sx, sy, sz, px, py, pz, c, q = 10) => G.into(g, G.xf(G.sphere(r, c, q, q - 3), M.mul(M.t(px, py, pz), M.s(sx, sy, sz)))); b(0.55, 1, 1.15, 0.95, 0, 0.6, 0, cloth || fur); b(0.48, 1.05, 0.95, 1, 0, 1.45, -0.05, fur); b(0.12, 1, 1, 1, 0, 1.4, -0.56, '#ff7a9a', 6); for (const k of [-1, 1]) { b(0.33, 1, 1, 0.35, k * 0.42, 1.88, 0.06, fur, 8); b(0.21, 1, 1, 0.35, k * 0.42, 1.88, -0.03, '#ffb3c8', 6); b(0.085, 1, 1.3, 0.6, k * 0.2, 1.55, -0.47, '#2d2340', 6); b(0.15, 1, 1, 1, k * 0.5, 0.85, -0.25, fur, 6); } G.into(g, G.tube([[0, 0.25, 0.5], [0.25, 0.2, 0.95], [0.1, 0.45, 1.3]], 0.06, '#ffb3c8', 4)); add('matte', g, m, { solid: false }); collider.add(G.xf(G.cyl(0.5, 0.55, 1.8, C.white, 6), M.t(0, 0.9, 0)), m); }
+    // the mice who live here (js/npc.js): where each stands and looks; what they wear is drawn by lot
+    const folkAt = []; function townMouse(x, y, z, h, s = 1) { folkAt.push({ x, y, z, h, s }); collider.add(G.xf(G.cyl(0.3, 0.33, 1.3, C.white, 8), M.t(0, 0.65, 0)), at(x, y, z, 0, s)); }
     function dustBunny(x, y, z, h, s, c = '#b9a9d8') { const g = G.empty(), b = (r, sx, sy, sz, px, py, pz, cc, q = 9) => G.into(g, G.xf(G.sphere(r, cc, q, q - 2), M.mul(M.t(px, py, pz), M.s(sx, sy, sz)))); b(1, 1.1, 0.85, 1.05, 0, 0.8, 0, c, 12); for (let i = 0; i < 7; i++) b(0.42, 1, 1, 1, cos(i * 0.9) * 0.85, 0.5 + 0.35 * (i % 3), sin(i * 0.9) * 0.8, lighter(c, 0.15 + 0.1 * (i % 2)), 7); for (const k of [-1, 1]) { b(0.24, 0.8, 2.1, 0.6, k * 0.36, 1.95, 0.05, c, 7); b(0.13, 0.8, 1, 0.5, k * 0.28, 1.02, -0.98, '#35284a', 6); } b(0.09, 1, 1, 1, 0, 0.82, -1.05, '#ff8fb0', 5); add('matte', g, at(x, y, z, -h, s), { solid: false }); collider.add(G.xf(G.sphere(1, C.white, 8, 5), M.t(0, 0.8, 0)), at(x, y, z, 0, s), 'bounce'); }
 
     // ================= THE ROOM =================
@@ -549,7 +549,7 @@
       // shoe box terrace with a roof garden, up a comb of ramps
       box(13.4, y, -19.4, 23.6, y + 5, -8.5, C.violet, { r: 0.3 }); box(13.4, y + 4.4, -19.7, 23.6, y + 5.2, -8.5, C.yellow, { r: 0.1 }); for (const x of [15.4, 21.6]) { win(x, 2.6, -19.55, 1.6, 1.8); lamp(x, y + 2.6, -20.8, 3.4, '#ffd873', 0.4); } door(18.5, -19.6, PI, 1, C.pink); wedge(5.1, y, -12, -PI / 2, 7.2, 16.8, 5.2, [C.pink, C.cream]); S('plant', { h: 5 }, 21.8, -10.4, 0, 1, 5.2); yield;
       // village life: spool tables, matchbox bed, cheese shop, mice
-      S('spool', { color: C.red }, -32.6, -11.8, 0, 1.3); S('button', { color: C.sky }, -32.8, -14.6, 0, 1.2); S('button', { color: C.yellow }, -29.8, -11, 0, 1.2); mouseling(-33, y + 0.2, -15, 2.9, 0.95, '#d9b48a', C.blue); mouseling(-29.4, y + 0.2, -11, -1.5, 0.9, '#f3efe8', C.red); mouseling(-19.7, y, -49.6, 3.1, 1, '#a8a2b8', C.yellow); mouseling(1, y, -54, 3.4, 0.85, '#c98f5e', C.pink); mouseling(22.4, y + 5.2, -18, -2.4, 0.9, '#f0d9b8', C.teal); yield;
+      S('spool', { color: C.red }, -32.6, -11.8, 0, 1.3); S('button', { color: C.sky }, -32.8, -14.6, 0, 1.2); S('button', { color: C.yellow }, -29.8, -11, 0, 1.2); townMouse(-33, y + 0.2, -15, 2.9, 1.20); townMouse(-29.4, y + 0.2, -11, -1.5, 1.12); townMouse(-19.7, y, -49.6, 3.1, 1.22); townMouse(1, y, -54, 3.4, 1.08); townMouse(22.4, y + 5.2, -18, -2.4, 1.14); yield;
       const ch = G.extrude([[-3.4, -1.6], [3.4, -1.6], [3.4, 1.6], [-3.4, 0.2]], 4.4, '#ffd23f', '#ffdf6a'); add('gloss', ch, at(21.6, y + 1.6, -43.2, -PI / 2)); for (const [x, yy, z] of [[19.37, 1.3, -44.8], [19.37, 1.9, -42.2], [19.37, 0.8, -41.4]]) add('gloss', G.disc(0.45, '#e8a51f', 8), M.mul(M.t(x, y + yy, z), M.rz(PI / 2)), { solid: false }); yield;
       box(-6.6, y, -55.4, -0.6, y + 1.5, -51, C.sky, { r: 0.15 }); box(-6.2, y + 1.5, -55, -1, y + 1.9, -51.4, C.cream, { r: 0.15 }); box(-6.2, y + 1.7, -55.1, -3, y + 2.2, -51.3, C.red, { r: 0.2 }); prop('pillow', { color: C.white }, at(-1.9, y + 1.9, -53.2, PI / 2, 0.13), { solid: false }); yield;
 
@@ -560,7 +560,7 @@
       const pc = [[-26, YU + 0.25, 63.1], [-10, YU + 0.25, 63.1], [6, YU + 0.25, 63.1]], R0 = 7.6; sweep(path(pc, 4), (f, i) => { const o = []; for (let k = 0; k < 12; k++) { const a0 = -PI / 2 - 1.25 + (k / 12) * 2.5, a1 = a0 + 2.5 / 12, p = (a, r) => [r * cos(a), R0 + r * sin(a)]; o.push([...p(a0, R0), ...p(a1, R0), -cos(a0), -sin(a0), i % 3 === 1 ? '#ffb06a' : '#ff9550', -cos(a1), -sin(a1)]); o.push([...p(a0, R0 + 0.35), ...p(a1, R0 + 0.35), cos(a0), sin(a0), '#e0703a', cos(a1), sin(a1)]); } for (const a of [-PI / 2 - 1.25, -PI / 2 + 1.25]) o.push([R0 * cos(a), R0 + R0 * sin(a), (R0 + 0.35) * cos(a), R0 + (R0 + 0.35) * sin(a), 0, 1, C.yellow]); return o; }, 'gloss'); yield;
       for (const [z, r, c] of [[32.4, 1.2, C.red], [35.8, 0.8, C.yellow], [66.8, 1.1, C.blue], [69.2, 0.6, C.lime]]) add('gloss', G.tube([[-39.4, CY - 2.4, z], [19.4, CY - 2.4, z]], r, c, 10), null, { solid: false }); for (const [x, z, c] of [[-37.9, 32.4, C.red], [17.9, 32.4, C.red]]) { add('gloss', G.tube([[x, YU, z], [x, CY - 2.4, z]], 1.2, c, 10)); } for (const [x, z] of [[-30, 33.8], [-4, 33.8], [-20, 66.4]]) { add('gloss', G.xf(G.torus(1.5, 0.3, C.yellow, 16, 6), M.rx(PI / 2)), M.t(x, CY - 3.6, z + 0.6), { solid: false }); line([x - 1.5, CY - 3.6, z + 0.6], [x + 1.5, CY - 3.6, z + 0.6], 0.2, C.yellow, { fin: 'gloss' }); } yield;
       box(-39.4, YU, 70.6, 10.6, YU + 5, 77.4, C.yellow, { fin: 'gloss' }); box(-39.4, YU + 4.9, 70.3, 10.7, YU + 5.6, 77.4, C.pink, { fin: 'gloss' }); cyl(14.4, YU, 73, 3, 0.7, C.teal, { fin: 'gloss', seg: 18, solid: false }); updrafts.push({ min: [11, YU, 69.4], max: [18.4, YU + 7.6, 77], speed: 12, color: '#e8fbff' }); lights([-38, -4, 34], [18, -4, 70], 1.2, 12); lights([-38, -4, 76], [18, -4, 36], 1.2, 12); yield;
-      dustBunny(15.2, YU, 32.6, 4, 1, '#a9d8c0'); mouseling(-38.4, YU, 58, 1.6, 1, '#e8c79a', C.orange); prop('spool', { color: C.violet }, at(18, YU, 58, 0, 1.4)); yield;
+      dustBunny(15.2, YU, 32.6, 4, 1, '#a9d8c0'); townMouse(-38.4, YU, 58, 1.6, 1.17); prop('spool', { color: C.violet }, at(18, YU, 58, 0, 1.4)); yield;
       // ---- the coin vault ----
       tunnel([[24, YU, -26], [30, YU, -26], [43, YU, -21.6], [54, YU, -9], [63.5, YU, 6], [74, YU, 16], [82, YU, 18]], {}); yield; 
       cave(82, 116, 2, 40, col2('#7a6ae0', '#8878ee'), [['w', 12.9, 23.1, 7.4], ['s', 96, 102, 6.6]], { wool: ['#c9a2ff', '#b98df5', '#d6b6ff'] }); yield;
@@ -591,7 +591,7 @@
       end(45, 0, 46.9, -1, '#ffd195'); box(45, 46.8, zb, 60, 48, -94.9, '#ffb7d3', { r: 0.1 }); yield; 
       for (const [a, b] of [[[-66, 40, -104.4], [0, 14, -104.4]], [[0, 8, -104.4], [34, 8, -104.4]], [[-66, 52, -104.4], [34, 46, -104.4]], [[8, -4, -104.4], [36, -4, -104.4]], [[46, 58, -104], [60, 56, -104]]]) lights(a, b, 1.5, max(5, Math.round(hypot(b[0] - a[0], b[1] - a[1]) / 6)), ['#ffd873', '#ff9ccb', '#9be8ff', '#b8f28a'], '#7a5a9a'); yield; 
       add('gloss', G.tube([[-66, 38, zb + 2], [-20, 38, zb + 2], [-14, 34, zb + 2], [-14, 24, zb + 2]], 0.9, C.sky, 8), null, { solid: false }); add('gloss', G.tube([[30, 60, zb + 2], [30, 14, zb + 2], [24, 10, zb + 2], [10, 10, zb + 2]], 0.8, C.orange, 8), null, { solid: false }); yield;
-      mouseling(9, 0, -104.4, 2.6, 1, '#d9b48a', C.green); mouseling(-66.8, 29, -104.6, 1.2, 0.9, '#f0d9b8', C.violet);
+      townMouse(9, 0, -104.4, 2.6, 1.20); townMouse(-66.8, 29, -104.6, 1.2, 1.12);
     })(); yield;
 
     // ================= PICTURES: one sheet for every poster, drawing and screen =================
@@ -742,7 +742,7 @@
       const a = isUnder(st), b = isDen(st), far = !seen.last || hypot(st.x - seen.last[0], st.y - seen.last[1], st.z - seen.last[2]) > 12, k = far ? 1 : 0.06; seen.last = [st.x, st.y, st.z]; seen.cosy += (a - seen.cosy) * k; seen.den += (b - seen.den) * k;
       for (const q in DAY) { if (q === 'sun') continue; const d = DAY[q], m = seen.cosy, n = seen.den * (1 - seen.cosy); if (typeof d === 'number') { env[q] = MC.lerp(MC.lerp(d, DEN[q] ?? d, n), COSY[q] ?? d, m); continue; } env[q] = d.map((v, i) => MC.lerp(MC.lerp(v, DEN[q] ? DEN[q][i] : v, n), COSY[q] ? COSY[q][i] : v, m)); } return env;
     }
-    yield; const built = yield* B.steps(R, up), mShade = up(shade), mSunny = up(sunny), mBeams = up(beams), mGlass = up(glassy), mPiles = R.light ? piles.map(([g, [mt, len, n]]) => ({ mesh: up(g), o: { gloss: 0.05, rim: 0.1, cast: false, fur: { only: true, mat: MC.MAT[mt], len, n } } })) : []; yield;
+    yield; const built = yield* B.steps(R, up), mShade = up(shade), mSunny = up(sunny), mBeams = up(beams), mGlass = up(glassy), mPiles = R.light ? piles.map(([g, [mt, len, n]]) => ({ mesh: up(g), o: { gloss: 0.05, rim: 0.1, cast: false, fur: { only: true, mat: MC.MAT[mt], len, n } } })) : [], folk = MC.createFolk ? yield* MC.createFolk(R, folkAt, up) : null; yield;
     const FLAT = { alpha: 0.1, cast: false, noShadow: true, gloss: 0, rim: 0 }, LIGHT = { add: true, alpha: 0.12, cast: false, noShadow: true, gloss: 0, rim: 0 }, BEAM = { add: true, alpha: 0.055, cast: false, noShadow: true, gloss: 0, rim: 0 }, SHEET = { cast: false, gloss: 0.05, rim: 0.05 }; yield;
     const HOLES = [[-51, -32], [36, 52], [99, 58]];
     function draw(r, t, st) {
@@ -763,6 +763,7 @@
         const bx = MC.clamp(st.x, -112, -52), bz = MC.clamp(st.z, -50, 12); if (hypot(bx - st.x, bz - st.z) < 45) for (let i = 0; i < 26; i++) { const x = bx + ((i * 37.7 + t * (0.5 + (i % 3) * 0.3)) % 40) - 20, z = bz + ((i * 23.3 + t * 0.4) % 44) - 22, y = 2 + ((i * 13.1 + t * 0.7 + sin(t + i)) % 24); if (x < -118) continue; r.sprite(x, y, z, 0.13 + (i % 3) * 0.05, '#fff6c8', 0.5 + 0.4 * sin(t * 2 + i * 1.7), 0); }
       }
       if (pictures) r.draw(pictures, null, SHEET);
+      if (folk) folk.draw(r, t, st, { show: (q) => (q.y < -2 ? low : nearWall), far: 70 });
       if (r.light) for (const q of lamps) { if ((q.y < -1.5) !== below && !atHole) continue; const d = hypot(q.x - st.x, q.y - st.y, q.z - st.z), rg = q.reach || (q.still ? 8 + q.r * 2.6 : 9); if (d < rg + 22) r.light(q.x, q.y, q.z, rg, q.c, q.power || (q.still ? 1.5 : 1.1), (q.still ? 0.95 + 0.05 * sin(t * 2.6 + q.x) : 0.8 + 0.25 * sin(t * 2.3 + q.tw))); }
       // glowing halos of lamps nearby
       for (const q of lamps) { if (!q.a || ((q.y < -1.5) !== below && !atHole)) continue; if (q.z < -95.4 !== wall && !nearWall) continue; const d = hypot(q.x - e[0], q.y - e[1], q.z - e[2]); if (d > (q.r > 9 ? 200 : 75) || d < q.r * 0.6) continue; const f = q.r > 9 ? 1 : MC.clamp((75 - d) / 20, 0, 1); r.sprite(q.x, q.y, q.z, q.r, q.c, q.a * f * (q.still ? 0.94 + 0.06 * sin(t * 2 + q.x) : 0.72 + 0.28 * sin(t * 2.3 + q.tw)), 0); }
@@ -771,7 +772,7 @@
     }
     return {
       name: MC.ROAM.name, env, collider, spawn: { x: -3, y: 0, z: 66, h: 0 }, crumbs, areas, updrafts, climbs, gates, killY: YU - 12, ambient, draw,
-      dispose(r) { built.free(r); for (const m of [...mPiles.map((q) => q.mesh), mShade, mSunny, mBeams, mGlass, pictures, anim.cat.mesh, anim.fan.mesh, anim.mobile.mesh, ...anim.train.cars]) if (m) r.free(m); },
+      dispose(r) { built.free(r); folk?.free(r); for (const m of [...mPiles.map((q) => q.mesh), mShade, mSunny, mBeams, mGlass, pictures, anim.cat.mesh, anim.fan.mesh, anim.mobile.mesh, ...anim.train.cars]) if (m) r.free(m); },
       info: { tris: built.tris, calls: built.calls, list: built.list, stats, bridges },
     };
   }

@@ -190,7 +190,7 @@
   const vec4 uFur=vec4(0.);
   #endif
   uniform mat4 uVP,uM,uS; uniform mat3 uN; uniform int uDef;
-  out vec3 vP,vN,vL,vM; out vec4 vC,vS; out vec2 vU; flat out int vI;
+  out vec3 vP,vN,vL,vM; out vec4 vC,vS; out vec2 vU; flat out int vI; invariant gl_Position; // fur is drawn twice and has to land on exactly the same depth
   #if @W@
   // many of one shape in one go (crowd): where each one stands and its size; how it is turned, and its flash; its colour and how solid it is
   layout(location=4) in vec4 iP; layout(location=5) in vec4 iQ; layout(location=6) in vec4 iC; flat out vec4 vQ; flat out vec2 vF;
@@ -211,6 +211,7 @@
   #define CUT @C@
   #define CROWD @W@
   #define SLIM @S@
+  #define HAIR @H@
   precision highp float; precision highp int; precision highp sampler2DShadow; precision highp sampler2DArray;
   in vec3 vP,vN,vL,vM; in vec4 vC,vS; in vec2 vU; flat in int vI; out vec4 o;
   #if CUT
@@ -252,34 +253,47 @@
   uniform mat3 uN;
   #define UN(x) (uN*(x))
   #endif
+  // armour of a beetle: broad soft lights that slide over it, blue that turns to teal where it bends away and to violet at the very edge. k: how polished; on: 0 .. 1 is it armour here
+  float armour(inout vec3 c,vec3 n,vec3 v,float k,float on){ vec3 rr=reflect(-v,n); float w=atan(rr.x,rr.z)*2.+rr.y*2.6,f=1.-clamp(dot(n,v),0.,1.),g=dot(rr,normalize(uSun+vec3(0.,.25,0.)));
+    c=mix(c,c*vec3(.60,1.34,1.12)+vec3(0.,.02,.02),on*.55*smoothstep(.10,.42,f)*(1.-smoothstep(.45,.75,f))); c=mix(c,vec3(.45,.62,.84),on*.42*smoothstep(.62,.95,f)); // teal, then a pale edge
+    c=mix(c,vec3(.62,.78,.95),on*k*.75*smoothstep(.45,.95,g)); c=mix(c,vec3(1.),on*min(1.,k*1.9)*smoothstep(.955,.975,g)); // a broad sheen, and in it the bright spot of something really polished
+    return on*k*(.06+.95*smoothstep(.2,.9,rr.y)+.45*pow(.5+.5*sin(w),8.)-.3*smoothstep(-.25,-.8,rr.y)); }
+  // polished plastic, like a new toy: a broad soft sheen with one crisp white spot in it, its colour stays its own
+  float plastic(inout vec3 c,vec3 n,vec3 v,float k,float on){ vec3 rr=reflect(-v,n); float f=1.-clamp(dot(n,v),0.,1.),g=dot(rr,normalize(uSun+vec3(0.,.25,0.))); c=mix(c,min(c*1.25+.22,vec3(1.)),on*k*(.55*smoothstep(.40,.95,g)+.45*smoothstep(.55,.95,f))); c=mix(c,vec3(1.),on*min(1.,k*2.)*smoothstep(mix(.915,.950,smoothstep(.2,.4,k)),mix(.992,.972,smoothstep(.2,.4,k)),g)); return on*k*(.05+.7*smoothstep(.2,.9,rr.y)-.25*smoothstep(-.25,-.8,rr.y)); }
   vec3 lin(vec3 c){ return c*(c*(c*.305306011+.682171111)+.012522878); }
   #if CUT
   // his eyes (material 39), drawn right on the face: white, tall iris with a glow below, dark rim, highlights, lid and lash line.
-  // uIris: look x, y, size of the iris, how far the lid is open (1 .. -1); uLid: slant of the lid, size of the eye, 1 = happy arch, 1 = no iris
+  // uIris: look x, y, size of the iris (above 2: the whole eye is black, below 0: that big, but charcoal instead of brown), how far the lid is open (1 .. -1); uLid: slant of the lid, size of the eye, 1 = happy arch (0 .. .4: the lid cuts straight across, for angry and sad eyes), 1 = no iris (0 .. .4: the iris shrinks to a small black dot, for fright)
   uniform vec4 uIris,uLid;
-  vec4 eye(vec3 fur,out float cov){ float sd=vL.x<0.?-1.:1.; vec2 p=vec2(abs(vL.x)-.112,vL.y)/uLid.y; const vec2 R=vec2(.0655,.0885); float px=max(fwidth(p.x)+fwidth(p.y),1e-5)*.6;
-    vec2 q=p/R; float x=clamp(q.x,-1.,1.),s=sqrt(max(1.-x*x,.02)),joy=uLid.z;
+  vec4 eye(vec3 fur,out float cov){ float IZ=abs(uIris.z); float sd=vL.x<0.?-1.:1.; vec2 p=vec2(abs(vL.x)-.112,vL.y)/uLid.y; const vec2 R=vec2(.0655,.0885); float px=max(fwidth(p.x)+fwidth(p.y),1e-5)*.6;
+    vec2 q=p/R; float x=clamp(q.x,-1.,1.),s=sqrt(max(1.-x*x,.02)),joy=uLid.z,cut=joy>.5?0.:joy*2.5; s=mix(s,1.,cut);
     #define AA(d) smoothstep(px,-px,d)
     float o=(length(q)-1.)*length(q)/max(length(q/R),1e-4);                                   // the outline of the white
-    float k=uIris.w,f=joy>.5?R.y*(.62*s-.22):R.y*k*s-uLid.x*p.x, m=joy>.5?-R.y*.62*x/(s*R.x):-R.y*k*x/(s*R.x)-uLid.x, t=(p.y-f)/sqrt(1.+m*m); // the edge of the upper lid
+    float k=uIris.w,f=joy>.5?R.y*(.62*s-.22):R.y*k*s-uLid.x*p.x, m=joy>.5?-R.y*.62*x/(s*R.x):-R.y*k*x*(1.-cut)/(s*R.x)-uLid.x, t=(p.y-f)/sqrt(1.+m*m); // the edge of the upper lid
     // lash line: thin at the nose, thick over the eye, running out softly at the outer corner; no points
     float w=mix(.0035,.0125,smoothstep(-1.02,.25,q.x))*(joy>.5?1.3:1.); w*=(1.-.97*smoothstep(joy>.5?.55:.30,.985,q.x))*(1.-.9*smoothstep(joy>.5?.55:.72,.985,-q.x)); /* both ends run out to a fine point */ float line=max(abs(t-w*.35)-w*.75,abs(q.x)-.985);
-    float ink=AA(line); vec3 INK=vec3(.135,.07,.055); if(joy>.5){ cov=ink; return vec4(INK,0.); }
+    float ink=AA(line)*mix(1.,AA(o-.002),cut); vec3 INK=vec3(.135,.07,.055); if(joy>.5){ cov=ink; return vec4(INK,0.); }
     // the white, a little blue in the shadow of the lid
     vec3 c=mix(vec3(1.,.995,.98),vec3(.70,.76,.88),.75*smoothstep(-.034,.0,t)); c=mix(c,vec3(.86,.87,.92),smoothstep(-.02,0.,o)*.6); float gl=.34;
-    if(uLid.w<.5){ float L=sd*uIris.x; /* looking straight ahead both irises rest against the inner edge, as on the character sheet */ vec2 G=vec2(-.0218+L*.0225+L*L*.0085,-.0095+uIris.y*(uIris.y<0.?.02:.024)),I=vec2(.0418,.0630)*uIris.z; vec2 d=(p-G)/I; float r=length(d),ie=(r-1.)*I.x;
+    if(uLid.w<.5){ float L=sd*uIris.x; /* looking straight ahead both irises rest against the inner edge, as on the character sheet */ vec2 G=vec2(-.0218+L*.0225+L*L*.0085,-.0095+uIris.y*(uIris.y<0.?.02:.024)),I=vec2(.0418,.0630)*IZ; float dot_=clamp(uLid.w*2.5,0.,1.); G=mix(G,vec2(-.004+L*.034,uIris.y*.03),dot_); I=mix(I,vec2(.0215,.0210),dot_); vec2 d=(p-G)/I; float r=length(d),ie=(r-1.)*I.x;
       vec3 i=mix(vec3(.52,.27,.115),vec3(.25,.115,.055),smoothstep(-.95,-.1,d.y)); i=mix(i,vec3(.115,.05,.032),smoothstep(-.15,.75,d.y)); i+=vec3(.20,.12,.045)*smoothstep(.55,0.,length((d-vec2(0.,-.62))*vec2(.95,1.25)));
+      if(uIris.z<0.) i=mix(vec3(.22,.215,.225),vec3(.06,.055,.065),smoothstep(-1.,.35,d.y)); // charcoal
       i=mix(i,vec3(.075,.032,.024),smoothstep(.80,.93,r)); vec2 u=(d-vec2(0.,.06))/vec2(.53,.56); i=mix(i,vec3(.045,.02,.02),smoothstep(1.10,.92,length(u)));
-      i*=mix(1.,.62,smoothstep(-.03,0.,t)); float in_=AA(ie); c=mix(c,i,in_); gl=mix(gl,.30,in_);
-      vec2 H=(p-G*vec2(.75,.8)-vec2(sd*.0135,.0245)*uIris.z)/(vec2(.0135,.0185)*mix(1.,uIris.z,.5)),h=(p-G-vec2(-sd*.0145,-.0315)*uIris.z)/(vec2(.0062,.0085)*uIris.z); float hi=max(AA((length(H)-1.)*.013),.8*AA((length(h)-1.)*.006))*smoothstep(.66,.8,uIris.z); /* frightened: tiny irises without a glint */ c=mix(c,vec3(1.),hi); gl=mix(gl,.72,hi); }
+      i=mix(i,vec3(.030,.024,.030),smoothstep(1.8,2.2,IZ)); i*=mix(1.,.62,smoothstep(-.03,0.,t)); i=mix(i,vec3(.012,.009,.009),smoothstep(.2,.8,dot_)); float in_=AA(ie); c=mix(c,i,in_); gl=mix(gl,.30,in_);
+      vec2 H=(p-G*vec2(.75,.8)-vec2(sd*.0135,.0245)*IZ)/(vec2(.0135,.0185)*mix(1.,IZ,.5)),h=(p-G-vec2(-sd*.0145,-.0315)*IZ)/(vec2(.0062,.0085)*IZ); float hi=max(AA((length(H)-1.)*.013),.8*AA((length(h)-1.)*.006))*smoothstep(.66,.8,IZ)*(1.-smoothstep(0.,.5,dot_)); /* frightened: tiny irises without a glint */ c=mix(c,vec3(1.),hi); gl=mix(gl,.72,hi); }
     float lid=AA(-t); c=mix(c,fur,lid); gl=mix(gl,0.,lid);                                     // the lid comes down over all of it
     float low=AA(abs(o+.0004)-.0017)*step(p.y,f)*.62; float in2=AA(o); cov=max(max(in2,low),ink); c=mix(c,vec3(.36,.22,.16),low); gl*=1.-low; c=mix(c,INK,ink); gl*=1.-ink; return vec4(c,gl); }
   #endif
   float ggx(float nh,float a){ float a2=a*a,d=nh*nh*(a2-1.)+1.; return a2/(3.1416*d*d+1e-5); }
   void main(){ vec4 b=vC; float a=uAlpha; int id=vI;
   #if CUT
-    if(uFur.x>0.&&id!=int(uFur.z)) discard; if(uHasTex>.5){ vec4 t=texture(uTex,vU); if(t.a<.02) discard; b.rgb=t.rgb; b.a=.4; a*=t.a; id=0; }
+  #if !HAIR
+    if(uFur.x>0.&&id!=int(uFur.z)) discard;
+  #endif
+  #if !HAIR
+    if(uHasTex>.5){ vec4 t=texture(uTex,vU); if(t.a<.02) discard; b.rgb=t.rgb; b.a=.4; a*=t.a; id=0; }
     if(id==39){ float cov; b=eye(b.rgb,cov); id=0; if(cov<.02) discard; a*=cov; }
+  #endif
   #endif
     vec3 n=normalize(vN+vec3(0.,1e-6,0.)),v=uEye-vP; float dist=length(v); v/=dist; float dip=1.;
   #if CROWD
@@ -312,12 +326,17 @@
       if(uSk.w>.5){ // wet ice: the far side only as a soft glow of colour; bright glints that jump from cut to cut, the sky in it, whiter where one looks along it
         if(!gl_FrontFacing){ vec4 f=textureLod(uTex,vU,5.5); b.rgb=f.rgb*.85; a*=f.a*.6; }
         else { vec3 rr=reflect(-v,n); float ed=pow(1.-clamp(dot(n,v),0.,1.),3.),g1=smoothstep(.90,.975,dot(rr,uSun)),g2=smoothstep(.25,.95,rr.y); b.rgb=mix(b.rgb,vec3(.55,.88,1.),clamp(ed*.5+g2*.16,0.,.7)); b.rgb=mix(b.rgb,vec3(1.),g1*.8); a*=clamp(c.a+ed*.45+g2*.12+g1*.5,0.,1.); } }
+      else if(uSk.x>1.1&&uSk.x<1.4){ skg=c.a; pol=armour(b.rgb,n,v,uSk.w,smoothstep(.55,.9,skg)); }
+      else if(uSk.x>1.4&&uSk.x<1.6){ skg=c.a; pol=plastic(b.rgb,n,v,uSk.w,smoothstep(.35,.9,skg)); }
       else { skg=c.a; if(uSk.w>.01){ vec3 rr=reflect(-v,n); float w=atan(rr.x,rr.z)*2.+rr.y*2.6; pol=uSk.w*(.34+1.15*smoothstep(-.05,.75,rr.y)+.55*pow(.5+.5*sin(w),6.)-.42*smoothstep(-.25,-.8,rr.y)); } } } // polished: broad soft lights that slide over it as it turns, and catch every edge that leans up
+  #endif
+  #if CUT
+    if(uSk.x<.5&&uSk.w>.01) pol=uSk.w>1.?plastic(b.rgb,n,v,uSk.w-1.,1.):armour(b.rgb,n,v,uSk.w,1.); // above 1: plastic
   #endif
     float ro=clamp(clamp(.82-uMat.x*.95,.16,.85)/max(.3,skg),.1,.95),me=uMetal,sh=0.,own=0.,cav=1.; vec3 alb=lin(b.rgb);
     if(uBlush.z>0.&&id>0&&vL.z<0.){ float q=length((vec2(abs(vL.x),vL.y)-uBlush.xy)/uBlush.zw); alb=mix(alb,lin(vec3(.96,.63,.56)),.68*smoothstep(1.,.3,q)); }
     if(id>0){ vec4 A=uMA[id],B=uMB[id]; vec3 q=vL*A.y,dx=dFdx(q),dy=dFdy(q),g=vec3(0.); vec4 t=vec4(.5); if(A.z+B.z>.16) t=lay(A.x,q,dx,dy,vM,uMC[id].x,g); // what is smooth needs no pattern
-  #if CUT
+  #if CUT && !HAIR
       if(uFur.x>0.&&t.a<uFur.x+.04) discard;
   #endif
       ro=clamp(A.w+(t.a-.5)*.5*(1.-uFur.w),.09,1.); me=max(me,B.x); sh=B.y; own=B.w; float mo=(t.b-.5)*2.*B.z; alb*=max(0.,1.+mo*1.25); cav=clamp(1.+mo*.7,.45,1.1);
@@ -356,6 +375,13 @@
     c+=c*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*vec3(.0105,.0105,.021); // the slim picture format rounds down: a hair of grain hides its steps
   #endif
     o=vec4(min(c,vec3(60.))*a,a*(1.-uAdd)); }`; // uAdd: pure light, darkens nothing behind it
+  // fur, first pass: only which hair is the foremost at every dot, and nothing about its light. The same words as in FS decide where a hair is
+  const HFS = `#version 300 es
+  #define QL @Q@
+  precision highp float; precision highp int; precision highp sampler2DArray;
+  in vec3 vL,vM; flat in int vI; uniform vec4 uFur; uniform vec4 uMA[40],uMB[40],uMC[40]; uniform sampler2DArray uMT; out vec4 o;
+  ${FS.slice(FS.indexOf('// a texture laid on from the three sides'), FS.indexOf('#if CROWD\n  flat in vec4 vQ'))}
+  void main(){ int id=vI; if(id!=int(uFur.z)) discard; vec4 t=vec4(.5),A=uMA[id]; vec3 q=vL*A.y,dx=dFdx(q),dy=dFdy(q),g; if(A.z+uMB[id].z>.16) t=lay(A.x,q,dx,dy,vM,uMC[id].x,g); if(t.a<uFur.x+.04) discard; o=vec4(0.); }`;
   const DVS = `#version 300 es
   layout(location=0) in vec3 aP; uniform mat4 uVP,uM; void main(){ gl_Position=uVP*uM*vec4(aP,1.); }`;
   const CDVS = `#version 300 es
@@ -438,7 +464,7 @@
       if (!gl) throw new Error('webgl2-unavailable');
       this.canvas = canvas; this.scale = 1; this.maxDpr = 2; this.queue = []; this.sprites = []; this.glows = []; this.fade = 1; this.ease = new Map();
       this.prog = (v, f) => { // handed to the driver now, checked at first use: so it can work on several side by side
-        const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); return h; }); gl.linkProgram(p); let u = null;
+        const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); return h; }); gl.linkProgram(p); (this.links = this.links || []).push(p); let u = null;
         return { p, get u() {
           if (u) return u; if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(sh.map((h) => gl.getShaderInfoLog(h)).join(' ') || gl.getProgramInfoLog(p));
           u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0; for (let i = 0; i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k.replace('[0]', '')] = gl.getUniformLocation(p, k); } for (const h of sh) gl.deleteShader(h); return u;
@@ -464,10 +490,13 @@
     }
     // 0 quick: straight to the screen; 1 good: glow; 2 best: darker corners, fine detail, fur
     // c: 0 plain, 1 with pictures, fur and eyes, 2 crowds (made when the first one is needed)
-    build(q, c) { const W = c === 2 ? 1 : 0, C = c === 1 ? 1 : 0; return this.prog(VS.replaceAll('@C@', C).replace('@W@', W), FS.replace('@Q@', q).replace('@C@', C).replace('@W@', W).replace('@S@', q > 0 && this.slim ? 1 : 0)); }
+    // has the driver finished with all shaders? Asking for one before that stops the whole page until it has
+    compiled() { const gl = this.gl, x = gl.getExtension('KHR_parallel_shader_compile'); if (x) this.links = this.links.filter((p) => !gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR)); else this.links = []; return !this.links.length; }
+    // 3 the light on fur, 4 which hair is in front (js: end())
+    build(q, c) { const W = c === 2 ? 1 : 0, C = c === 1 || c > 2 ? 1 : 0, V = VS.replaceAll('@C@', C).replace('@W@', W); return this.prog(V, c === 4 ? HFS.replace('@Q@', q) : FS.replace('@H@', c === 3 ? 1 : 0).replace('@Q@', q).replace('@C@', C).replace('@W@', W).replace('@S@', q > 0 && this.slim ? 1 : 0)); }
     setQuality(q) {
       if (!this.hdr) q = 0; this.q = q;
-      if (!this.mains[q]) this.mains[q] = [0, 1].map((c) => this.build(q, c));
+      if (!this.mains[q]) { this.mains[q] = [0, 1].map((c) => this.build(q, c)); if (q > 1 && MC.closeUp) for (const c of [3, 4]) this.mains[q][c] = this.build(q, c); }
       this.main = this.mains[q]; if (this.depthC && !this.main[2]) this.main[2] = this.build(q, 2); if (q > 0 && !this.post) { const p = this.prog; this.post = { ao: p(QVS, AOFS), bl: p(QVS, BLFS), dn: p(QVS, DNFS), up: p(QVS, UPFS), co: p(QVS, CFS), f1: p(QVS, F1FS), f2: p(QVS, F2FS) }; }
       if (q === 0) this.drop();
     }
@@ -488,7 +517,7 @@
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     }
     // upload a geometry; keep the handle and pass it to draw(). raw: leave the shape as it is (g.i: its own index list)
-    mesh(g, uv, tex, raw) { if (g.uv && !uv) { const m = this.plain(g, g.uv, null); m.skin = g.skin || null; return m; } if (uv || raw) return this.plain(g, uv, tex); const m = this.blank(); this.fill(m, MC.pack(g, this.q > 0)); return m; }
+    mesh(g, uv, tex, raw) { if (g.ready) return this.fill(this.blank(), g.ready); /* packed already, by js/forge.js */ if (g.uv && !uv) { const m = this.plain(g, g.uv, null); m.skin = g.skin || null; return m; } if (uv || raw) return this.plain(g, uv, tex); const m = this.blank(); this.fill(m, MC.pack(g, this.q > 0)); return m; }
     blank() { return this.mine({ vao: null, n: 0, bufs: [], tex: null, L: null, ctr: [0, 0, 0], ext: [0, 0, 0], rad: 0 }); }
     mine(m) { if (this.stage) { m.place = this.stage; this.made.push(m); } return m; } // made: what belongs to the place being built, in case it is given up
     // the same, but got ready in a worker and uploaded bit by bit: call pump() every frame until it says 0, or settle() to have it all now. Not drawn before that
@@ -536,7 +565,11 @@
       const tex = gl.createTexture(), an = gl.getExtension('EXT_texture_filter_anisotropic'); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
       return { tex, k: [1 / (2 * half), D, Math.log2(N), 0] };
     }
+    // The coat of a character (js/npc-kit.js, coat()): two pictures worked out there. colour: rgb and how polished; lean: which way the surface leans. They run on round it from left to right
+    coat({ W, H, colour, lean, k = [1, 0, 0, 0] }) { const gl = this.gl, an = gl.getExtension('EXT_texture_filter_anisotropic'), pic = (px) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4); return t; }; return { tex: pic(colour), rel: pic(lean), k, free() { gl.deleteTexture(this.tex); gl.deleteTexture(this.rel); } }; }
     // The skin of a simple shape (js/skins.js): two pictures, painted once by the graphics chip itself from a few lines of shader. tex: colour, and shine or see-through; rel: which way it leans, how deep, how far out.
+    // a moving picture on such a coat (the little screen of a toy): put another canvas there
+    repaint(pic, canvas) { const gl = this.gl; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, pic.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas); gl.generateMipmap(gl.TEXTURE_2D); }
     // skinSoon: hand the lines to the driver now; skinReady: has it read them? skin: the pictures (at most three wheels' at a time are kept, they are painted again in no time)
     skinSoon(S) { this.baker = this.baker || new Map(); if (!this.baker.has(S.id)) this.baker.set(S.id, this.prog(MC.SKIN_VS, MC.skinShader(S))); return this.baker.get(S.id); }
     skinReady(S) { if (S.pic && !S.pic.get()) { let done = this.asked?.get(S); if (done === undefined) { (this.asked = this.asked || new Map()).set(S, false); S.pic.start().then(() => this.asked.set(S, true)); } if (!done) return false; } const x = this.gl.getExtension('KHR_parallel_shader_compile'), P = this.skinSoon(S); return !x || this.gl.getProgramParameter(P.p, x.COMPLETION_STATUS_KHR); }
@@ -639,18 +672,33 @@
       gl.uniform4fv(u.uLP, lampP); gl.uniform4fv(u.uLC, lampC);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S2 ? this.stTex : this.shTex); gl.uniform1i(u.uStill, 3); gl.uniform1f(u.uSt, S2 ? 1 : 0); gl.uniformMatrix4fv(u.uS2, false, S2 || ID); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.mats); gl.uniform1i(u.uMT, 2); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(u.uTex, 1); if (u.uSk) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(u.uRelief, 4); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.shTex); gl.uniform1i(u.uShadow, 0); }; let P = null; const use = (c) => { const q = this.main[c]; if (P !== q) { if (q.frame !== this.frame) { q.frame = this.frame; common(q); } else gl.useProgram(q.p); P = q; } return q.u; }; this.frame = (this.frame || 0) + 1;
       const c3 = (loc, c) => { c = col(c); gl.uniform3f(loc, c[0], c[1], c[2]); };
-      const put = (q, fur) => {
-        const [mesh, m, o] = q, sl = fur || o.shell, skin = mesh.skin ? this.skin(mesh.skin) : null, u = use(mesh.crowd ? 2 : sl || mesh.tex || o.iris || skin ? 1 : 0); if (mesh.crowd) { const k = mesh.relief; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, k ? k.tex : this.white); gl.uniform1i(u.uRelief, 4); gl.uniform4fv(u.uRl, k ? k.k : [0, 0, 0, 0]); } gl.uniformMatrix4fv(u.uM, false, m); gl.uniformMatrix3fv(u.uN, false, M.normal(m)); gl.uniform4f(u.uMat, o.gloss ?? 0.12, o.shine ?? 40, o.rim ?? 0.25, o.noShadow ? 1 : 0); gl.uniform1f(u.uAlpha, (o.alpha ?? 1) * q[3]); gl.uniform1i(u.uDef, o.mat || 0); gl.uniform1f(u.uMetal, o.metal || 0); gl.uniform1f(u.uAdd, o.add ? 1 : 0); if (o.blush || u.rosy) { gl.uniform4fv(u.uBlush, o.blush || [0, 0, 0, 0]); u.rosy = !!o.blush; } if (o.iris) { gl.uniform4fv(u.uIris, o.iris); gl.uniform4fv(u.uLid, o.lid); }
+      const put = (q, fur, how = 1) => {
+        const [mesh, m, o] = q, sl = fur || o.shell, skin = mesh.coat || (mesh.skin ? this.skin(mesh.skin) : null), u = use(mesh.crowd ? 2 : sl || mesh.tex || o.iris || o.armour || skin ? how : 0); if (mesh.crowd) { const k = mesh.relief; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, k ? k.tex : this.white); gl.uniform1i(u.uRelief, 4); gl.uniform4fv(u.uRl, k ? k.k : [0, 0, 0, 0]); } gl.uniformMatrix4fv(u.uM, false, m); gl.uniformMatrix3fv(u.uN, false, M.normal(m)); gl.uniform4f(u.uMat, o.gloss ?? 0.12, o.shine ?? 40, o.rim ?? 0.25, o.noShadow ? 1 : 0); gl.uniform1f(u.uAlpha, (o.alpha ?? 1) * q[3]); gl.uniform1i(u.uDef, o.mat || 0); gl.uniform1f(u.uMetal, o.metal || 0); gl.uniform1f(u.uAdd, o.add ? 1 : 0); if (o.blush || u.rosy) { gl.uniform4fv(u.uBlush, o.blush || [0, 0, 0, 0]); u.rosy = !!o.blush; } if (o.iris) { gl.uniform4fv(u.uIris, o.iris); gl.uniform4fv(u.uLid, o.lid); }
         if (sl) gl.uniform4f(u.uFur, sl[0], sl[1], sl[2], 1); else gl.uniform4f(u.uFur, 0, 0, 0, 0);
         const f = o.flashColor ? col(o.flashColor) : [1, 1, 1]; gl.uniform4f(u.uFlash, f[0], f[1], f[2], o.flash || 0); gl.uniform1f(u.uHasTex, mesh.tex ? 1 : 0); if (mesh.tex) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mesh.tex); }
-        if (skin || u.skinned) { gl.uniform4fv(u.uSk, skin ? skin.k : [0, 0, 0, 0]); u.skinned = !!skin; if (skin) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, skin.tex); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, skin.rel); if (q[2].alpha < 1) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.go(mesh, q[4], q[5]); gl.cullFace(gl.BACK); gl.depthMask(true); gl.colorMask(false, false, false, false); this.go(mesh, q[4], q[5]); gl.colorMask(true, true, true, true); gl.depthMask(false); this.go(mesh, q[4], q[5]); gl.disable(gl.CULL_FACE); return; } } } // see-through: first its far side, then how near the near one is (so only its foremost skin shows, and it does not blur with what is far behind it), then the near one
+        if (skin || (o.armour && u.uSk) || u.skinned) { gl.uniform4fv(u.uSk, skin ? skin.k : [0, 0, 0, o.armour || 0]); u.skinned = !!skin || !!o.armour; if (skin) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, skin.tex); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, skin.rel); if (q[2].alpha < 1) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.go(mesh, q[4], q[5]); gl.cullFace(gl.BACK); gl.depthMask(true); gl.colorMask(false, false, false, false); this.go(mesh, q[4], q[5]); gl.colorMask(true, true, true, true); gl.depthMask(false); this.go(mesh, q[4], q[5]); gl.disable(gl.CULL_FACE); return; } } } // see-through: first its far side, then how near the near one is (so only its foremost skin shows, and it does not blur with what is far behind it), then the near one
         this.go(mesh, q[4], q[5]);
       };
       // solid things from near to far: what is hidden behind them costs next to nothing
       const late = [], hair = [], melt = [], flat = [], solid = [], pV = this.planes(this.vp), px = Hh / (2 * this.tan[1]); for (const q of this.queue) { if (q[0].crowd) { if (!this.muster(q[0], pV, cam.eye)) continue; const [a, b, d] = this.hit; if (a) solid.push([q[0], q[1], q[2], q[3], 0, a, d]); if (b) late.push([q[0], ID, q[2], q[3], a, b]); continue; }
         if (!this.look(q[0], q[1], pV, cam.eye, px)) continue; const o = q[2]; q[4] = this.hit[0]; q[5] = this.hit[1]; q[6] = this.hit[2]; if (q[0].tex) flat.push(q); else if ((o.alpha ?? 1) < 1) late.push(q); else if (q[3] < 1 && !(o.fur && o.fur.only)) melt.push(q); else { if (o.fur && this.q > 1) hair.push(q); if (!(o.fur && o.fur.only)) solid.push(q); } }
-      solid.sort((a, b) => a[6] - b[6]); for (const q of solid) put(q);
-      for (const q of hair) { const f = q[2].fur, n = Math.max(2, Math.min(f.n || 10, Math.ceil(((f.len * px) / Math.max(0.5, q[6])) * 1.25))); /* no more layers than there are pixels to show them */ for (let i = 1; i <= n; i++) put(q[3] < 1 ? [q[0], q[1], q[2], 1, q[4], q[5]] : q, [i / n, f.len * q[3], f.mat]); }
+      // Fur is a pile of thin layers, each solid where a hair is; painted one after the other, every dot gets its light up to ten times and nine of them are covered up again. So here every dot is lit once:
+      // 1. how near everything solid is, a touch further than it really is, so that hair on the far side is left out; 2. which hair is the foremost at every dot, with a tiny shader and no light;
+      // 3. the light, only for the hair that has won (depth equal); 4. the solid things, only where they show. The picture stays the same, dot for dot
+      solid.sort((a, b) => a[6] - b[6]);
+      const layers = (q) => Math.max(2, Math.min(q[2].fur.n || 10, Math.ceil(((q[2].fur.len * px) / Math.max(0.5, q[6])) * 1.25))); // no more layers than there are pixels to show them
+      // it takes twice as many corners, so only a page that shows somebody large asks for it: MC.closeUp = true before the renderer is made (the Character Creator)
+      const twice = hair.length > 0 && !!this.main[4];
+      if (twice) {
+        hair.sort((a, b) => a[6] - b[6]); gl.colorMask(false, false, false, false); gl.useProgram(this.depth.p); gl.uniformMatrix4fv(this.depth.u.uVP, false, this.vp); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 4);
+        for (const q of hair) if (!q[2].fur.only && !q[0].skin) { gl.uniformMatrix4fv(this.depth.u.uM, false, q[1]); this.go(q[0], q[4], q[5]); }
+        gl.disable(gl.POLYGON_OFFSET_FILL); P = null;
+        for (const how of [4, 3]) { if (how === 3) { gl.colorMask(true, true, true, true); gl.depthFunc(gl.EQUAL); gl.depthMask(false); }
+          for (const q of hair) { const f = q[2].fur, n = layers(q); for (let i = n; i > 0; i--) if (i === n) put(q, [1, f.len * q[3], f.mat], how); else { gl.uniform4f(P.u.uFur, i / n, f.len * q[3], f.mat, 1); this.go(q[0], q[4], q[5]); } } } // from one layer to the next only this one number changes
+        gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+      }
+      for (const q of solid) put(q);
+      if (!twice) for (const q of hair) for (let i = 1, n = layers(q); i <= n; i++) put(q, [i / n, q[2].fur.len * q[3], q[2].fur.mat]);
       P = null;
       // sky fills what is left
       const K = this.sky, k = K.u; gl.useProgram(K.p); gl.uniform1f(k.uLin, low ? 0 : 1); gl.uniform3fv(k.uR, this.right); gl.uniform3fv(k.uU, this.up); gl.uniform3fv(k.uF, this.fwd); gl.uniform2fv(k.uTan, this.tan); gl.uniform3fv(k.uSun, sun); c3(k.uSunC, e.sunColor); c3(k.uT, e.skyTop); c3(k.uMd, e.skyMid); c3(k.uB, e.skyBottom); gl.bindVertexArray(this.emptyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);

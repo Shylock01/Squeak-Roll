@@ -12,9 +12,10 @@
     fur: '#b99b78', furDark: '#95795a', cream: '#fbe9ca', pink: '#f4b0a8', pinkDeep: '#ee938b', nose: '#ea7f7d', dark: '#2e1d18', line: '#4a2f22', blush: '#f0a18f',
     scarf: '#12c4b4', scarfDark: '#0aa79c', scarfTip: '#fff6e0', cape: '#e5314a', cheese: '#ffdc55', rind: '#ff7436', white: '#ffffff',
   };
+  let fine = 1; // fine < 1: the lighter mouse for a distance
   const glow = (c, g) => { const q = MC.col(c); return [q[0], q[1], q[2], g]; };
   // ellipsoid at x,y,z
-  const ball = (rx, ry, rz, color, x = 0, y = 0, z = 0, seg = 18, rings = 12) => G.xf(G.sphere(1, color, seg, rings), M.mul(M.t(x, y, z), M.s(rx, ry, rz)));
+  const few = (n, m) => (fine < 0.6 ? Math.max(m, Math.round(n * fine * 1.15)) : n), ball = (rx, ry, rz, color, x = 0, y = 0, z = 0, seg = 18, rings = 12) => G.xf(G.sphere(1, color, few(seg, 6), few(rings, 5)), M.mul(M.t(x, y, z), M.s(rx, ry, rz)));
   const mirror = (g) => G.merge(g, G.xf(g, M.s(-1, 1, 1)));
 
   // ---------- cheese wheel: axle along X, centred on the origin ----------
@@ -24,7 +25,7 @@
   // fur that lies flat: where long hair would hide something
   const furry = (c) => (MC.as ? MC.as('FUR', c) : c), trim = (g, at) => { if (MC.MAT) for (let i = 0; i < g.p.length; i += 9) if (at((g.p[i] + g.p[i + 3] + g.p[i + 6]) / 3, (g.p[i + 1] + g.p[i + 4] + g.p[i + 7]) / 3, (g.p[i + 2] + g.p[i + 5] + g.p[i + 8]) / 3)) for (let k = 0; k < 3; k++) if (g.c[(i / 3 + k) * 4 + 3] === -MC.MAT.FUR) g.c[(i / 3 + k) * 4 + 3] = -MC.MAT.FURS; return g; };
   // a surface from (u, v) => point, its normal worked out and turned towards hint(p)
-  let fine = 1; const res = (n) => Math.max(5, Math.round((n * fine) / 2) * 2); // fine < 1: the lighter mouse for a distance
+  const res = (n) => Math.max(5, Math.round((n * fine) / 2) * 2)
   const surf = (nu, nv, f, color, hint) => { const e = 1e-3; return G.grid(res(nu), res(nv), (u, v) => { const p = f(u, v), n = V.cross(V.sub(f(u + e, v), f(u - e, v)), V.sub(f(u, min(1, v + e)), f(u, max(0, v - e)))), h = hint(p); return [p, V.norm(V.len(n) < 1e-9 ? h : V.dot(n, h) < 0 ? V.mul(n, -1) : n)]; }, color); };
   // a line drawn on him: a smooth curve through the points, round at both ends. r: thickness, or a function of 0 .. 1
   const cord = (P, r, c, seg = 8) => {
@@ -125,7 +126,7 @@
   // hand: wrist at the origin, fingers along +Y, palm facing +Z, thumb at +X (his right hand; the left one is its mirror picture). curl: 0 open .. 1 loosely closed
   const handGeom = (curl) => {
     const g = G.merge(ball(0.044, 0.05, 0.034, C.pink, 0, 0.012, 0, 16, 12), ball(0.053, 0.05, 0.034, C.pink, 0, 0.048, 0.002, 18, 12), ball(0.024, 0.03, 0.02, C.pink, 0.028, 0.034, 0.014, 12, 8));
-    const finger = (x, y, z, a, l, r, bend) => { const p = [[x, y, z]]; let q = [x, y, z]; for (let i = 0; i < 4; i++) { const b = bend * (i + 0.6) / 3, c = cos(b) * l / 4; q = [q[0] + sin(a) * c, q[1] + cos(a) * c, q[2] + sin(b) * l / 4]; p.push(q); } G.into(g, G.tube(p, (t) => r * (1 - 0.1 * t), C.pink, 10)); G.into(g, ball(r * 0.9, r * 0.9, r * 0.9, C.pink, q[0], q[1], q[2], 12, 8)); };
+    const finger = (x, y, z, a, l, r, bend) => { const p = [[x, y, z]]; let q = [x, y, z]; for (let i = 0; i < 4; i++) { const b = bend * (i + 0.6) / 3, c = cos(b) * l / 4; q = [q[0] + sin(a) * c, q[1] + cos(a) * c, q[2] + sin(b) * l / 4]; p.push(q); } G.into(g, G.tube(p, (t) => r * (1 - 0.1 * t), C.pink, few(10, 6))); G.into(g, ball(r * 0.9, r * 0.9, r * 0.9, C.pink, q[0], q[1], q[2], 12, 8)); };
     const o = 1 - 0.6 * curl; finger(-0.032, 0.07, 0, -0.34 * o, 0.058, 0.0205, 0.25 + 1.15 * curl); finger(0, 0.078, 0, -0.02, 0.064, 0.021, 0.2 + 1.15 * curl); finger(0.032, 0.07, 0, 0.3 * o, 0.058, 0.0205, 0.25 + 1.1 * curl); finger(0.034, 0.03, 0.008, 1.0 - 0.3 * curl, 0.058, 0.0205, 0.35 + 0.7 * curl);
     return g;
   };
@@ -169,11 +170,13 @@
   }
 
   const shared = new WeakMap(); // static meshes, one set per renderer
+  // a shape of his that a background thread has made already (js/forge.js, in the Character Creator); in the thread itself MC.forging is set and they are gathered
+  const stocked = (k, make) => { const S = MC.stock, n = 'rolliko|' + k; if (S && S.has(n)) return S.get(n); const g = make(); if (S && MC.forging) S.set(n, g); return g; };
   function parts(R) {
     let p = shared.get(R); if (p) return p;
-    p = { foot: G.xf(footGeom(), M.mul(M.t(0, 0.005, 0), M.s(1.24, 1.12, 1.22))), hand: handGeom(0), paw: handGeom(0.6), stars: starRing(), bubble: G.sphere(1, '#c9f2ff', 32, 20) };
-    p.eye_swirl = swirlGeom(); p.brow = browGeom(); for (let i = 1; i <= MOUTHS; i++) p['mouth' + i] = mouthGeom((i / MOUTHS) * 1.2); for (let i = 0; i <= LIPS; i++) p['lips' + i] = lipsGeom(i / LIPS);
-    for (const k in p) p[k] = R.mesh(p[k]);
+    const q = { foot: () => G.xf(footGeom(), M.mul(M.t(0, 0.005, 0), M.s(1.24, 1.12, 1.22))), hand: () => handGeom(0), paw: () => handGeom(0.6), stars: () => starRing(), bubble: () => G.sphere(1, '#c9f2ff', 32, 20) };
+    q.eye_swirl = () => swirlGeom(); q.brow = () => browGeom(); for (let i = 1; i <= MOUTHS; i++) q['mouth' + i] = () => mouthGeom((i / MOUTHS) * 1.2); for (let i = 0; i <= LIPS; i++) q['lips' + i] = () => lipsGeom(i / LIPS);
+    p = {}; for (const k in q) p[k] = R.mesh(stocked('part ' + k, q[k]));
     shared.set(R, p); return p;
   }
 
@@ -198,7 +201,7 @@
   const ARM = 0.86, LEGS = 0.04; // arm length: 1 is long, smaller is stubbier; how much longer his legs are than the poses think
   const SIT_X = 1.16, KICK = -1.2, PUSH_YAW = PI / 2, SIT_YAW = 2.45;
 
-  MC.createMouse = function (R0, look0, lite) { // lite: also keep a lighter body for when he is small in the picture
+  MC.createMouse = function (R0, look0, lite, slowly) { // lite: also keep a lighter body for when he is small in the picture. slowly: he is not there yet, call work() every frame until it says false, then draw him
     const look = { fur: 'rolliko', acc: 'star', wheel: 'cheddar', ...look0 }, pick = (list, id) => list.find((q) => q.id === id) || list[0];
     let acc, wh, whirl = 0, far = false;
     const A = { ...parts(R0) }, soft = makeSoft(R0), tb = soft.tubes, opt = {};
@@ -214,9 +217,9 @@
       C.fur = MC.as ? MC.as('FUR', f.fur) : f.fur; C.furDark = MC.as ? MC.as('FUR', f.dark) : f.dark; C.sleeve = wool(a.sleeve); C.leg = wool(a.leg); // an outfit is a hat and a body piece
     };
     const pieces = () => { // [where it goes, its name, how it is made]
-      const a = pick(MC.ACCESSORIES, look.acc), w = pick(MC.WHEELS, look.wheel), f = pick(MC.FURS, look.fur).id, d = look.dark ? ' dark' : '', L = [], both = (k, key, make) => { L.push([k, `${k} ${key}`, make]); if (lite) L.push([k + 'Lo', `${k}Lo ${key}`, () => { fine = 0.62; try { return make(); } finally { fine = 1; } }]); };
-      both('torso', `${f} ${a.id}${d}`, () => torsoGeom(a, shade)); both('head', `${f} ${a.tuft ? 1 : 0}`, () => dyed('head' + (a.tuft ? 1 : 0), () => headGeom(a.tuft))); both('ear', f, () => dyed('ear', earGeom, false, C.pink)); L.push(['eyes', 'eyes ' + f, () => dyed('eyes', eyeGeom, true)]);
-      if (a.geom) L.push(['hat', `hat ${a.id}${d}`, () => shade(a.geom(TAILOR))]); if (a.pad) L.push(['pad', `pad ${a.id}${d}`, () => shade(a.pad(TAILOR))]); if (a.spin) L.push(['spin', `spin ${a.id}${d}`, () => shade(a.spin())]); L.push(['wheel', `wheel ${w.id}${d}`, function* () { if (w.skin && !look.dark) { R0.skinSoon(w.skin); while (!hurry && !R0.skinReady(w.skin)) yield; if (!hurry) { R0.skin(w.skin); yield; } } const g = w.geom(); return shade(g.next ? yield* g : g); }]); return L;
+      const a = pick(MC.ACCESSORIES, look.acc), w = pick(MC.WHEELS, look.wheel), f = pick(MC.FURS, look.fur).id, d = look.dark ? ' dark' : '', L = [], both = (k, key, make) => { L.push([k, `${k} ${key}`, () => stocked(`${k} ${key}`, make)]); if (lite) L.push([k + 'Lo', `${k}Lo ${key}`, () => { fine = 0.62; try { return make(); } finally { fine = 1; } }]); };
+      both('torso', `${f} ${a.id}${d}`, () => torsoGeom(a, shade)); both('head', `${f} ${a.tuft ? 1 : 0}`, () => dyed('head' + (a.tuft ? 1 : 0), () => headGeom(a.tuft))); both('ear', f, () => dyed('ear', earGeom, false, C.pink)); L.push(['eyes', 'eyes ' + f, () => stocked('eyes ' + f, () => dyed('eyes', eyeGeom, true))]);
+      if (a.geom) L.push(['hat', `hat ${a.id}${d}`, () => stocked(`hat ${a.id}${d}`, () => shade(a.geom(TAILOR)))]); if (a.pad) L.push(['pad', `pad ${a.id}${d}`, () => shade(a.pad(TAILOR))]); if (a.spin) L.push(['spin', `spin ${a.id}${d}`, () => shade(a.spin())]); L.push(['wheel', `wheel ${w.id}${d}`, function* () { if (w.skin && !look.dark) { R0.skinSoon(w.skin); while (!hurry && !R0.skinReady(w.skin)) yield; if (!hurry) { R0.skin(w.skin); yield; } } const g = w.geom(); return shade(g.next ? yield* g : g); }]); return L;
     };
     // all at once
     function setLook(n) { Object.assign(look, n); job = null; wearIt(); }
@@ -238,7 +241,7 @@
     let P = { ...REST }, F = { ...REST }, prev = null, lastX = 0, lastZ = 0, mid = null, count = 0, tris = 0;
     // smoothed state
     const s = { sp: 0, lean: 0, leanV: 0, crouch: 0, tip: 0, air: 0, vy: 0, sway: 0, swayV: 0, wind: 0, land: 9, jump: 0, jumpD: 1, wasAir: false, joy: 0, cheer: 0, blink: 2, look: 0, lookT: 0, lookP: 0, earV: 0, ear: 0, h: 0, turn: 0, acc: 0, bub: 0, wave: 0, fdx: 0, fdy: 0, fdz: 0, wdx: 0, wdy: 0, wdz: 0, camYaw: 0, diz: 0, lg: { y: 0, p: 0, t: 0, fresh: true }, rg: { y: 0, p: 0, t: 0, fresh: true } };
-    setLook({});
+    if (slowly) change({}); else setLook({});
 
     // Rest one foot on the wheel: finds the height, pitch and sideways tilt that sit its sole on the surface at x, z.
     const SOLE = [0.07, 0.01, -0.06, -0.13, -0.2], SINK = 0.021, step1 = { y: 0, pitch: 0, tilt: 0 };
@@ -667,5 +670,11 @@
     const blendLimbs = (p, k) => { k = smooth(k); for (const n of LIMB) p[n] = lerp(F[n], p[n], k); };
 
     return { draw, setLook, change, work, look, head: (st) => mid ? mid.slice() : [st.x, st.y + TOP + 0.5, st.z], stats: () => ({ draws: count, tris }), pose: () => P, gaze: (x, y) => { fixed = [x, y]; }, mood: (n) => { if (n !== mood) { mood = n; if (n) idler.wait = Math.min(idler.wait, 0.7); } }, arms: () => { const q = dbg; dbg = []; return q; }, act: (n) => { if (n.jump !== undefined) s.jump = n.jump; if (n.cheer !== undefined) s.cheer = n.cheer; if (n.blink) s.blink = -0.08; if (MOVES[n]) { idler.go = MOVES[n]; idler.last = n; idler.T = 0; idler.d = 1; } return Object.keys(MOVES); } };
+  };
+
+  // for the other mice (js/npc.js): the same head, ears, hands and feet, made in colours of their own. as(look, fineness, make)
+  MC.mouseKit = {
+    C, TAILOR, head: headGeom, ear: earGeom, hand: handGeom, foot: footGeom, eyes: eyeGeom, brow: browGeom, browAt, lips: lipsGeom, mouth: mouthGeom, facePt, shape, ell, cord, fluff, surf, rad: trad, EYE_X, EYE_Y, TZ,
+    as(q, f, make) { const was = { ...C }, w = fine; Object.assign(C, q); fine = f; try { return make(); } finally { Object.assign(C, was); fine = w; } },
   };
 })();
