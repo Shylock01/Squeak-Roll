@@ -402,7 +402,11 @@
     if(aQ.z<.5&&aP.w>.6){ vec4 n=uVP*vec4(w+cross(uR,uU)*aP.w*.95,1.); if(n.w>1.) gl_Position.z=n.z/n.w*gl_Position.w; } }`; // a halo hangs in front of what is around its lamp, so nothing slices it
   const PFS = `#version 300 es
   precision highp float; in vec4 vC; in vec2 vQ; flat in float vK; out vec4 o; uniform float uLin;
-  void main(){ float r=length(vQ),a; if(vK<.5) a=smoothstep(1.,.0,r); else if(vK<1.5){ float t=atan(vQ.x,vQ.y),k=.62+.36*cos(t*5.); a=smoothstep(k+.05,k-.05,r); } else if(vK<2.5) a=smoothstep(.12,.06,abs(r-.84)); else if(vK<3.5) a=smoothstep(1.,.9,r); else a=max(abs(vQ.x)*1.7,abs(vQ.y))<.95?1.:0.;
+  // a cartoon flame (js/trails.js): round at the foot, licking to a soft tip, bending as it burns. k: how big the inner flame is
+  float flame(vec2 q,float t,float k){ q.y+=.95; q/=k; float h=q.y/1.9; if(h<=0.||h>=1.) return 0.; float b=(sin(t*9.+h*4.6)*.2+sin(t*14.3+h*7.9)*.07)*h*h*1.5,w=.62*pow(max(sin(3.14159*pow(h,.6)),0.),.85)*(1.-.12*sin(t*11.+h*9.)); float d=1.-abs(q.x-b)/max(w,.001),f=fwidth(d)+.03; return smoothstep(0.,f,d); }
+  void main(){ if(vK>4.5){ float t=vC.r,A=flame(vQ,t,1.),B=flame(vQ,t+.21,.72),D=flame(vQ,t+.4,.43); if(A<.01) discard; float h=clamp(vC.b,0.,1.),e=clamp(-vC.b,0.,1.),m=clamp(vC.g-1.,0.,1.)*(1.-e),h1=smoothstep(.0,.45,h),h2=smoothstep(.3,.75,h),h3=smoothstep(.6,1.,h); // vC.b: above 0 hot and blue, below 0 cooling to red; it turns from the heart outwards, so no colour gets muddy. vC.g above 1: a clearer orange
+    vec3 c=mix(mix(mix(mix(mix(vec3(1.,.27,.07),vec3(1.,.42,.04),m),vec3(.8,.03,.06),e),vec3(.2,.61,1.),h1),mix(mix(mix(vec3(1.,.62,.09),vec3(1.,.72,.12),m),vec3(1.,.19,.07),e),vec3(.47,.85,1.),h2),B),mix(mix(vec3(1.,.94,.6),vec3(1.,.52,.14),e),vec3(.94,1.,1.),h3),D)*min(vC.g,1.); if(uLin>.5) c=pow(c,vec3(2.2))*1.55; A*=vC.a; o=vec4(c*A,A); return; }
+    float r=length(vQ),a; if(vK<.5) a=smoothstep(1.,.0,r); else if(vK<1.5){ float t=atan(vQ.x,vQ.y),k=.62+.36*cos(t*5.); a=smoothstep(k+.05,k-.05,r); } else if(vK<2.5) a=smoothstep(.12,.06,abs(r-.84)); else if(vK<3.5) a=smoothstep(1.,.9,r); else a=max(abs(vQ.x)*1.7,abs(vQ.y))<.95?1.:0.;
     if(a<.01) discard; a*=vC.a; vec3 c=uLin>.5?pow(vC.rgb,vec3(2.2))*(vK<.5?1.5:1.15):vC.rgb; o=vec4(c*a,a); }`;
   // ---- the picture after the scene is drawn ----
   const QVS = `#version 300 es

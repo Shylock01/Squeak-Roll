@@ -45,6 +45,8 @@
     ['MATTE', L.PLASTIC, 0.3, 0.35, 0.6, 0, 0.05, 0.25, 0],
     ['TOYSHINE', L.PLASTIC, 0.08, 0, 0.1, 0, 0, 0, 0, 0, 1], // new, shiny plastic: perfectly smooth, one even colour
     ['ROCK', L.PLASTER, 0.3, 0.1, 0.72, 0, 0.08, 0.06, 0], // cartoon stone: smooth, nearly even, dull (the stone wheel)
+    ['JACKET', L.LEATHER, 2.4, 0.16, 0.3, 0, 0.1, 0.12, 0], // soft leather of a jacket: a fine grain, a satin shine
+    ['CHROME', L.PLASTIC, 0.08, 0, 0.07, 1, 0, 0, 0], // mirror-bright metal: only what it reflects
   ];
   const MAT = (MC.MAT = {}); MC.MATN = 32; const A = new Float32Array(40 * 4), B = new Float32Array(40 * 4), C = new Float32Array(40 * 4);
   LIST.forEach((m, k) => { const i = k + 1; MAT[m[0]] = i; A.set([m[1], m[2], m[3], m[4]], i * 4); B.set([m[5], m[6], m[7], m[8]], i * 4); C.set([m[9] || 0, m[10] || 0, /^(FUR|FURS|PLUSH|COIN|CARPET)$/.test(m[0]) ? 0.08 : 0.34, 0], i * 4); });

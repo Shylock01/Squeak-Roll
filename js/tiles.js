@@ -1,11 +1,11 @@
 // tiles.js: the small pictures on the Customize screen. They are ready-made: js/tiles/<hair colour>.js holds every outfit on a mouse of that colour, js/tiles/things.js the hair
-// colours and the wheels. Made by `node tools/tiles.js` from the real shapes; run it again whenever an outfit, a wheel or a hair colour is new or looks different.
+// colours, the wheels and the trails. Made by `node tools/tiles.js` from the real shapes; run it again whenever an outfit, a wheel or a hair colour is new or looks different.
 // Something without a picture, or whose recipe has changed since, is photographed while playing as before (slow: see snap() in js/main.js).
 (function () {
   const MC = (globalThis.MC = globalThis.MC || {});
-  const LISTS = { fur: () => MC.FURS, acc: () => MC.ACCESSORIES, wheel: () => MC.WHEELS };
+  const LISTS = { fur: () => MC.FURS, acc: () => MC.ACCESSORIES, wheel: () => MC.WHEELS, trail: () => MC.TRAILS };
   // a short number for how a thing is made: a picture that belongs to an older recipe is not used
-  MC.tileSign = (part, id) => { const q = LISTS[part]().find((q) => q.id === id); let h = 5381; if (!q) return 0; for (const k of Object.keys(q).sort()) { if (k === 'name' || k === 'unlock') continue; const v = q[k], s = k + (typeof v === 'function' ? String(v) : JSON.stringify(v)); for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) | 0; } return h; };
+  MC.tileSign = (part, id) => { const q = LISTS[part]().find((q) => q.id === id); let h = 5381; if (!q) return 0; for (const k of Object.keys(q).sort()) { if (k === 'name' || k === 'unlock' || k === 'gold') continue; const v = q[k], s = k + (typeof v === 'function' ? String(v) : JSON.stringify(v)); for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) | 0; } return h; };
   MC.createTiles = function () {
     const sheets = new Map();
     const file = (n) => new Promise((ok, no) => { if (MC.TILES?.[n]) return ok(MC.TILES[n]); const e = document.createElement('script'); e.src = 'js/tiles/' + n + '.js'; e.onload = () => { e.remove(); MC.TILES?.[n] ? ok(MC.TILES[n]) : no(new Error('empty')); }; e.onerror = () => { e.remove(); no(new Error('no pictures ' + n)); }; document.head.append(e); });

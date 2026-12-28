@@ -189,20 +189,26 @@
   const show = () => { wanted = picked().slice(6); }; // the room on the card in the middle
   function menu() { if (mode !== 'custom') { leave(); show(); } cam.a = cam.show = 2.6; go('menu'); ui.meter(null); ui.hint(null); ui.screen('menu'); audio.music('menu'); audio.roll(0, false); }
   // customize screen: the camera shows off the part being changed
-  function custom(tab) { if (mode !== 'custom') go('custom'); cam.turn = 0; cam.show = tab === 'wheel' ? 1.75 : 2.6; ui.screen('custom'); }
-  function dress(part, id) { // made little by little (actor.work in tick), with sparkles when he has it on
+  let tab = ''; function custom(k) { tab = k; if (mode !== 'custom') go('custom'); cam.turn = 0; cam.show = k === 'wheel' ? 1.75 : k === 'trail' ? 1.05 : 2.6; ui.screen('custom'); }
+  const keepLook = () => { const { fur, acc, wheel, trail = 'plain' } = actor.look; store.set('look', { fur, acc, wheel, trail }); }, putTrail = (id) => { actor.look.trail = id; tail.set(id); keepLook(); };
+  // gold in every main race of a room wins its trail; key races have no stars, only their key
+  const starred = (id) => MC.levelsOf(id).filter((m) => !m.key && m.medals), golds = (id) => starred(id).filter((m) => has(m.id) && best[m.id] <= m.medals.gold).length;
+  function goldShut(id) { const T = MC.themes.find((q) => q.id === id); if (!T) return null; const of = starred(id).length, have = golds(id); return have >= of ? null : { have, of, room: T.name, gold: true }; }
+  function showGift() { const g = gift; gift = null; ui.reward(g); ui.screen('reward'); audio.play('unlock'); }
+  function dress(part, id) { if (part === 'trail') { putTrail(id); tail.clear(); return custom(part); } // made little by little (actor.work in tick), with sparkles when he has it on
     actor.change({ [part]: id }, () => { for (let i = 0; i < 10; i++) { const st = me(); spark(st.x, st.y + (part === 'wheel' ? 0.9 : 2.3), st.z, 2.6, ['#ffffff', '#fff2a8', '#ffd23f'], 1); } });
-    store.set('look', { fur: actor.look.fur, acc: actor.look.acc, wheel: actor.look.wheel }); custom(part);
+    keepLook(); custom(part);
   }
   // The small pictures of the picker are ready-made (js/tiles.js, made by tools/tiles.js). Only for something new that has no picture yet, one is taken here, one per frame, by a second renderer that is thrown away afterwards
   let studio = null;
   function snap(part, id, cv, dark, fur = actor.look.fur, px = 144) {
     if (!studio) { const c = document.createElement('canvas'), r = new MC.Renderer(c, true); r.resize = () => {}; studio = { c, r, a: MC.createMouse(r) }; }
     if (studio.c.width !== px) studio.c.width = studio.c.height = px; const { c, r, a } = studio, st = { ...stand, x: 0, y: 0, z: 0, h: 0, speed: 0, vy: 0, lean: 0, crouch: 0, charge: 0, tip: 0, roll: 0.35, air: false, phase: 'ready', phaseT: 0, phaseLen: 0, landT: 9 };
-    a.setLook({ fur, acc: part === 'fur' ? 'star' : 'none', wheel: 'cheddar', [part]: id, dark });
+    a.setLook({ fur, acc: part === 'fur' ? 'star' : 'none', wheel: 'cheddar', [part === 'trail' ? 'none' : part]: id, dark: dark && part !== 'trail' });
     const bg = '#cdeeff', env = { sun: [-0.6, 1, -0.8], sunColor: '#8a7f66', ambientSky: '#aab4c6', ambientGround: '#8d8598', fog: bg, fogNear: 90, fogFar: 99, skyTop: bg, skyMid: bg, skyBottom: bg };
-    const view = part === 'wheel' ? { eye: [-3.1, 1.25, -1.5], at: [0, 0.85, 0], fov: 0.6 } : part === 'fur' ? { eye: [-0.85, 2.7, -2.25], at: [0, 2.52, 0], fov: 0.56 } : { eye: [-0.9, 2.55, -2.95], at: [0, 2.36 + (/tophat|soldier/.test(id) ? 0.12 : /none|cape/.test(id) ? -0.05 : 0), 0], fov: /tophat|soldier/.test(id) ? 0.6 : 0.52 }; // hat and body piece both in the picture
-    r.begin(view, env); a.draw(r, st, 0.4, 0, { menu: true, speedMax: 12 }); r.end();
+    const view = part === 'trail' ? { eye: [-4.1, 1.9, 2.3], at: [0, 0.66, 0.72], fov: 0.74 } : part === 'wheel' ? { eye: [-3.1, 1.25, -1.5], at: [0, 0.85, 0], fov: 0.6 } : part === 'fur' ? { eye: [-0.85, 2.7, -2.25], at: [0, 2.52, 0], fov: 0.56 } : { eye: [-0.9, 2.55, -2.95], at: [0, 2.36 + (/tophat|soldier/.test(id) ? 0.12 : /none|cape/.test(id) ? -0.05 : 0), 0], fov: /tophat|soldier/.test(id) ? 0.6 : 0.52 }; // hat and body piece both in the picture
+    const q = part === 'trail' && MC.createTrail(r, id, dark); if (q) for (let i = 0; i < 130; i++) q.step(st, 1 / 40, true, 6);
+    r.begin(view, env); a.draw(r, st, 0.4, 0, { menu: true, speedMax: 12 }); if (q) q.draw(1.3, 0); r.end(); if (q) q.set('plain');
     cv.width = cv.height = px; cv.getContext('2d').drawImage(c, 0, 0);
   }
   const jobs = [], tiles = MC.createTiles();
@@ -228,11 +234,11 @@
     canFull: canFull(), onFull: () => { const on = !document.fullscreenElement; audio.unlock(); audio.play('tap'); store.set('full', on); full(on); },
     onGo: () => { if (mode === 'race') { audio.unlock(); audio.play('go'); buzz(20); sim.tap('go'); } },
     onJump: () => { if ((roam || map.foot) && mode === 'race') sim.tap('jump'); }, onAct: () => { if (roam && mode === 'race') sim.tap('act'); },
-    onPause: pause, onReset: () => { audio.play('tap'); start(map.at); }, onResume: () => { audio.play('tap'); resume(); }, onRestart: () => { audio.play('tap'); start(map.at); },
+    onPause: pause, onReset: () => { audio.play('tap'); start(map.at); }, onResume: () => { audio.play('tap'); if (mode === 'finish') return ui.screen('results'); resume(); }, onRestart: () => { audio.play('tap'); if (gift && gift.trail) return showGift(); start(map.at); },
     look: actor.look, onCustom: (tab) => { audio.unlock(); audio.play('tap'); custom(tab); }, onDress: (part, id) => { audio.play('mount'); dress(part, id); }, onSnap: (part, id, cv, dark) => tiles.put(part, id, cv, dark, actor.look.fur, () => jobs.push([part, id, cv, dark])),
     // a room's reward (unlock: its id) stays shut until all its crumbs are found
-    locked: shut, onWear: (won) => { audio.play('mount'); actor.setLook({ acc: won.acc ? won.acc.id : actor.look.acc, wheel: won.wheel ? won.wheel.id : actor.look.wheel }); store.set('look', { fur: actor.look.fur, acc: actor.look.acc, wheel: actor.look.wheel }); resume(); const st = sim.st; for (let i = 0; i < 24; i++) spark(st.x, st.y + 1.6, st.z, 3.4, ['#ffffff', '#fff2a8', '#ffd23f'], 1); },
-    onMenu: () => { audio.play('tap'); back(); },
+    locked: (q) => (q.gold ? goldShut(q.gold) : shut(q.unlock)), onWear: (won) => { audio.play('mount'); if (won.trail) { putTrail(won.trail.id); ui.screen('results'); return; } actor.setLook({ acc: won.acc ? won.acc.id : actor.look.acc, wheel: won.wheel ? won.wheel.id : actor.look.wheel }); keepLook(); resume(); const st = sim.st; for (let i = 0; i < 24; i++) spark(st.x, st.y + 1.6, st.z, 3.4, ['#ffffff', '#fff2a8', '#ffd23f'], 1); },
+    onMenu: () => { audio.play('tap'); if (gift && gift.trail && mode === 'finish') return showGift(); back(); },
     onSound: (on) => { sound = on; store.set('sound', on); audio.unlock(); audio.mute(!on); if (on && mode === 'menu') audio.music('menu'); },
   });
   document.addEventListener('visibilitychange', () => { redraw(); if (document.hidden) { if (mode === 'race' || mode === 'count') pause(); } });
@@ -321,13 +327,13 @@
   function finish(time) {
     const renew = map.fresh && store.get('fresh', {})?.[map.id] !== map.fresh; if (renew) store.set('fresh', { ...store.get('fresh', {}), [map.id]: map.fresh }); /* another game under the same number: its first win counts afresh, a key already won stays */
     const old = renew ? null : best[map.id] ?? null, isBest = old === null || time < old, falls = sim.st.falls;
-    const first = !has(map.id), T = themeOf(map); if (first && T) { pending = MC.levelsOf(T.id).filter((m) => !isOpen(m)); }
+    const first = !has(map.id), T = themeOf(map), had = T ? golds(T.id) : 0; if (first && T) { pending = MC.levelsOf(T.id).filter((m) => !isOpen(m)); }
     if (isBest) { best[map.id] = time; store.set('best', best); }
     if (first && T) pending = pending.filter(isOpen).map((m) => m.id); else pending = pending.length && T ? pending : [];
     coached = true; store.set('coached', true);
     ui.hint(null); ui.meter(null); audio.roll(0, false); if (isBest) audio.play('best');
     go('finish'); ui.over(); const m = map.medals || {}, medal = time <= m.gold ? 'gold' : time <= m.silver ? 'silver' : time <= m.bronze ? 'bronze' : null;
-    result = { map, time, note: sim.note, best: Math.min(time, old ?? time), isBest, falls, medal, key: first ? map.key : null, opens: pending.length, all: T && first && MC.levelsOf(T.id).every((m) => has(m.id)) }; prize = result.key; if (prize) { audio.play('key'); } audio.music(map.theme, 0);
+    result = { map, time, note: sim.note, best: Math.min(time, old ?? time), isBest, falls, medal, key: first ? map.key : null, opens: pending.length, all: T && first && MC.levelsOf(T.id).every((m) => has(m.id)) }; { const n = T ? golds(T.id) : 0, w = T && MC.TRAILS.find((q) => q.gold === T.id); if (n > had) { result.golds = { n, of: starred(T.id).length, trail: w && w.name }; if (w && n >= result.golds.of) gift = { trail: w, of: n, room: T.name, at: performance.now() + 5200 }; } } prize = result.key; if (prize) { audio.play('key'); } audio.music(map.theme, 0);
     const a = course.at(course.finishS + 5);
     for (let i = 0; i < 90; i++) dots.push({ x: a.x + (Math.random() - 0.5) * 9, y: a.y + 5 + Math.random() * 5, z: a.z + (Math.random() - 0.5) * 9, vx: (Math.random() - 0.5) * 2, vy: 1.5 * Math.random(), vz: (Math.random() - 0.5) * 2, g: 1.6, life: 4, max: 4, size: 0.13, color: PARTY[i % PARTY.length], shape: 4, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 9 });
   }
@@ -339,13 +345,14 @@
   // ---------- particles ----------
   function puff(st, n, sp) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = sp * (0.4 + Math.random() * 0.8); dots.push({ x: st.x + Math.cos(a) * 0.4, y: st.y + 0.12, z: st.z + Math.sin(a) * 0.4, vx: Math.cos(a) * v, vy: 0.5 + Math.random() * 0.8, vz: Math.sin(a) * v, g: 0.6, life: 0.5, max: 0.5, size: 0.2 + Math.random() * 0.14, grow: 0.7, color: '#ffffff', shape: 0, rot: 0, spin: 0, a: 0.75 }); } }
   function spark(x, y, z, sp, cols, shape) { const a = Math.random() * 6.28, b = Math.random() * 3 - 1, v = sp * (0.4 + Math.random() * 0.6); dots.push({ x, y, z, vx: Math.cos(a) * v, vy: b * v * 0.6 + 1, vz: Math.sin(a) * v, g: 3, life: 0.8, max: 0.8, size: 0.16, color: cols[(Math.random() * cols.length) | 0], shape, rot: a, spin: 4 }); }
-  let trail = 0;
+  let trail = 0; const tail = MC.createTrail(R, (store.get('look', {}) || {}).trail); // what the wheel leaves behind (js/trails.js)
   function particles(dt) {
     const st = me();
     if (st.phase === 'ride' && !st.air && mode === 'race') {
       trail += dt * st.speed * (0.5 + Math.abs(st.lean));
       while (trail > 1.3) { trail -= 1.3; const s = Math.sin(st.h), c = Math.cos(st.h); dots.push({ x: st.x - s * 0.7 + (Math.random() - 0.5) * 0.4, y: st.y + 0.1, z: st.z + c * 0.7 + (Math.random() - 0.5) * 0.4, vx: (Math.random() - 0.5) * 0.6, vy: 0.5, vz: (Math.random() - 0.5) * 0.6, g: 0, life: 0.45, max: 0.45, size: 0.13, grow: 0.5, color: '#ffffff', shape: 0, rot: 0, spin: 0, a: 0.55 }); }
     }
+    { const show = mode === 'custom' && tab === 'trail'; if (show) tail.step(stand, dt, true, 8.5); else if (mode === 'race' || mode === 'finish') tail.step(st, dt, st.phase === 'ride' && !st.air || (mode === 'finish' && st.phase === 'finish' && !map.foot && !st.air)); if (show || !front()) tail.draw(t, dt); else if (tail.points.length) tail.clear(); }
     for (let i = dots.length - 1; i >= 0; i--) {
       const p = dots[i]; p.life -= dt; if (p.life <= 0) { dots.splice(i, 1); continue; }
       p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.spin * dt; if (p.grow) p.size += p.grow * dt;
@@ -468,7 +475,7 @@
     if (mode === 'count' && map.party?.ask) { sim.go(); go('race'); ui.screen('race'); } // no countdown: he starts with the big Go! button
     ui.asks((mode === 'race' || mode === 'pause') && course?.live?.mode === 'wait');
     if (mode === 'count') { const n = 3 - Math.floor(modeT / 0.85); if (n < countN && n >= 0) { countN = n; ui.count(n); audio.play(n ? 'count' : 'go'); if (!n) { sim.go(); go('race'); ui.screen('race'); if (press) { press.x0 = press.x; press.y0 = press.y; press.up = false; press.back = 0; knob(); } } } }
-    actor.work(); if (mode === 'custom' || studio || jobs.length) snapNext(); if (gift && mode === 'race' && sim.st.phase !== 'fall' && performance.now() > gift.at) { const g = gift; gift = null; pause(); if (mode === 'pause') { ui.reward(g); ui.screen('reward'); audio.play('unlock'); } }
+    actor.work(); if (mode === 'custom' || studio || jobs.length) snapNext(); if (gift && gift.trail && mode === 'finish' && !result && performance.now() > gift.at) showGift(); if (gift && !gift.trail && mode === 'race' && sim.st.phase !== 'fall' && performance.now() > gift.at) { const g = gift; gift = null; pause(); if (mode === 'pause') { ui.reward(g); ui.screen('reward'); audio.play('unlock'); } }
     const st = me();
     if (mode !== 'pause' && mode !== 'menu' && mode !== 'custom' && mode !== 'atlas') {
       acc = Math.min(acc + dt, 0.1);
@@ -496,7 +503,7 @@
   function drawFront(dt) {
     scenery(dt); camera(dt); const st = stand, dry = MC.test?.nodraw; if (!dry) R.begin({ eye: cam.eye, at: cam.at, fov: cam.fov, near: 0.2, far: 420, focus: [0, 0, 0], shadowSize: 54 }, SKY);
     if (!dry && layers.length) { R.scene = layers; R.env = backs.light(layers); }
-    if (mode === 'menu') ui.dance(audio.beat(), t, dt); actor.draw(R, st, t, dt, { menu: true, speedMax: 12, flash: 0 }); if (dry) { R.queue.length = R.sprites.length = 0; return; }
+    const rolls = mode === 'custom' && tab === 'trail'; if (rolls) stand.roll += (8.5 * dt) / 0.85; if (mode === 'menu') ui.dance(audio.beat(), t, dt); actor.draw(R, rolls ? { ...st, phase: 'ride', speed: 8.5 } : st, t, dt, { menu: true, speedMax: 12, flash: 0 }); if (dry) { R.queue.length = R.sprites.length = 0; return; }
     for (let i = 0; i < 16; i++) { const a = i * 2.4 + Math.sin(t * 0.07 + i) * 0.4, r = 2.5 + ((i * 37) % 11), y = 0.6 + ((i * 1.7 + t * 0.09) % 5.5); R.sprite(Math.sin(a) * r, y, Math.cos(a) * r, 0.05 + 0.02 * (i % 3), '#fff6dc', 0.5 * Math.sin((y / 6.1) * Math.PI) ** 2, 0); }
     particles(dt); R.end();
   }

@@ -37,10 +37,11 @@
 
   // ---------- drawings ----------
   const MEDALS = { gold: ['#f0a81c', '#ffd548', '#d98a0e', 'Gold medal'], silver: ['#9fb0c2', '#dfe8f0', '#93a5b8', 'Silver medal'], bronze: ['#b8693a', '#eda06b', '#a9592c', 'Bronze medal'] };
-  function medalIcon(kind) {
-    const s = icon('i-medal'), m = MEDALS[kind]; if (!m) return null;
-    s.style.setProperty('--m1', m[0]); s.style.setProperty('--m2', m[1]); s.style.setProperty('--m3', m[2]);
-    s.removeAttribute('aria-hidden'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', m[3]); return s;
+  // the three stars of a main race: bronze, silver, gold. rank = how many are won. A key race has no stars, only its key (keyMark)
+  const RANKS = ['bronze', 'silver', 'gold'], rankOf = (kind) => RANKS.indexOf(kind) + 1;
+  function starRow(rank, cls = '') {
+    const e = el('div', 'stars ' + cls, RANKS.map((k, i) => { const s = icon('i-gem'), m = MEDALS[k]; s.style.setProperty('--m1', m[0]); s.style.setProperty('--m2', m[1]); s.style.setProperty('--m3', m[2]); s.classList.toggle('off', i >= rank); s.style.setProperty('--i', i); return s; }));
+    e.setAttribute('role', 'img'); e.setAttribute('aria-label', rank ? `${MEDALS[RANKS[rank - 1]][3].replace('medal', 'star')}` : 'No star yet'); return e;
   }
   function medalFor(map, time) {
     const m = map && map.medals; if (!m || time === null || time === undefined) return null;
@@ -131,6 +132,8 @@
     const rail = shield(el('div', 'rail')); rail.setAttribute('role', 'group'); rail.setAttribute('aria-label', 'Choose a room');
     // the keys of a theme, in colour once they are won
     const keyRow = (keys) => el('div', 'keys', keys.map((k) => { const s = svg('svg', { viewBox: '0 0 24 34', role: 'img', 'aria-label': `${MC.KEYS[k.id].name} key${k.have ? '' : ', not won yet'}`, class: k.have ? '' : 'no' }, use('i-key')); s.style.color = k.have ? MC.KEYS[k.id].c : '#d8c49a'; return s; }));
+    // the key of a key race: faint until it is won, then solid with a black check mark
+    const keyMark = (id, have, cls = '') => { const e = el('div', 'keymark ' + cls, [keyRow([{ id, have: true }]), have ? svg('svg', { class: 'tick', viewBox: '0 0 24 22', 'aria-hidden': 'true' }, svg('path', { d: 'M3.500 12.500 9 18 20.500 4.500', fill: 'none', stroke: '#1a1420', 'stroke-width': 4.500, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) : null].filter(Boolean)); e.classList.toggle('off', !have); e.setAttribute('role', 'img'); e.setAttribute('aria-label', `${MC.KEYS[id].name} key, ${have ? 'won' : 'not won yet'}`); return e; };
     const wedges = (lvl, of) => { const w = el('div', 'wedges'); w.setAttribute('role', 'img'); w.setAttribute('aria-label', `Difficulty ${lvl} of ${of}`); for (let k = 1; k <= of; k++) w.append(icon('i-wedge', k <= lvl ? '' : 'no')); return w; };
     // one card per room: swipe to the room, tap its card and its map opens
     const cards = maps.map((m, i) => {
@@ -173,8 +176,9 @@
     const rooms = opts.rooms || []; let ROAM = rooms[0], roaming = false; // the room he explores, and whether he does
 
     // ---- customize ----
-    const shut = (q) => (q.unlock && opts.locked ? opts.locked(q.unlock) : null); // not won yet: { have, of, room }
-    const RACK = [['fur', 'Hair', MC.FURS || []], ['acc', 'Accessory', MC.ACCESSORIES || []], ['wheel', 'Wheel', MC.WHEELS || []]], look = opts.look || {};
+    const shut = (q) => ((q.unlock || q.gold) && opts.locked ? opts.locked(q) : null); // not won yet: { have, of, room, gold }
+    const howTo = (w) => (w.gold ? `Gold in all ${w.of} main races of ${w.room}: ${w.have} / ${w.of}` : `Find all crumbs of ${w.room}: ${w.have} / ${w.of}`);
+    const RACK = [['fur', 'Hair', MC.FURS || []], ['acc', 'Clothes', MC.ACCESSORIES || []], ['wheel', 'Wheel', MC.WHEELS || []], ['trail', 'Trails', MC.TRAILS || []]], look = opts.look || {};
     let tab = 'fur'; const tabs = {}, racks = {}, worn = el('p', 'worn'); worn.setAttribute('role', 'status');
     const tabRow = el('div', 'tabs', RACK.map(([k, name]) => { const b = tabs[k] = shield(el('button', '', name)); b.type = 'button'; b.setAttribute('role', 'tab'); b.addEventListener('click', () => { if (tab !== k) openTab(k); }); return b; })); tabRow.setAttribute('role', 'tablist');
     for (const [k, name, list] of RACK) {
@@ -182,9 +186,9 @@
       g.items = list.map((q) => {
         const cv = el('canvas'), b = shield(el('button', 'tile', cv)); cv.setAttribute('aria-hidden', 'true'); if (q.fur) b.style.background = q.fur;
         b.type = 'button'; b.q = q; b.cv = cv; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', q.name);
-        if (q.unlock) b.append(b.lock = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [svg('path', { d: 'M7.500 11V8a4.500 4.500 0 0 1 9 0v3', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.600 }), svg('rect', { x: 5, y: 10.500, width: 14, height: 10, rx: 2.600, fill: 'currentColor' })]));
+        if (q.unlock || q.gold) b.append(b.lock = svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [svg('path', { d: 'M7.500 11V8a4.500 4.500 0 0 1 9 0v3', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.600 }), svg('rect', { x: 5, y: 10.500, width: 14, height: 10, rx: 2.600, fill: 'currentColor' })]));
         b.addEventListener('click', () => {
-          if (performance.now() < quiet || dragged) return; if (shut(q)) { call('onSoon'); /* denied: it only shakes */ b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
+          if (performance.now() < quiet || dragged) return; if (shut(q)) { call('onSoon'); /* denied: it only shakes */ b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); worn.textContent = howTo(shut(q)); worn.classList.add('how'); return; }
           call('onDress', k, q.id); wear();
         }); g.append(b); return b;
       });
@@ -202,7 +206,7 @@
     const customEl = el('section', 'screen custom', [el('h2', 'puffy', 'Customize'), shield(el('div', 'sheet closet', [tabRow, rackBox, worn, doneBtn]))]);
     const drawn = {};
     function wear() {
-      for (const [k] of RACK) { tabs[k].setAttribute('aria-selected', k === tab); racks[k].hidden = k !== tab; for (const b of racks[k].items) { const on = b.q.id === look[k], w = shut(b.q); b.setAttribute('aria-checked', on); if (b.lock) { b.classList.toggle('shut', !!w); b.lock.style.display = w ? '' : 'none'; b.setAttribute('aria-disabled', !!w); b.setAttribute('aria-label', w ? `Locked. Find all ${w.of} crumbs in ${w.room}` : b.q.name); } if (on && k === tab) worn.textContent = b.q.name; } }
+      for (const [k] of RACK) { tabs[k].setAttribute('aria-selected', k === tab); racks[k].hidden = k !== tab; for (const b of racks[k].items) { const on = b.q.id === look[k], w = shut(b.q); b.setAttribute('aria-checked', on); if (b.lock) { b.classList.toggle('shut', !!w); b.lock.style.display = w ? '' : 'none'; b.setAttribute('aria-disabled', !!w); b.setAttribute('aria-label', w ? `Locked. ${howTo(w)}` : b.q.name); } if (on && k === tab) { worn.textContent = b.q.name; worn.classList.remove('how'); } } }
       const key = (tab === 'acc' ? look.fur : 'x') + racks[tab].items.map((b) => (shut(b.q) ? 1 : 0)).join(''); // hats are modelled on a mouse of the chosen colour
       if (drawn[tab] !== key) { drawn[tab] = key; for (const b of racks[tab].items) call('onSnap', tab, b.q.id, b.cv, !!shut(b.q)); }
     }
@@ -289,7 +293,7 @@
       pauseEl.hidden = on; if (on) attend(setEl.firstChild, setDone); else attend(pauseEl.firstChild, resumeBtn); }
 
     // ---- results ----
-    const resHead = el('h2', 'puffy'), resMedal = el('div'), resTime = el('div', 'n'), resNote = el('p'), resBest = el('dd'), resFalls = el('dd');
+    const resHead = el('h2', 'puffy'), resMedal = el('div'), resTime = el('div', 'n'), resNote = el('p'), resGoal = el('div', 'goal'), resBest = el('dd'), resFalls = el('dd');
     const confetti = el('div', 'confetti'); confetti.setAttribute('aria-hidden', 'true');
     const againTxt = label('Play again'), again = btn('big red', againTxt, () => call('onRestart')), contTxt = label('Choose map'), contBtn = btn('blue', contTxt, () => call('onMenu')), resExtra = el('div', 'won'), resFacts = el('dl', 'facts');
 
@@ -302,7 +306,7 @@
     const homeBtn = btn('round corner home', icon('i-next'), () => call('onHome')); homeBtn.setAttribute('aria-label', 'Main menu');
     const play = btn('red go', label('START'), () => call('onPlay')), atBest = el('div', 'atbest');
     const atlasEl = el('section', 'screen atlas', [marksEl, homeBtn, el('div', 'athead', [atHead, atKeys]), el('div', 'dock', shield(el('div', 'card atcard', [el('div', 'attop', [atName, atBest]), atBlurb, atFoot])))]);
-    const resSheet = shield(el('div', 'sheet', [resHead, el('div', 'final', [resMedal, el('div', '', [resTime, resNote])]), resExtra,
+    const resSheet = shield(el('div', 'sheet', [resHead, resMedal, el('div', 'final', [el('div', '', [resTime, resNote])]), resGoal, resExtra,
       resFacts,
       el('div', 'stack', [again, contBtn])]));
     resFacts.append(el('div', '', [el('dt', '', 'Best time'), resBest]), el('div', '', [el('dt', '', 'Falls'), resFalls]));
@@ -318,7 +322,7 @@
 
     // ---- all crumbs of a room found: what he has won ----
     const rwRoom = el('p'), rwPair = el('div', 'pair'), rwGo = btn('big green', label('Wear them!'), () => call('onWear', rwEl.won));
-    const rwEl = el('section', 'screen veil reward', el('div', 'sheet', [el('h2', 'puffy', 'You did it!'), rwRoom, rwPair, el('div', 'stack', [rwGo, btn('blue', label('Later'), () => call('onResume'))])])); dialog(rwEl, 'New hat and wheel'); rwEl.hidden = true;
+    const rwEl = el('section', 'screen veil reward', el('div', 'sheet', [el('h2', 'puffy', 'You did it!'), rwRoom, rwPair, el('div', 'stack', [rwGo, btn('blue', label('Later'), () => call('onResume'))])])); dialog(rwEl, 'A reward'); rwEl.hidden = true;
     const screens = { menu: menuEl, hud: hudEl, pause: pauseEl, results: resEl, custom: customEl, atlas: atlasEl, brief: briefEl };
     for (const k in screens) screens[k].hidden = true;
     const dangerEl = el('div', 'danger'); let dangerK = 0; hudEl.prepend(dangerEl);
@@ -402,15 +406,15 @@
       },
       results(r) {
         resFacts.hidden = resTime.hidden = !!r.lost; againTxt.textContent = r.lost ? 'Try again' : 'Play again'; resEl.classList.toggle('lost', !!r.lost);
-        if (r.lost) { resHead.textContent = 'Oh no!'; resExtra.hidden = resMedal.hidden = true; resNote.hidden = false; resNote.textContent = r.why + (r.place ? ` You were ${nth(r.place)}.` : ''); again.className = 'btn big red'; contBtn.className = 'btn blue'; contBtn.style.order = ''; resEl.prepend(confetti); party(false); return; }
-        const map = r.map || maps[sel], m = map && map.medals; resExtra.replaceChildren(...[r.key ? keyRow([{ id: r.key, have: true }]) : null, r.key ? label(`${MC.KEYS[r.key].name} Key! Find its gate in Free Roam`) : r.all ? label('Every race in this room is done!') : r.opens ? label(r.opens > 1 ? 'New races are open!' : 'A new race is open!') : null].filter(Boolean)); resExtra.hidden = !resExtra.childNodes.length;
+        if (r.lost) { resHead.textContent = 'Oh no!'; resExtra.hidden = resMedal.hidden = resGoal.hidden = true; resNote.hidden = false; resNote.textContent = r.why + (r.place ? ` You were ${nth(r.place)}.` : ''); again.className = 'btn big red'; contBtn.className = 'btn blue'; contBtn.style.order = ''; resEl.prepend(confetti); party(false); return; }
+        const map = r.map || maps[sel], m = map && !map.key && map.medals; resExtra.replaceChildren(...[r.key ? label(`${MC.KEYS[r.key].name} Key! Find its gate in Free Roam`) : r.all ? label('Every race in this room is done!') : r.opens ? label(r.opens > 1 ? 'New races are open!' : 'A new race is open!') : null, r.golds && !r.key && !r.opens ? label(r.golds.n < r.golds.of ? `Gold in ${r.golds.n} of ${r.golds.of} main races` : 'Gold in every main race!') : null].filter(Boolean)); resExtra.hidden = !resExtra.childNodes.length;
         if (map && (map.drums || map.party)) { resFacts.hidden = resTime.hidden = true; } const onward = map && map.n && (r.opens || r.key); again.classList.toggle('red', !onward); again.classList.toggle('blue', !!onward); contBtn.classList.toggle('red', !!onward); contBtn.classList.toggle('blue', !onward); contBtn.classList.toggle('big', !!onward); again.classList.toggle('big', !onward); contBtn.style.order = onward ? -1 : '';
         resHead.textContent = r.key && map && map.cheer ? map.cheer : r.isBest ? 'New best time!' : 'You made it!';
         resTime.textContent = MC.fmtTime(r.time);
-        const med = medalIcon(r.medal); resMedal.replaceChildren(...(med ? [med] : [])); resMedal.hidden = !med;
-        const goal = !m ? null : r.medal === 'gold' ? null : r.medal === 'silver' ? ['Gold', m.gold] : r.medal === 'bronze' ? ['Silver', m.silver] : ['Bronze', m.bronze];
-        resNote.textContent = goal ? `${goal[0]} at ${MC.fmtTime(goal[1])}` : r.medal ? MEDALS[r.medal][3] : ''; resNote.hidden = !resNote.textContent;
-        if (map && map.drums) { resHead.textContent = r.time ? 'You rocked it!' : 'Perfect show!'; resNote.hidden = false; resNote.textContent = r.time ? `You lost ${r.time === 1 ? 'one heart' : 'two hearts'}. Lose none for gold!` : 'Not hit even once!'; }
+        const rank = m ? rankOf(medalFor(map, r.best ?? r.time)) : 0, next = m && RANKS[rank]; resMedal.className = 'resstars'; resMedal.replaceChildren(map && map.key ? keyMark(map.key, true, 'big') : starRow(rank, 'big')); resMedal.hidden = !m && !(map && map.key); resNote.textContent = ''; resNote.hidden = true;
+        // what the next star takes
+        resGoal.hidden = !next; if (next) { const g = icon('i-gem'), c = MEDALS[next]; ['--m1', '--m2', '--m3'].forEach((k, i) => g.style.setProperty(k, c[i])); resGoal.replaceChildren(g, el('span', '', [el('b', '', next[0].toUpperCase() + next.slice(1)), `: ${MC.fmtTime(m[next])}`])); }
+        if (map && map.drums) { resHead.textContent = r.time ? 'You rocked it!' : 'Perfect show!'; resNote.hidden = false; resNote.textContent = r.time ? `You lost ${r.time === 1 ? 'one heart' : 'two hearts'}.` : 'Not hit even once!'; }
         if (map && map.party) { resHead.textContent = map.cheer || 'You did it!'; resNote.hidden = false; resNote.textContent = r.note || ''; }
         const best = r.best ?? r.time; resBest.textContent = MC.fmtTime(best); resFalls.textContent = String(r.falls ?? 0);
         resEl.prepend(confetti); party(r.isBest);
@@ -424,10 +428,10 @@
       // the map of a theme: the race picked, and the numbers on the buttons (placed every frame)
       atlas(d) {
         atHead.textContent = d.title; atKeys.replaceChildren(keyRow(d.keys), el('div', 'time', [icon('i-flag'), label(`${d.done} / ${d.of}`)])); atName.textContent = d.map.name; atBlurb.textContent = d.lock || d.map.blurb || ''; const has = d.best !== null && d.best !== undefined;
-        atFoot.replaceChildren(d.map.roam ? el('div', 'time', [icon('i-crumb'), label(d.crumbs)]) : wedges(d.map.level || 1, 5), play); atBest.replaceChildren(d.map.key && !has ? keyRow([{ id: d.map.key, have: true }]) : el('div', 'time', [has ? medalIcon(medalFor(d.map, d.best)) : null, label(has && !d.map.drums && !d.map.party ? MC.fmtTime(d.best) : '')].filter(Boolean))); play.disabled = !!d.lock; play.firstChild.textContent = d.lock ? 'LOCKED' : 'START';
+        atFoot.replaceChildren(d.map.roam ? el('div', 'time', [icon('i-crumb'), label(d.crumbs)]) : wedges(d.map.level || 1, 5), play); atBest.replaceChildren(...(d.map.key ? [keyMark(d.map.key, has)] : d.map.roam || !d.map.medals ? [] : [starRow(rankOf(medalFor(d.map, d.best)))])); play.disabled = !!d.lock; play.firstChild.textContent = d.lock ? 'LOCKED' : 'START';
         atlasEl.style.setProperty('--key', d.map.key ? MC.KEYS[d.map.key].c : d.map.roam ? '#7a4fe0' : 'var(--red)');
       },
-      reward(won) { rwEl.won = won; rwRoom.textContent = `All ${won.of} crumbs of ${won.room} are yours, and so are these:`; rwPair.replaceChildren(...[['acc', won.acc], ['wheel', won.wheel]].filter((q) => q[1]).map(([k, q]) => { const cv = el('canvas'); call('onSnap', k, q.id, cv, false); return el('div', '', [cv, el('span', '', q.name)]); })); },
+      reward(won) { rwEl.won = won; rwRoom.textContent = won.trail ? `Gold in all ${won.of} main races of ${won.room}! This trail for your wheel is yours:` : `All ${won.of} crumbs of ${won.room} are yours, and so are these:`; rwGo.firstChild.textContent = won.trail ? 'Put it on!' : 'Wear them!'; rwPair.replaceChildren(...[['acc', won.acc], ['wheel', won.wheel], ['trail', won.trail]].filter((q) => q[1]).map(([k, q]) => { const cv = el('canvas'); call('onSnap', k, q.id, cv, false); return el('div', '', [cv, el('span', '', q.name)]); })); },
       brief(d) { brKey.replaceChildren(keyRow([{ id: d.key, have: true }])); brName.textContent = d.name.replace(/-/g, '\u2011'); /* never split at a hyphen */ brWin.textContent = d.win; brTwist.textContent = d.twist; briefEl.style.setProperty('--key', MC.KEYS[d.key].c); },
       mount(view) { marksEl.replaceChildren(view); },
       get selected() { return maps[sel] && maps[sel].id; },
