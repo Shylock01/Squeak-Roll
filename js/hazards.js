@@ -153,20 +153,23 @@
   };
 
   // ---- a floating piece of road: over a gap in the road ----
-  // { t:'plat', s (its middle at rest), d: 0, len: 5, w: 5, go: { s: 8, d: 0, y: 0 } (how far it travels there and back), every: 6, wait: 0.2 (share of the time it rests at each end), phase,
+  // { t:'plat', s (its middle at rest), d: 0, len: 5, w: 5, go: { s: 8, d: 0, y: 0 } (how far it travels there and back), every: 6, wait: 0.2 (share of the time it rests at each end) , phase, or instead of every: ride: 1.8 (it waits until he is on it, takes that many seconds to the other end, and comes back once he is off),
   //   drop: seconds after he lands on it before it falls (it is back 3 s later), beat: [on, off, offset] seconds it is there and gone, look: 'tray'|'book'|'block'|'cushion', color }
   KINDS.plat = (H, o, c) => {
     const len = (o.len ?? 5) / 2, w = (o.w ?? 5) / 2, go = o.go || {}, T = o.every ?? 6, wt = o.wait ?? 0.2, base = o.y !== undefined ? o.y : c.yAt(o.s); let fell = -1;
-    const k = (t) => { if (!o.go) return 0; let p = frac(t / T + (o.phase ?? 0)) * 2; const back = p >= 1; if (back) p -= 1; p = sm(cl((p - wt) / (1 - 2 * wt || 1), 0, 1)); return back ? 1 - p : p; };
+    const k = (t) => { if (!o.go) return 0; if (o.ride) return sm(t < H.t - 1e-6 ? was : now); let p = frac(t / T + (o.phase ?? 0)) * 2; const back = p >= 1; if (back) p -= 1; p = sm(cl((p - wt) / (1 - 2 * wt || 1), 0, 1)); return back ? 1 - p : p; };
     const beat = (t) => { if (!o.beat) return 1; const [on, off, ph = 0] = o.beat, p = (((t + ph) % (on + off)) + on + off) % (on + off); return p < on ? 1 : 0; };
     const soon = (t) => { if (!o.beat) return 0; const [on, off, ph = 0] = o.beat, p = (((t + ph) % (on + off)) + on + off) % (on + off); return p < on ? cl(1 - (on - p) / 0.5, 0, 1) : 0; };
     const sink = (t) => { if (fell < 0) return 0; const q = t - fell - o.drop; return q < 0 ? 0 : q < 3 ? 9 * q * q : 0; };
     const st = (t) => { const q = k(t), y = base + (go.y || 0) * q; return { s: o.s + (go.s || 0) * q, d: (o.d ?? 0) + (go.d || 0) * q, y: y - sink(t) }; };
-    const lo = Math.min(0, go.s || 0), hi = Math.max(0, go.s || 0); let rode = false;
+    const lo = Math.min(0, go.s || 0), hi = Math.max(0, go.s || 0); let rode = false, now = 0, was = 0, onT = 0, offT = 9;
     return { s0: o.s + lo - len - 0.5, s1: o.s + hi + len + 0.5, low: base + Math.min(0, go.y || 0), plat: true, where: st, there: beat, half: [len, w], far: 140,
       ground(s, d, y, t) { if (!beat(t)) return -Infinity; const p = st(t); return Math.abs(s - p.s) < len && Math.abs(d - p.d) < w + 0.1 ? p.y : -Infinity; },
       carry(q, t, dt) { if (!beat(t)) return null; const p = st(t); if (Math.abs(q.s - p.s) > len + 0.1 || Math.abs(q.d - p.d) > w + 0.2 || Math.abs(q.y - p.y) > 0.25) return null; rode = true; if (o.drop !== undefined && fell < 0) { fell = t; H.emit('creak'); } const b = st(t - dt); return { s: p.s - b.s, d: p.d - b.d, y: p.y }; },
-      step(dt, t) { if (fell >= 0 && t - fell > o.drop + 3) fell = -1; }, reset() { fell = -1; },
+      step(dt, t, sim) { if (fell >= 0 && t - fell > o.drop + 3) fell = -1; if (!o.ride) return;
+        const q = sim.st, p = st(t), over = Math.abs(q.s - p.s) < len + 0.3 && Math.abs(q.d - p.d) < w + 0.4 && q.y > p.y - 0.5 && q.phase !== 'fall' && q.phase !== 'rescue'; was = now; onT = rode ? onT + dt : 0; offT = over ? 0 : offT + dt; rode = false; // in a jump above it: it waits for him
+        if (onT > 0.15) now = Math.min(1, now + dt / o.ride); else if (offT > 0.5) now = Math.max(0, now - dt / o.ride); }, reset() { fell = -1; now = was = onT = 0; offT = 9; rode = false; },
+      mod(q) { if (!o.ride || !go.y || !onT || now > 0.97) return; const v = Math.max(1.2, Math.sqrt(28 * Math.max(0, o.s + len - 0.8 - q.s))); if (q.speed > v) q.speed = v; }, // a lift: he comes to a gentle stop before the wall in front of him
       draw(R, t) { const { G, M } = MC, on = beat(t), p = st(t), a = c.at(cl(p.s, 0, c.length), p.d), C = o.color || '#5ad1ff', warn = soon(t), sh = fell >= 0 && !sink(t) ? 0.06 * Math.sin(t * 50) : 0;
         const g = H.model(R, 'plat' + [o.look, C, len, w].join(), () => { const g = G.empty(), b = (x, h, z, k, X, Y, Z) => G.into(g, G.xf(G.box(x, h, z, k), M.t(X, Y, Z))), D = MC.mix(C, '#2a1840', 0.22), n = Math.max(2, Math.round(len)), m = Math.max(2, Math.round(w)); b(w * 2, 0.5, len * 2, D, 0, -0.3, 0); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) b((w * 2) / m - 0.06, 0.06, (len * 2) / n - 0.06, (i + j) % 2 ? C : MC.mix(C, '#ffffff', 0.45), -w + ((j + 0.5) * w * 2) / m, -0.03, -len + ((i + 0.5) * len * 2) / n); for (const s of [1, -1]) { b(0.16, 0.16, len * 2 + 0.16, '#ffffff', s * w, -0.05, 0); b(w * 2, 0.16, 0.16, '#ffffff', 0, -0.05, s * len); } return g; });
         const m = M.mul(M.t(a.x + sh, p.y, a.z), M.ry(-a.h)); if (on) R.draw(g, m, { ...H.look, alpha: warn > 0 && frac(t * 7) < 0.4 ? 0.55 : 1 }); else R.draw(g, m, { ...H.look, alpha: 0.13, cast: false }); } };
