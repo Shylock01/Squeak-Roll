@@ -13,7 +13,7 @@
   // ---------- themes: a room of the house, ten races on a map, and four keys for the gates of its Free Roam ----------
   const themeOf = (m) => (m ? MC.themes.find((q) => q.room && q.id === m.theme && MC.maps.includes(m)) : null) || null, allThemes = () => MC.themes.filter((q) => q.room && MC.levelsOf(q.id).length);
   const isOpen = (m) => { const L = MC.levelsOf(m.theme), n = m.side ? m.after : m.n - 1, q = L.find((e) => e.n === n); return !q || has(q.id); };
-  const nextOf = (id) => { const L = MC.levelsOf(id); return L.find((m) => !m.side && !has(m.id) && isOpen(m)) || L.find((m) => m.id === store.get('map', '')) || L[0]; };
+  const nextOf = (id) => { const L = MC.levelsOf(id); return L.find((m) => !m.side && !has(m.id) && isOpen(m)) || { id: 'roam:' + id }; }; // where he stands on a map that is newly opened: the first numbered race still to win, with all of them won Free Roam
   const hasKey = (theme, key) => MC.levelsOf(theme).some((m) => m.key === key && has(m.id));
   const opened = new Set(store.get('gates', []) || []); let place = null, placeId = '', haz = null, atlas = null, atlasId = '', pick = null, pending = [], prize = null;
   // Rooms take a moment to build, so the last two are kept, and the one on the menu card is built in small steps while he looks at the menu or the map (prepare)
@@ -177,7 +177,7 @@
   const count = (id = placeId) => [...found].filter((q) => q.startsWith(id + ':')).length;
   // ---------- the map of a theme ----------
   function openAtlas(id, at) {
-    at = at || (pending[0] ? map.id : nextOf(id).id); leave(); show(); const T = MC.themes.find((q) => q.id === id); if (!atlas || atlasId !== id) { atlas?.dispose(); atlas = MC.createAtlas(T, has, { pick: (q) => { audio.unlock(); choose(q); }, look: () => MC.FURS.find((f) => f.id === actor.look.fur) || MC.FURS[0] }); atlasId = id; }
+    at = at || (pending[0] ? map.id : atlas && atlasId === id ? (atlas.open(pick) ? pick : atlas.cur).m.id : nextOf(id).id); /* back on the same map: where he was; after another map or a new start of the app: nextOf */ leave(); show(); const T = MC.themes.find((q) => q.id === id); if (!atlas || atlasId !== id) { atlas?.dispose(); atlas = MC.createAtlas(T, has, { pick: (q) => { audio.unlock(); choose(q); }, look: () => MC.FURS.find((f) => f.id === actor.look.fur) || MC.FURS[0] }); atlasId = id; }
     atlas.place(at); if (pending.length) atlas.reveal(pending); pending = []; pick = atlas.cur; prize = null; cam.ready = false; go('atlas'); ui.mount(atlas.el); atlas.choose(pick); atlas.paint(); ui.meter(null); ui.hint(null); ui.screen('atlas'); showPick(); audio.music(id, 0); setTimeout(() => audio.ready([...MC.levelsOf(id)].filter((q) => isOpen(q)).map((q) => q.id)), 2500); audio.roll(0, false);
   }
   function showPick() {

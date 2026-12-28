@@ -267,7 +267,7 @@
     const resumeBtn = btn('big green', label('Resume'), () => call('onResume'));
     const findsEl = el('div', 'finds'), restartTxt = label('Restart'), homeTxt = label('Main menu');
     const pauseEl = el('section', 'screen veil pause', el('div', 'sheet', [el('h2', 'puffy', 'Paused'), findsEl, el('div', 'stack', [resumeBtn,
-      el('div', 'two', [btn('blue', restartTxt, () => call('onRestart')), btn('blue', homeTxt, () => call('onMenu'))]), el('div', 'two', [soundBtn('blue', true), btn('blue', label('Settings'), () => openSet(true))])])]));
+      el('div', 'two', [btn('blue', restartTxt, () => call(roaming ? 'onHome' : 'onRestart')), btn('blue', homeTxt, () => call('onMenu'))]), el('div', 'two', [soundBtn('blue', true), btn('blue', label('Settings'), () => openSet(true))])])]));
     dialog(pauseEl, 'Paused');
 
     // ---- settings: which side the thumbstick sits on when the phone is held sideways ----
@@ -356,7 +356,7 @@
         if (name === 'count' && from !== 'pause') ui.hud({ time: 0, progress: 0 });
         if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
         if (name === 'menu') { fillCards(); mark(); recentre(); }
-        const inRoam = roaming && name !== 'menu'; hudEl.classList.toggle('roaming', inRoam); restartTxt.textContent = inRoam ? 'Go to start' : 'Restart'; findsEl.hidden = !inRoam; if (!inRoam) placeEl.classList.remove('on');
+        const inRoam = roaming && name !== 'menu'; hudEl.classList.toggle('roaming', inRoam); restartTxt.textContent = inRoam ? 'Home' : 'Restart'; if (inRoam) homeTxt.textContent = 'Map'; findsEl.hidden = !inRoam; if (!inRoam) placeEl.classList.remove('on');
         if (inRoam) findsEl.replaceChildren(icon('i-crumb'), label(`${opts.crumbs(ROAM.id)} / ${ROAM.crumbs}`)); const keys = inRoam && opts.keys ? opts.keys(ROAM.id) : []; if (inRoam) hudKeys.replaceChildren(keyRow(keys)); hudKeys.hidden = !keys.length;
         rwEl.hidden = name !== 'reward'; if (name === 'reward') attend(rwEl.firstChild, rwGo); briefEl.hidden = name !== 'brief'; if (name === 'brief') attend(briefEl.firstChild, brGo);
         if (name === 'pause') attend(pauseEl.firstChild, resumeBtn);
