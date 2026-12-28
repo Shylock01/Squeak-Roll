@@ -9,12 +9,12 @@
   MC.themes = [
     // the race map of a room is drawn in js/drawn-<id>.js
     { id: 'bedroom', name: "Boy's Bedroom", room: true, blurb: 'Toy tracks, ramps and a whole room to explore!', art: ART.bedroom },
-    { id: 'girlsroom', name: "Girl's Bedroom", room: true, blurb: 'Tea, ribbons and a lamp that brings the night!', art: ART.girlsroom },
+    { id: 'girlsroom', name: "Girl's Bedroom", room: true, blurb: 'Tea parties, ribbons and toys everywhere!', art: ART.girlsroom },
   ];
   // the next room, shown as a grey "coming soon" card after the last one; it only announces the room, nothing of it exists yet. date = the Saturday it is planned for
   // (once that day has passed the card shows the next Saturday). As soon as a room with this id is in MC.themes the card is gone: then put the following room here.
   MC.SOON = {
-    id: 'bathroom', name: "Kids' Bathroom", date: '2027-01-02', blurb: 'Bubbles, ducks and a very big splash!',
+    id: 'bathroom', name: "Kids' Bathroom", date: '2027-01-02', blurb: 'Bubbles, rubber ducks and lots of foam!',
     art: '<rect width="88" height="88" fill="#c9f2ee"/><path d="M0 14H88M0 32H88M0 50H88M16 0V60M38 0V60M60 0V60M82 0V60" stroke="#a5e0da" stroke-width="2"/><rect y="68" width="88" height="20" fill="#7fcfc9"/><path d="M10 44H78V52Q78 74 58 74H30Q10 74 10 52Z" fill="#ffffff" stroke="#2a4a50" stroke-width="2.500" stroke-linejoin="round"/><rect x="6" y="40" width="76" height="8" rx="4" fill="#ffffff" stroke="#2a4a50" stroke-width="2.500"/><path d="M22 74V80M66 74V80" stroke="#2a4a50" stroke-width="4" stroke-linecap="round"/><path d="M70 40V24Q70 16 62 16 54 16 54 24V27" fill="none" stroke="#2a4a50" stroke-width="7" stroke-linecap="round"/><path d="M70 40V24Q70 16 62 16 54 16 54 24V27" fill="none" stroke="#d6e2e4" stroke-width="3" stroke-linecap="round"/><circle cx="18" cy="37" r="6" fill="#fff" stroke="#2a4a50" stroke-width="2"/><circle cx="28" cy="33" r="8" fill="#fff" stroke="#2a4a50" stroke-width="2"/><circle cx="40" cy="37" r="6" fill="#fff" stroke="#2a4a50" stroke-width="2"/><path d="M24 26Q22 14 32 14 40 14 39 22L45 24 38 27Q38 32 31 32 24 32 24 26Z" fill="#ffd23f" stroke="#2a4a50" stroke-width="2.200" stroke-linejoin="round"/><circle cx="34" cy="20" r="1.700" fill="#2a4a50"/><circle cx="12" cy="18" r="4" fill="#fff" opacity=".8"/><circle cx="50" cy="8" r="3" fill="#fff" opacity=".8"/>',
   };
   MC.soonDate = (now = new Date()) => { const [y, m, d] = MC.SOON.date.split('-').map(Number), t = new Date(y, m - 1, d), day = new Date(now.getFullYear(), now.getMonth(), now.getDate()); if (t < day) t.setTime(new Date(day.getFullYear(), day.getMonth(), day.getDate() + ((6 - day.getDay() + 7) % 7)).getTime()); return t.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }); };

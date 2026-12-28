@@ -4,7 +4,7 @@
 // What does something here (tick): the lift in the dollhouse, the turning music box and saucers, the piano keys, the dance floor under the bed, the moon lamp, the snow globe.
 (function () {
   const MC = globalThis.MC, { M, G, V } = MC, at = MC.at, { sin, cos, abs, min, max, PI, floor, hypot, atan2 } = Math, ID = 'girlsroom';
-  (MC.ROOMS = MC.ROOMS || {})[ID] = { id: ID, name: "Girl's Bedroom", blurb: 'A pink room full of toys that do things. Light the moon lamp!', crumbs: 25, theme: 'room', create: (R) => MC.atOnce(create(R, (g) => R.mesh(g))), steps: (R) => create(R, (g) => R.later(g)) };
+  (MC.ROOMS = MC.ROOMS || {})[ID] = { id: ID, name: "Girl's Bedroom", blurb: 'A pink room full of toys, all yours to explore!', crumbs: 25, theme: 'room', create: (R) => MC.atOnce(create(R, (g) => R.mesh(g))), steps: (R) => create(R, (g) => R.later(g)) };
   const HI = 96, RX = 120, RZ = 95, C = { pink: '#ffb3cf', rose: '#f283ad', rasp: '#c2557f', cream: '#fff0e2', white: '#fffaf5', mint: '#8fdcc6', mintD: '#5fd0b4', orchid: '#d9a3d6', blush: '#ffd6e4', biscuit: '#f7d9c4', yellow: '#fff0e2', red: '#f283ad', orange: '#ffb3cf', green: '#8fdcc6', sky: '#ffd6e4', violet: '#d9a3d6' };
   const CANDY = [C.pink, C.cream, C.rose, C.mint, C.blush, C.white, C.orchid, C.pink];
   const glow = (c, g = 0.8) => { c = MC.col(c); return [c[0], c[1], c[2], g]; }, lighter = (c, k = 0.25) => MC.mix(c, '#ffffff', k), darker = (c, k = 0.2) => MC.mix(c, '#7a2650', k);
