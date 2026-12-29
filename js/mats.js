@@ -46,6 +46,7 @@
     ['TOYSHINE', L.PLASTIC, 0.08, 0, 0.1, 0, 0, 0, 0, 0, 1], // new, shiny plastic: perfectly smooth, one even colour
     ['ROCK', L.PLASTER, 0.3, 0.1, 0.72, 0, 0.08, 0.06, 0], // cartoon stone: smooth, nearly even, dull (the stone wheel)
     ['JACKET', L.LEATHER, 2.4, 0.16, 0.3, 0, 0.1, 0.12, 0], // soft leather of a jacket: a fine grain, a satin shine
+    ['FLEECE', L.FELT, 0.4, 0.13, 0.95, 0, 0.55, 0.12, 0], // felt, but nearly smooth (the dino suit)
     ['CHROME', L.PLASTIC, 0.08, 0, 0.07, 1, 0, 0, 0], // mirror-bright metal: only what it reflects
   ];
   const MAT = (MC.MAT = {}); MC.MATN = 32; const A = new Float32Array(40 * 4), B = new Float32Array(40 * 4), C = new Float32Array(40 * 4);

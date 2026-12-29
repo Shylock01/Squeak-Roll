@@ -18,8 +18,16 @@
     const g = K.patch(0.12, 0.5, 0.2, T - 0.2, 0.016, K.cloth(MINT), 56, 18); G.into(g, K.hem(0.122, 0.2, T - 0.2, 0.019, 0.012, K.cloth(ROSE), 50)); G.into(g, K.hem((a) => 0.498, 0.2, T - 0.2, 0.02, 0.0125, K.cloth(ROSE), 44));
     for (const s of [0.2, T - 0.2]) { const p = []; for (let i = 0; i <= 12; i++) p.push(K.on(s, 0.122 + (0.376 * i) / 12, 0.019)); G.into(g, G.tube(p, 0.012, K.cloth(ROSE), 6)); }
     { const p = K.on(0, 0.4, 0.034); for (const s of [1, -1]) G.into(g, at(ball(0.052, 0.034, 0.018, K.cloth(ROSE), 0, 0, 0, 14, 10), M.t(p[0] + s * 0.048, p[1], p[2]), M.rz(s * 0.25))); G.into(g, ball(0.021, 0.024, 0.02, K.cloth(RASP), ...p, 12, 8)); }
+    { // a small daisy on the other side, so the star flower does not stand alone
+      const P = []; for (let i = 0; i <= 12; i++) P.push(K.on(0.62 + 0.05 * sin((i / 12) * 2.6), 0.3 - 0.155 * (i / 12), 0.0185)); G.into(g, G.tube(P, 0.0036, K.cloth(GREEN), 6)); for (let i = 0; i < 8; i++) { const a = (i / 8) * T, q = K.on(0.62 + (cos(a) * 0.03) / 0.21, 0.322 + sin(a) * 0.03, 0.019); G.into(g, at(ball(0.0175, 0.0105, 0.005, K.cloth(WHITE), 0, 0, 0, 10, 6), M.t(...q), M.ry(-0.62), M.rz(a * 1))); } const c = K.on(0.62, 0.322, 0.022); G.into(g, ball(0.015, 0.015, 0.008, K.cloth(ROSE), ...c, 12, 8)); }
     const lobe = (x, y, a, rx, ry, c, z) => at(G.sphere(1, sat(c), 24, 12), M.t(x, y, z), M.rz(a), M.s(rx, ry, 0.0135)), one = G.merge(lobe(0.235, 0.115, 0.6, 0.232, 0.142, ROSE, 0), lobe(0.19, -0.085, -0.45, 0.17, 0.108, PINK, 0.004), lobe(0.3, 0.16, 0.6, 0.098, 0.062, WHITE, 0.0075), lobe(0.3, 0.16, 0.6, 0.098, 0.062, WHITE, -0.0075), lobe(0.235, -0.105, -0.45, 0.06, 0.042, MINT, 0.0115), lobe(0.235, -0.105, -0.45, 0.06, 0.042, MINT, -0.0035), ball(0.02, 0.02, 0.012, sat(WHITE), 0.41, 0.2, 0.008, 10, 8));
     const b = K.on(PI, 0.4, 0.03); for (const s of [1, -1]) G.into(g, G.xf(one, M.mul(M.t(b[0] + s * 0.012, b[1], b[2] + 0.004), M.s(s, 1, 1), M.ry(-0.42)))); G.into(g, at(G.capsule(0.026, 0.2, sat(RASP), 14, 10), M.t(b[0], b[1], b[2] + 0.008), M.rx(0.12))); void max; return g;
+  }
+
+  // his rank is a star flower embroidered on the waistcoat: its stem and two leaves grow from the hem
+  const GREEN = '#2f9c7c'; function stem(n, { line, fill, base }) {
+    const top = n > 4 ? -1.36 : -0.42, low = -4.55, at = (t) => [0.22 * sin(t * 2.6), top + (low - top) * t], L = []; for (let i = 0; i <= 14; i++) L.push(at(i / 14)); line(L, 0.085, felt(GREEN), base);
+    for (const [t, s, l] of [[0.42, 1, 1], [0.62, -1, 0.95]]) { const [x, y] = at(t), P = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * T, u = 0.5 - 0.5 * cos(a), w = 0.27 * sin(a) * Math.sqrt(sin(Math.max(0.001, u * PI))); P.push([x + s * l * (u * 0.95 - w * 0.35), y + l * (u * 0.55 + w)]); } if (s < 0) P.reverse(); fill(P, null, felt(GREEN), 0.004, base, 0.5); }
   }
 
   // a raspberry macaron: two smooth, domed shells, each with its crumbly ruffled foot, and a thick stripe of cream between them. Crumbs and icing on the shells show how it turns
@@ -40,6 +48,6 @@
     }
     return g;
   }
-  MC.ACCESSORIES.push({ id: 'butterfly', name: 'Daisy cap and butterfly wings', unlock: 'girlsroom', geom: daisyCap, size: 1.14, pos: [0, 0.452, -0.002], tilt: [0.05, -0.05], ears: 0.38, body: wings, sleeve: (t) => (t < 0.42 ? MINT : t < 0.5 ? ROSE : 0) });
+  MC.ACCESSORIES.push({ id: 'butterfly', name: 'Daisy cap and butterfly wings', rank: { on: 'body', y: 0.352, a: -0.7, skin: 0.0175, r: 0.046, high: 0.8, fill: felt('#ffd23f'), edge: felt(RASP), more: stem }, unlock: 'girlsroom', geom: daisyCap, size: 1.14, pos: [0, 0.452, -0.002], tilt: [0.05, -0.05], ears: 0.38, body: wings, sleeve: (t) => (t < 0.42 ? MINT : t < 0.5 ? ROSE : 0) });
   MC.WHEELS.push({ id: 'daisy' /* what saved games call this reward; it was a daisy until 1.8.13 */, name: 'Macaron', unlock: 'girlsroom', geom: macaronWheel, half: HALF, top, look: { gloss: 0.5, shine: 45, rim: 0.3, mat: MC.MAT ? MC.MAT.MATTE : 0 } });
 })();

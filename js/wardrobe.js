@@ -9,6 +9,8 @@
   const at = (g, ...m) => G.xf(g, M.mul(...m));
 
   // ---------- hats: origin where the hat rests on his crown, front to -Z ----------
+  const plastic = (c) => (MC.as ? MC.as('MATTE', c) : c); // smooth, but no mirror: a flat shiny pin turned white in a bright room
+  const plush = (c) => (MC.as ? MC.as('FLEECE', c) : c); // the dino's cloth: soft and nearly smooth
   function topHat() {
     const k = '#3d3450';
     return G.merge(G.lathe([[0.0001, 0.37], [0.17, 0.37], [0.192, 0.355], [0.185, 0.28], [0.17, 0.12], [0.166, 0.035], [0.17, 0.028], [0.26, 0.04], [0.292, 0.058], [0.3, 0.05], [0.285, 0.026], [0.17, 0.0], [0.0001, 0]], k, 36),
@@ -23,9 +25,16 @@
     for (let i = 0; i < g.p.length; i += 3) { const r = hypot(g.p[i], g.p[i + 2]); if (r > 0.2) g.p[i + 1] += 0.028 * ((r - 0.2) / 0.18) * sin(Math.atan2(g.p[i + 2], g.p[i]) * 3 + 0.6); } // a floppy brim
     return G.merge(g, at(G.cyl(0.183, 0.195, 0.05, '#ef4336', 32, false), M.t(0, 0.068, 0)));
   }
+  const BERET = { c: [0.045, 0.098, 0.015], q: [0.265, 0.1, 0.255], lean: M.rz(-0.16), at: 0.54 }; // the soft top: its middle, its half axes, how askew it is; at: how far up its front his rank is sewn on
+  // On the beret itself: straight in its middle, pointing at the little stem, measured along the cloth in both directions so that nothing is stretched. x to the right as one looks at it, y towards the stem.
+  const onBeret = (() => {
+    const { c, q, lean, at: t0 } = BERET, N = 400, S = [0], p = (t) => [q[1] * sin(t), q[2] * cos(t)], A = -0.6, D = 2.6; for (let i = 1; i <= N; i++) { const a = p(A + ((i - 1) / N) * D), b = p(A + (i / N) * D); S.push(S[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+    const len = (t) => { const k = ((t - A) / D) * N, i = Math.min(N - 1, Math.floor(k)); return S[i] + (S[i + 1] - S[i]) * (k - i); }, back = (s) => { let i = 0; while (i < N - 1 && S[i + 1] < s) i++; return A + ((i + (s - S[i]) / (S[i + 1] - S[i])) / N) * D; }, s0 = len(t0);
+    return (x, y, d) => { const t = back(s0 + y), w = Math.asin(Math.max(-0.98, Math.min(0.98, x / q[0]))), k = cos(w), P = [-q[0] * sin(w), q[1] * sin(t) * k, -q[2] * cos(t) * k], n = V.norm([P[0] / q[0] ** 2, P[1] / q[1] ** 2, P[2] / q[2] ** 2]); return M.pt(lean, c[0] + P[0] + n[0] * d, c[1] + P[1] + n[1] * d, c[2] + P[2] + n[2] * d); };
+  })();
   function beret() {
-    const k = '#2f55a8', d = '#24407f';
-    return at(G.merge(at(G.torus(0.165, 0.026, d, 28, 8), M.t(0, 0.02, 0)), ball(0.265, 0.082, 0.255, k, 0.045, 0.085, 0.015, 30, 14), G.tube([[0.05, 0.15, 0.015], [0.052, 0.19, 0.015], [0.066, 0.215, 0.015]], 0.014, d, 7)), M.rz(-0.16));
+    const k = '#2f55a8', d = '#24407f', { c, q, lean } = BERET;
+    return at(G.merge(at(G.torus(0.165, 0.026, d, 28, 8), M.t(0, 0.02, 0)), ball(...q, k, ...c, 44, 22), G.tube([[0.045, 0.185, 0.015], [0.047, 0.222, 0.015], [0.061, 0.247, 0.015]], 0.014, d, 7)), lean);
   }
   function fez() {
     const g = G.lathe([[0.0001, 0.25], [0.12, 0.25], [0.133, 0.24], [0.14, 0.2], [0.172, 0.02], [0.17, 0.0], [0.0001, 0]], '#cf2436', 32), k = '#2c2140';
@@ -48,7 +57,7 @@
   }
   // a hood that wraps his whole head; origin at the head's own origin
   function dino() {
-    const k = '#58c65a', d = '#3fa548', g = G.empty(), ax = V.norm([0, 0.7, 0.72]), side = [1, 0, 0], up = V.cross(ax, side), C = [0, 0.275, 0.012], rad = [0.312, 0.312, 0.3], end = 1.66;
+    const k = plush('#58c65a'), d = plush('#3fa548'), g = G.empty(), ax = V.norm([0, 0.7, 0.72]), side = [1, 0, 0], up = V.cross(ax, side), C = [0, 0.275, 0.012], rad = [0.312, 0.312, 0.3], end = 1.66;
     const dir = (a, b) => V.add(V.mul(ax, cos(b)), V.add(V.mul(side, sin(b) * cos(a)), V.mul(up, sin(b) * sin(a))));
     const on = (n, k2 = 1) => [C[0] + n[0] * rad[0] * k2, C[1] + n[1] * rad[1] * k2, C[2] + n[2] * rad[2] * k2];
     G.into(g, G.grid(40, 16, (u, v) => { const n = dir(u * T, v * end); return [on(n), V.norm([n[0] / rad[0], n[1] / rad[1], n[2] / rad[2]])]; }, k));
@@ -70,14 +79,13 @@
   const dome = (r, h, full = 0.72) => (a, v, d = 0) => { const q = v * PI * 0.5, c = max(0, cos(q)) ** full; return [sin(a) * (r * c + d * cos(q)), h * sin(q) + d * sin(q), -cos(a) * (r * 1.05 * c + d * cos(q))]; }, domeOut = (p) => [p[0], p[1] + 0.02, p[2]];
   function starCap(K) {
     const f = dome(0.243, 0.232, 0.62), red = cloth(RED, 'FELT'), dk = cloth('#b0352b', 'FELT'), g = K.surf(60, 16, (u, v) => f(u * T, v), red, domeOut);
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * T, p = []; for (let j = 0; j <= 12; j++) p.push(f(a, j / 12, 0.001)); G.into(g, G.tube(p, 0.0035, dk, 5)); } // seams between the panels
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * T, p = []; for (let j = i ? 0 : 8; j <= 12; j++) p.push(f(a, j / 12, 0.001)); /* the one in front begins above his rank */ G.into(g, G.tube(p, 0.0035, dk, 5)); } // seams between the panels
     G.into(g, ball(0.03, 0.017, 0.03, dk, 0, 0.232, 0, 14, 8)); const edge = []; for (let i = 0; i <= 48; i++) edge.push(f((i / 48) * T, 0, 0.001)); G.into(g, G.tube(edge, 0.0095, red, 8));
     // the peak: long, a little curved to the sides
     // it grows out of the cap's edge: at v = 0 it lies exactly on it, and it thins out to nothing at both ends
     const W = 1.34, L = 0.185, kk = (u) => max(0, 1 - ((u - 0.5) * 2) ** 2) ** 0.7, peak = (u, v, y) => { const x = (u - 0.5) * 2, a = x * W, k = kk(u), b = f(a, 0), q = v * k; return [b[0] * (0.985 + 0.1 * q), (-0.05 * (1 - x * x) * q - 0.075 * x * x) * q + y * min(1, k * 2.2), b[2] * 0.985 - q * L]; };
     G.into(g, K.surf(44, 8, (u, v) => peak(u, v, 0.009), red, () => [0, 1, -0.2])); G.into(g, K.surf(44, 8, (u, v) => peak(u, v, -0.009), cloth('#bb3c31', 'FELT'), () => [0, -1, -0.1]));
     const lip = []; for (let i = 0; i <= 44; i++) lip.push(peak(i / 44, 1, 0)); G.into(g, G.tube(lip, (t) => 0.0098 * min(1, 0.3 + kk(t) * 2), red, 8));
-    { const p = f(0, 0.37, 0.004), a = f(0, 0.2), b = f(0, 0.55), t = V.norm(V.sub(b, a)), n = [0, t[2], -t[1]], S = G.extrude(G.star(0.074, 0.035), 0.018, STAR, '#e0a52b'), put = new Float32Array([-1, 0, 0, 0, t[0], t[1], t[2], 0, n[0], n[1], n[2], 0, p[0], p[1], p[2], 1]); G.into(g, G.xf(S, put)); } // the star lies flat on the front
     // the opening at the back, with the strap across it
     const hole = (u, v) => { const x = (u - 0.5) * 2, a = PI + x * 0.44, top = 0.36 * Math.sqrt(max(0, 1 - x * x)); return f(a, 0.05 + v * top, 0.003); }; G.into(g, K.surf(18, 6, hole, K.C.fur, domeOut));
     const arch = []; for (let i = 0; i <= 22; i++) arch.push(hole(i / 22, 1).map((q, k) => q * (k === 1 ? 1 : 1.012))); G.into(g, G.tube(arch, 0.0075, dk, 6)); const strap = []; for (let i = 0; i <= 12; i++) strap.push(f(PI + (i / 12 - 0.5) * 0.96, 0.035, 0.006)); G.into(g, G.tube(strap, 0.0165, red, 7)); G.into(g, ball(0.009, 0.009, 0.006, STAR, 0.03, 0.016, 0.262, 8, 6));
@@ -107,9 +115,9 @@
   }
   function overalls(K) { // blue dungarees over a red checked shirt
     const b = cloth('#4a7fc4', 'FELT'), d = cloth('#35629f', 'FELT'), st = cloth('#ffd98a', 'FELT'), chk = (x, y, z) => { const a = Math.atan2(x, -z), p = Math.floor(a / 0.21) & 1, q = Math.floor(y / 0.034) & 1; return cloth(p && q ? '#a8231f' : p || q ? '#d9463c' : '#fff2e0', 'FELT'); };
-    const g = K.patch(0.2, 0.5, -PI, PI, 0.014, chk, 90, 20); G.into(g, K.patch(0.0, 0.255, -PI, PI, 0.022, b, 56, 14)); G.into(g, K.patch(0.25, 0.4, -0.62, 0.62, 0.026, b, 20, 8)); G.into(g, K.hem(0.255, -PI, PI, 0.025, 0.008, d, 50)); G.into(g, K.hem(0.4, -0.62, 0.62, 0.028, 0.008, d));
-    for (const s of [-1, 1]) { G.into(g, G.tube([K.on(s * 0.62, 0.25, 0.028), K.on(s * 0.62, 0.33, 0.029), K.on(s * 0.62, 0.4, 0.029)], 0.007, d, 6)); G.into(g, G.tube([K.on(s * 0.5, 0.395, 0.032), K.on(s * 0.66, 0.46, 0.035), K.on(s * 1.2, 0.515, 0.035), K.on(s * 2.1, 0.49, 0.034), K.on(s * 2.7, 0.4, 0.03), K.on(s * 2.92, 0.26, 0.028)], 0.021, b, 7)); G.into(g, button(K, s * 0.5, 0.385, '#ffd23f', 0.017, 0.046)); }
-    G.into(g, K.patch((a) => 0.285 - 0.02 * (1 - abs(a) / 0.3), 0.36, -0.3, 0.3, 0.033, d, 12, 4)); G.into(g, K.hem(0.353, -0.29, 0.29, 0.036, 0.003, st)); G.into(g, collar(K, cloth('#d9463c', 'FELT'))); return g;
+    const g = K.patch(0.2, 0.5, -PI, PI, 0.014, chk, 90, 20); G.into(g, K.patch(0.0, 0.232, -PI, PI, 0.022, b, 56, 14)); G.into(g, K.patch(0.225, 0.4, -0.62, 0.62, 0.026, b, 20, 8)); G.into(g, K.hem(0.232, -PI, PI, 0.025, 0.008, d, 50)); G.into(g, K.hem(0.4, -0.62, 0.62, 0.028, 0.008, d));
+    for (const s of [-1, 1]) { G.into(g, G.tube([K.on(s * 0.62, 0.23, 0.028), K.on(s * 0.62, 0.33, 0.029), K.on(s * 0.62, 0.4, 0.029)], 0.007, d, 6)); G.into(g, G.tube([K.on(s * 0.5, 0.395, 0.032), K.on(s * 0.66, 0.46, 0.035), K.on(s * 1.2, 0.515, 0.035), K.on(s * 2.1, 0.49, 0.034), K.on(s * 2.7, 0.4, 0.03), K.on(s * 2.92, 0.235, 0.028)], 0.021, b, 7)); G.into(g, button(K, s * 0.5, 0.385, '#ffd23f', 0.017, 0.046)); }
+    /* the bib is plain: his rank is sewn on there */ G.into(g, collar(K, cloth('#d9463c', 'FELT'))); return g;
   }
   function sailorShirt(K) { // blue and white stripes, a small red neckerchief
     const c = (x, y) => cloth(Math.floor((y + 0.006) / 0.036) & 1 ? '#fffaf0' : '#2f55a8', 'FELT'), g = K.patch(0.09, 0.505, -PI, PI, 0.016, c, 56, 46); G.into(g, K.hem(0.09, -PI, PI, 0.018, 0.009, cloth('#24407f', 'FELT'), 50));
@@ -120,12 +128,12 @@
     const b = K.on(0, 0.452, 0.076); G.into(g, ball(0.033, 0.033, 0.016, '#ffd23f', b[0], b[1], b[2], 16, 10)); G.into(g, ball(0.017, 0.017, 0.012, '#e5314a', b[0], b[1], b[2] - 0.012, 12, 8)); return g;
   }
   function dinoSuit(K) { // green all over, a light tummy, orange plates down the back
-    const k = cloth('#58c65a'), g = K.patch(0.004, 0.51, -PI, PI, 0.018, k, 56, 24), e = (a) => 0.2 * Math.sqrt(max(0, 1 - (a / 0.86) ** 2)); G.into(g, K.surf(28, 14, (u, v) => { const a = (u - 0.5) * 1.72; return K.on(a, 0.255 + (v - 0.5) * 2 * e(a), 0.0225); }, cloth('#fff0b8'), (p) => [p[0], 0, p[2]]));
-    for (let i = 0; i < 4; i++) G.into(g, K.hem(0.135 + i * 0.078, -0.62 - 0.1 * sin(i * 1.05), 0.62 + 0.1 * sin(i * 1.05), 0.024, 0.0042, cloth('#e8cf83'))); for (let i = 0; i < 5; i++) { const y = 0.43 - i * 0.078, p = K.on(PI, y, 0.01), q = [0.85, 1.05, 1.1, 0.95, 0.7][i]; G.into(g, at(G.nub(0.05, 0.1, '#ff9d3c', 12), M.t(p[0], p[1], p[2]), M.rx(PI / 2 - (y - 0.29) * 1.2), M.t(0, 0.04 * q, 0), M.s(0.6 * q, q, q))); }
-    G.into(g, K.hem(0.492, -PI, PI, 0.02, 0.022, cloth('#3fa548'), 40)); return g;
+    const k = plush('#58c65a'), g = K.patch(0.004, 0.51, -PI, PI, 0.018, k, 56, 24), e = (a) => 0.2 * Math.sqrt(max(0, 1 - (a / 0.86) ** 2)); G.into(g, K.surf(28, 14, (u, v) => { const a = (u - 0.5) * 1.72; return K.on(a, 0.255 + (v - 0.5) * 2 * e(a), 0.0225); }, plush('#fff0b8'), (p) => [p[0], 0, p[2]]));
+    for (let i = 0; i < 4; i++) G.into(g, K.hem(0.135 + i * 0.078, -0.62 - 0.1 * sin(i * 1.05), 0.62 + 0.1 * sin(i * 1.05), 0.0208, 0.0036, plush('#f0dc9a'))); for (let i = 0; i < 5; i++) { const y = 0.43 - i * 0.078, p = K.on(PI, y, 0.01), q = [0.85, 1.05, 1.1, 0.95, 0.7][i]; G.into(g, at(G.nub(0.05, 0.1, '#ff9d3c', 12), M.t(p[0], p[1], p[2]), M.rx(PI / 2 - (y - 0.29) * 1.2), M.t(0, 0.04 * q, 0), M.s(0.6 * q, q, q))); }
+    G.into(g, K.hem(0.492, -PI, PI, 0.02, 0.022, plush('#3fa548'), 40)); return g;
   }
-  function partyShirt(K) { // wide stripes in the colours of the propeller cap, white collar
-    const cols = ['#4fd08a', '#3fa7ff', '#ffd23f', '#ef4336'], g = K.patch(0.085, 0.505, -PI, PI, 0.016, (x, y) => cloth(cols[clamp(Math.floor((y - 0.085) / 0.105), 0, 3)], 'FELT'), 56, 40); G.into(g, K.hem(0.085, -PI, PI, 0.018, 0.0095, cloth('#2fa566', 'FELT'), 50)); G.into(g, collar(K, cloth('#fff6e0', 'FELT'))); for (const y of [0.425, 0.37]) G.into(g, button(K, 0, y, '#fff6e0', 0.0115, 0.022)); return g;
+  function partyShirt(K) { // stripes in the colours of the propeller cap, the blue one broad for the star that is printed on it, white collar
+    const cols = ['#4fd08a', '#3fa7ff', '#ffd23f', '#ef4336'], g = K.patch(0.085, 0.505, -PI, PI, 0.016, (x, y) => cloth(cols[y < 0.155 ? 0 : y < 0.355 ? 1 : y < 0.43 ? 2 : 3], 'FELT'), 56, 60); G.into(g, K.hem(0.085, -PI, PI, 0.018, 0.0095, cloth('#2fa566', 'FELT'), 50)); G.into(g, collar(K, cloth('#fff6e0', 'FELT'))); for (const y of [0.425, 0.37]) G.into(g, button(K, 0, y, '#fff6e0', 0.0115, 0.022)); return g;
   }
   function bazaarVest(K) { // short open waistcoat with gold braid, and a sash
     const k = cloth('#8e1f3a'), gold = '#ffd23f', o = 0.62, g = K.patch((a) => 0.235 + 0.03 * clamp((1.0 - abs(abs(a) - 0)) / 0.4, 0, 1), 0.5, o, T - o, 0.02, k, 46, 12); for (const s of [1, -1]) { const p = []; for (let i = 0; i <= 12; i++) p.push(K.on(s * (o + 0.02), 0.265 + (i / 12) * 0.225, 0.026)); G.into(g, G.tube(p, 0.0105, gold, 6)); for (const y of [0.31, 0.36, 0.41]) G.into(g, button(K, s * (o + 0.16), y, gold, 0.0115, 0.03)); const q = K.on(s * 1.05, 0.375, 0.024); G.into(g, at(G.torus(0.028, 0.0045, gold, 18, 5), M.t(...q), M.ry(-s * 1.05), M.rx(PI / 2))); }
@@ -230,20 +238,19 @@
     { id: 'white', name: 'White', fur: '#fbf8f5', dark: '#ddd8dc' }, { id: 'black', name: 'Black', fur: '#544d5e', dark: '#3b3545' },
   ];
   // Every accessory is an outfit of two pieces: something for his head (geom, with size, pos, tilt) and something for his body (body(K); scarf and cape have ends that
-  // swing). sleeve(t), leg(t): the colour of the cloth along his arm or leg (0 = shoulder or hip, 1 = hand or foot), or 0 for fur. ears: a little more room between them
+  // swing). rank: where his rank as a Star Scout is worn (js/ranks.js). sleeve(t), leg(t): the colour of the cloth along his arm or leg (0 = shoulder or hip, 1 = hand or foot), or 0 for fur. ears: a little more room between them
   const CROWN = [0, 0.448, -0.005], B = 1.16, upTo = (k, c) => (t) => (t < k ? c : 0);
   // ---------- the skater: colours of the skateboard wheel. Helmet in the head's own coordinates; the pads are engine parts that follow his joints (capOn in mouse.js) ----------
   const TEAL = '#35c9e8', CREAM = '#fdf9f0', NAVY = '#3a3358', shiny = (c) => cloth(c, 'TOYSHINE');
+  const overHelmet = (x, t, d) => { const O = [0, 0.316, 0.03], Q = [0.316, 0.322, 0.302], k = Math.sqrt(1 - (x / Q[0]) ** 2), n = V.norm([x / Q[0] ** 2, sin(t) * k / Q[1], -cos(t) * k / Q[2]]); return [x + n[0] * d, O[1] + sin(t) * k * Q[1] + n[1] * d, O[2] - cos(t) * k * Q[2] + n[2] * d]; }; // over the top from front to back, x to the side
   function helmet(K) {
     const O = [0, 0.316, 0.03], Q = [0.316, 0.322, 0.302], soft = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
     const edge = (a) => { const b = abs(((a + PI) % T + T) % T - PI); return MC.lerp(0.482, 0.285, soft((b - 1.72) / 0.8)); }; // high over his brows and ears, low at the back
     const pt = (a, el, d = 0) => { const c = max(0, cos(el)), n = V.norm([sin(a) * c / Q[0], sin(el) / Q[1], -cos(a) * c / Q[2]]); return [O[0] + sin(a) * c * Q[0] + n[0] * d, O[1] + sin(el) * Q[1] + n[1] * d, O[2] - cos(a) * c * Q[2] + n[2] * d]; }, low = (a) => Math.asin((edge(a) - O[1]) / Q[1]), out = (p) => [p[0], p[1] - O[1], p[2] - O[2]];
     const g = K.surf(56, 18, (u, v) => { const a = u * T, e = low(a); return pt(a, e + (PI / 2 - e) * v); }, shiny(TEAL), out);
     const rim = []; for (let i = 0; i <= 64; i++) { const a = (i / 64) * T; rim.push(pt(a, low(a), -0.004)); } G.into(g, G.tube(rim, 0.019, shiny('#ef4336'), 9)); // a soft red bumper round the edge
-    // along: over the top from front to back, x to the side
-    const over = (x, t, d) => { const k = Math.sqrt(1 - (x / Q[0]) ** 2), n = V.norm([x / Q[0] ** 2, sin(t) * k / Q[1], -cos(t) * k / Q[2]]); return [x + n[0] * d, O[1] + sin(t) * k * Q[1] + n[1] * d, O[2] - cos(t) * k * Q[2] + n[2] * d]; };
-    const t0 = low(0) + 0.05, t1 = PI - low(PI) - 0.05; G.into(g, K.surf(14, 30, (u, v) => { const x = (u - 0.5) * 2, w = 0.052 * (0.82 + 0.18 * sin(v * PI)); return over(x * w, t0 + (t1 - t0) * v, -0.004 + 0.02 * (1 - abs(x) ** 3) ** 0.5); }, shiny(CREAM), out)); // the broad ridge
-    for (const s of [-1, 1]) for (const [x, t, w, l] of [[0.118, 1.1, 0.026, 0.24], [0.118, 1.86, 0.026, 0.26], [0.202, 1.45, 0.024, 0.25]]) { // air slots: long rounded hollows with a soft frame
+    const over = overHelmet; // plain and shiny: his rank is painted on the back of it
+    for (const s of [-1, 1]) for (const [x, t, w, l] of [[0.124, 1.22, 0.025, 0.22], [0.124, 1.86, 0.026, 0.26], [0.202, 1.45, 0.024, 0.25]]) { // air slots: long rounded hollows with a soft frame
       const spot = (r, q, d) => { const c = cos(q), z = sin(q); return over(s * x + r * w * Math.sign(c) * abs(c) ** 0.8, t + r * l * Math.sign(z) * abs(z) ** 0.8, d); }, frame = []; for (let i = 0; i <= 30; i++) frame.push(spot(1, (i / 30) * T, 0.006));
       G.into(g, K.surf(28, 4, (u, v) => spot(v, u * T, 0.0085), shiny('#1d3f58'), out)); G.into(g, G.tube(frame, 0.0105, shiny('#1fa5c6'), 7)); }
     // the strap: in front of his ears, down his cheeks, under his chin; two rivets and a buckle
@@ -258,13 +265,13 @@
   }
   const band = (a, b, c) => (t) => (t > a && t < b ? c : 0);
   MC.ACCESSORIES = [
-    { id: 'star', name: 'Star cap and bandana', geom: starCap, pos: [0, 0.45, 0.012], tilt: [0, -0.1], body: bandana },
-    { id: 'none', name: 'Nothing', tuft: true },
-    { id: 'scarf', name: 'Woolly hat and scarf', scarf: true, geom: woolHat, pos: [0, 0.425, 0.012], tilt: [0.03, -0.08] }, { id: 'tophat', name: 'Top hat and waistcoat', geom: topHat, size: B, pos: [0, 0.452, -0.005], tilt: [0.05, -0.08], ears: 0.38, body: waistcoat, sleeve: upTo(2, '#fffaf0') },
-    { id: 'straw', name: 'Straw hat and dungarees', geom: strawHat, size: B, pos: CROWN, tilt: [0.1, 0.02], ears: 0.42, body: overalls, sleeve: upTo(0.72, '#d9463c'), leg: upTo(0.86, '#4a7fc4') }, { id: 'beret', name: 'Beret and sailor shirt', geom: beret, size: B, pos: CROWN, tilt: [0.02, 0], ears: 0.36, body: sailorShirt, sleeve: (t) => (t < 0.8 ? (Math.floor(t * 9) & 1 ? '#fffaf0' : '#2f55a8') : 0) },
-    { id: 'cape', name: 'Crown and cape', cape: true, geom: crown, pos: [0, 0.462, -0.005], tilt: [0.06, -0.08], body: royalCollar }, { id: 'dino', name: 'Dino suit', geom: dino, pos: [0, 0, 0], tilt: [0, 0], ears: 0.42, body: dinoSuit, sleeve: upTo(2, '#58c65a'), leg: upTo(0.9, '#58c65a') },
-    { id: 'propeller', name: 'Propeller cap and stripes', geom: beanie, spin: propeller, spinY: 0.282, size: B * 0.98, pos: [0, 0.436, 0], tilt: [0.04, -0.06], ears: 0.44, body: partyShirt, sleeve: (t) => (t < 0.52 ? '#ef4336' : t < 0.62 ? '#fff6e0' : 0) }, { id: 'fez', name: 'Fez and bazaar vest', geom: fez, size: B * 0.667, pos: [0, 0.528, -0.002], tilt: [0.04, -0.08], ears: 0.32, body: bazaarVest },
-    { id: 'skater', name: 'Skate helmet and pads', geom: helmet, pos: [0, 0, 0], tilt: [0, 0], ears: 0.5, pad: jointPad, sleeve: band(0.34, 0.7, NAVY), leg: band(0.3, 0.86, NAVY) },
+    { id: 'star', name: 'Star cap and bandana', rank: { on: 'hat', y: 0.035, e: 0.36, r: 0.086 }, geom: starCap, pos: [0, 0.45, 0.012], tilt: [0, -0.1], body: bandana },
+    { id: 'none', name: 'Nothing', rank: { on: 'body', y: 0.352, a: -0.6, stiff: true, up: 0.013, r: 0.035, high: 0.8, pin: [0.077, '#e8322b'], fill: plastic('#ffd23f'), edge: plastic('#e8951a') }, tuft: true },
+    { id: 'scarf', name: 'Woolly hat and scarf', rank: { on: 'sc1', y: 0.315, r: 0.073 }, scarf: true, geom: woolHat, pos: [0, 0.425, 0.012], tilt: [0.03, -0.08] }, { id: 'tophat', name: 'Top hat and waistcoat', rank: { on: 'hat', y: 0.216, r: 0.075 }, geom: topHat, size: B, pos: [0, 0.452, -0.005], tilt: [0.05, -0.08], ears: 0.38, body: waistcoat, sleeve: upTo(2, '#fffaf0') },
+    { id: 'straw', name: 'Straw hat and dungarees', rank: { on: 'body', y: 0.31, skin: 0.027, r: 0.054 }, geom: strawHat, size: B, pos: CROWN, tilt: [0.1, 0.02], ears: 0.42, body: overalls, sleeve: upTo(0.72, '#d9463c'), leg: upTo(0.86, '#4a7fc4') }, { id: 'beret', name: 'Beret and sailor shirt', rank: { on: 'hat', lay: onBeret, out: (p) => [p[0], p[1] - 0.06, p[2]], r: 0.062, from: 0.3 }, geom: beret, size: B, pos: CROWN, tilt: [0.02, 0], ears: 0.36, body: sailorShirt, sleeve: (t) => (t < 0.8 ? (Math.floor(t * 9) & 1 ? '#fffaf0' : '#2f55a8') : 0) },
+    { id: 'cape', name: 'Crown and cape', rank: { on: 'cape', y: 0.225, r: 0.105, fill: MC.as ? MC.as('MATTE', '#ffd23f') : '#ffd23f', edge: MC.as ? MC.as('MATTE', '#e39a1c') : '#e39a1c', high: 0.7 }, cape: true, geom: crown, pos: [0, 0.462, -0.005], tilt: [0.06, -0.08], body: royalCollar }, { id: 'dino', name: 'Dino suit', rank: { on: 'body', y: 0.255, skin: 0.0252, r: 0.084, high: 0, fill: '#4fb957', edge: '#2f8f3f', line: 0.05 }, geom: dino, pos: [0, 0, 0], tilt: [0, 0], ears: 0.42, body: dinoSuit, sleeve: upTo(2, plush('#58c65a')), leg: upTo(0.9, plush('#58c65a')) },
+    { id: 'propeller', name: 'Propeller cap and stripes', rank: { on: 'body', y: 0.255, skin: 0.0165, r: 0.068, high: 0, fill: '#ffd23f', edge: null }, geom: beanie, spin: propeller, spinY: 0.282, size: B * 0.98, pos: [0, 0.436, 0], tilt: [0.04, -0.06], ears: 0.44, body: partyShirt, sleeve: (t) => (t < 0.52 ? '#ef4336' : t < 0.62 ? '#fff6e0' : 0) }, { id: 'fez', name: 'Fez and bazaar vest', rank: { on: 'hat', y: 0.12, r: 0.075 }, geom: fez, size: B * 0.667, pos: [0, 0.528, -0.002], tilt: [0.04, -0.08], ears: 0.32, body: bazaarVest },
+    { id: 'skater', name: 'Skate helmet and pads', rank: { on: 'hat', a: PI, lay: (x, y, d) => overHelmet(x, PI - 0.47 - y / 0.312, d), out: (p) => [p[0], p[1] - 0.316, p[2] - 0.03], r: 0.082, high: 0.12, fill: [1, 1, 1, 0.32], edge: null }, geom: helmet, pos: [0, 0, 0], tilt: [0, 0], ears: 0.5, pad: jointPad, sleeve: band(0.34, 0.7, NAVY), leg: band(0.3, 0.86, NAVY) },
   ];
   // half: half its thickness; top: the shape of its rolling surface (left out for the cheeses, which share one)
   const metal = { gloss: 0.75, shine: 45, rim: 0.45, metal: 0.92, mat: MC.MAT ? MC.MAT.STEEL : 0 };

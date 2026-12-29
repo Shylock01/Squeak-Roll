@@ -52,6 +52,19 @@ svg { display: block; overflow: visible; }
 .logo { width: min(92vw, 480px, 52vh); aspect-ratio: 1261 / 527; flex: none; margin-top: calc(min(24px, 2.8vh) + 9px); }
 h1.logo { position: relative; } h1.logo svg { position: absolute; transform-origin: 50% 92%; will-change: transform; }
 
+/* ---------- the opening story (js/story.js): five drawings and a page of text ---------- */
+.story, .story-rim { position: fixed; inset: 0; z-index: 7; overflow: hidden; } .story-rim { z-index: 6; background: var(--yellow); pointer-events: none; }
+.story { background: #e8d2a9; cursor: pointer; outline: none; touch-action: manipulation; }
+.story .s-page { position: absolute; inset: 0; visibility: hidden; opacity: 0; transition: opacity .34s ease, visibility 0s .34s; } .story .s-page.s-on { visibility: visible; opacity: 1; z-index: 2; transition: opacity .34s ease; } .story .s-page.s-was { visibility: visible; opacity: 1; z-index: 1; transition: opacity 0s .36s, visibility 0s .36s; opacity: 0; }
+.story canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .story .s-soft { object-fit: cover; filter: blur(14px) saturate(1.05); transform: scale(1.15); } .story .s-pic { object-fit: cover; }
+@media (min-aspect-ratio: 63/100) { .story .s-pic { object-fit: contain; } }
+.story .s-page.s-on .s-pic { animation: storyin .7s cubic-bezier(.2, .8, .3, 1) both; } @keyframes storyin { from { transform: scale(1.045); } }
+.story .s-words { background: #e8d2a9; display: grid; place-items: center; padding: calc(var(--st) + 30px) 30px calc(var(--sb) + 70px); } .story .s-words svg { position: absolute; left: 50%; top: 50%; width: min(122vw, 88vh); height: min(122vw, 88vh); transform: translate(-50%, -53%) rotate(-8deg); fill: #7a4a22; opacity: .1; }
+.story .s-words div { position: relative; max-width: 440px; display: grid; gap: .8em; text-align: center; color: #5b3517; font: 600 clamp(22px, min(6.6vw, 4vh), 34px)/1.32 var(--show); text-wrap: balance; } .story .s-words p { font: inherit; }
+.story .s-hint { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(var(--sb) + 20px); text-align: center; font: 600 15px/1.2 var(--body); letter-spacing: .02em; color: #fff; -webkit-text-stroke: 4px rgba(74, 40, 18, .62); paint-order: stroke fill; stroke-linejoin: round; animation: storyhint 1.3s ease-in-out infinite alternate; } @keyframes storyhint { to { opacity: .62; } }
+.story.s-end .s-hint { color: #7a4a22; -webkit-text-stroke: 0; }
+@media (prefers-reduced-motion: reduce) { .story .s-page.s-on .s-pic, .story .s-hint { animation: none; } }
+
 /* ---------- candy buttons ---------- */
 .btn { --c: var(--cream); --e: var(--cream-lip); --d: 5px; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 48px; min-height: 52px; margin: 0; padding: 5px 16px calc(5px + var(--d)); border: var(--line) solid var(--ink); border-radius: var(--r-m); background: var(--c); color: var(--ink); font: 700 21px/1.1 var(--show); letter-spacing: .01em; cursor: pointer; pointer-events: auto; touch-action: manipulation; box-shadow: inset 0 calc(var(--d) * -1) 0 var(--e), inset 0 2.5px 0 rgba(255, 255, 255, .42), var(--drop); -webkit-user-select: none; user-select: none; transition: transform .06s }
 .btn > span, .card .open, .puffy { color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; stroke-linejoin: round; } /* lettering like the logo: white with the dark outline */
@@ -420,6 +433,7 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
 <script src="js/drawn-girlsroom.js"></script>
 <script src="js/atlas.js"></script>
 <script src="js/skins.js"></script>
+<script src="js/ranks.js"></script>
 <script src="js/wardrobe.js"></script>
 <script src="js/trails.js"></script>
 <script src="js/wardrobe-bedroom.js"></script>
@@ -439,6 +453,7 @@ h1.logo { position: relative; } h1.logo svg { position: absolute; transform-orig
 <script src="js/songs-bedroom.js"></script>
 <script src="js/songs-girlsroom.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/story.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>

@@ -49,13 +49,17 @@
   const actor = MC.createMouse(R, store.get('look', {}) || {}, true), audio = MC.createAudio();
   audio.mute(!sound);
   // The loading screen goes when the picture of the menu is there. If the browser will not let the song play before the first touch, it turns into the title: Rolliko, the logo and "Tap to start!", so that song and menu begin together
-  let titled = false, since = 0, later = 0; function untitle() { titled = false; document.body.classList.remove('titled'); $('loading')?.remove(); }
+  // the opening story (js/story.js): the first time somebody opens the game, right after the loading screen or its "Tap to start!"; later when he is tapped on the menu. Once it is up it counts as seen
+  const story = MC.createStory({ sound: (n) => audio.play(n), done: () => { document.body.classList.remove('titled'); } }), test = /[#&]test/.test(location.hash) && !/story/.test(location.hash); let fresher = !store.get('story', 0) && !test; if (fresher) story.ready().catch(() => {});
+  const tell = async (how) => { const ok = await story.open(how).catch(() => false); if (ok) store.set('story', 1); return ok; };
+  let titled = false, since = 0, later = 0; function untitle() { const tapped = titled; titled = false; if (fresher) { fresher = false; const L = $('loading'); if (L) L.style.pointerEvents = 'none'; if (tapped) L?.remove(); return void tell({ wipe: tapped }).then(() => { document.body.classList.remove('titled'); $('loading')?.remove(); }); } document.body.classList.remove('titled'); $('loading')?.remove(); }
   function loaded() {
-    const L = $('loading'); if (!L || titled) return; since = since || performance.now(); if (audio.waits && sound && performance.now() - since < 700) { later = later || setTimeout(() => { later = 0; loaded(); }, 100); return; } /* an app that may play needs a moment to get going */ if (!sound || !audio.waits || (/[#&]test/.test(location.hash) && !/title/.test(location.hash))) return untitle();
+    const L = $('loading'); if (!L || titled || story.on || story.busy) return; since = since || performance.now(); if (audio.waits && sound && performance.now() - since < 700) { later = later || setTimeout(() => { later = 0; loaded(); }, 100); return; } /* an app that may play needs a moment to get going */ if (!sound || !audio.waits || (/[#&]test/.test(location.hash) && !/title/.test(location.hash))) return untitle();
     titled = true; document.body.classList.add('titled'); L.classList.add('title'); L.querySelector('p').textContent = 'Tap to start!'; L.setAttribute('role', 'button'); L.tabIndex = 0; L.focus({ preventScroll: true });
     const go = () => { if (!titled) return; audio.unlock(); audio.play('tap'); untitle(); }; L.addEventListener('click', go); addEventListener('keydown', (e) => { if (titled) { e.stopPropagation(); e.preventDefault(); go(); } }, true);
   }
   audio.early(() => { if (titled) untitle(); });
+
   // ---------- menu and customize screen: he stands in front of a picture of the room (js/back.js). He is always at the same spot; only the picture changes ----------
   const backs = MC.createBacks(R), layers = []; let wanted = ''; // layers: the pictures on show, the newest last and fading in; wanted: the room that should be seen
   const stand = { phase: 'ready', phaseT: 0, phaseLen: 0, x: 0, y: 0, z: 0, h: 0, speed: 0, vy: 0, roll: 0, lean: 0, crouch: 0, charge: 0, charging: false, air: false, airT: 0, landT: 10, tip: 0, tipDir: 1, invuln: 0, s: 0, d: 0, time: 0, falls: 0, progress: 0, nx: 0, ny: 1, nz: 0, got: 0, mouse: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }, wheel: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 } };
@@ -90,11 +94,14 @@
   // ---------- touch: a thumbstick. Press the circle to roll, sideways to lean, up to crouch and charge, down to reverse ----------
   let orbit = null; // turning the mouse round on the customize screen
   let press = null; // { id, x0, y0, x, y, up }
+  let poke = null; // a finger on him on the menu: his story. He himself, from his feet to his ears, a little forgiving round the edge
+  const onHim = (x, y) => { if (!R.vp) return false; const a = R.project(0, 1.7, 0), b = R.project(0, 3.05, 0), h = a.y - b.y; return Math.abs(x - (a.x + b.x) / 2) < h * 0.5 + 12 && y > b.y - 14 && y < a.y + 12; };
   const reach = () => clamp(Math.min(innerWidth, innerHeight) * 0.27, 80, 150); // drag length for lean = 1
   const UP_ON = 52, UP_OFF = 34; // px of upward slide that starts and ends the crouch
   const BACK_ON = 26, BACK_OFF = 14; // px of downward slide that starts and ends reversing
   function down(e) {
     if (mode === 'custom') { orbit = { id: e.pointerId, x: e.clientX }; return; }
+    poke = mode === 'menu' && !e.button && onHim(e.clientX, e.clientY) ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
     if (mode !== 'race' && mode !== 'count') return;
     if ((press && !afoot() && (!roam || look)) || (press && look) || (e.pointerType === 'mouse' && e.button)) return;
     e.preventDefault(); audio.unlock();
@@ -127,8 +134,8 @@
   const stick = () => { const k = press.r * 0.72; if (course?.drums || course?.party?.side) return [clamp((press.x - press.cx) / k, -1, 1), 0]; /* left and right only */ let x = (press.x - press.cx) / k, y = (press.cy - press.y) / k; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } return [x, y]; };
   function knob() { if (!press) return ui.pad(null); if (press.foot) { const [x, y] = stick(); return ui.pad({ x: x * (press.r - 16), y: -y * (press.r - 16) }); } let x = press.x - press.x0, y = press.y - press.y0; /* the knob stays inside the drop: a circle that narrows towards its tip */ const k = clamp(-y / 66, 0, 1), cy = -66 * k, m = lerp(press.r - 14, 12, k), l = Math.hypot(x, y - cy); if (l > m) { x *= m / l; y = cy + ((y - cy) * m) / l; } ui.pad({ x, y, back: press.back > 0 }); }
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  const lift = (e) => { if (orbit && e.pointerId === orbit.id) orbit = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press = null; knob(); } };
-  const cancel = (e) => { orbit = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press.up = false; writeInput(); sim.step(STEP); press = null; knob(); } }; // a system gesture must not fire a jump
+  const lift = (e) => { if (poke && e.pointerId === poke.id) { const q = poke; poke = null; if (mode === 'menu' && !titled && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 14) tell(); } if (orbit && e.pointerId === orbit.id) orbit = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press = null; knob(); } };
+  const cancel = (e) => { orbit = poke = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press.up = false; writeInput(); sim.step(STEP); press = null; knob(); } }; // a system gesture must not fire a jump
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', lift);
@@ -201,10 +208,10 @@
   }
   // The small pictures of the picker are ready-made (js/tiles.js, made by tools/tiles.js). Only for something new that has no picture yet, one is taken here, one per frame, by a second renderer that is thrown away afterwards
   let studio = null;
-  function snap(part, id, cv, dark, fur = actor.look.fur, px = 144) {
+  function snap(part, id, cv, dark, fur = actor.look.fur, px = 144, rank = 1) {
     if (!studio) { const c = document.createElement('canvas'), r = new MC.Renderer(c, true); r.resize = () => {}; studio = { c, r, a: MC.createMouse(r) }; }
     if (studio.c.width !== px) studio.c.width = studio.c.height = px; const { c, r, a } = studio, st = { ...stand, x: 0, y: 0, z: 0, h: 0, speed: 0, vy: 0, lean: 0, crouch: 0, charge: 0, tip: 0, roll: 0.35, air: false, phase: 'ready', phaseT: 0, phaseLen: 0, landT: 9 };
-    a.setLook({ fur, acc: part === 'fur' ? 'star' : 'none', wheel: 'cheddar', [part === 'trail' ? 'none' : part]: id, dark: dark && part !== 'trail' });
+    a.setLook({ fur, acc: part === 'fur' ? 'star' : 'none', wheel: 'cheddar', [part === 'trail' ? 'none' : part]: id, rank, dark: dark && part !== 'trail' });
     const bg = '#cdeeff', env = { sun: [-0.6, 1, -0.8], sunColor: '#8a7f66', ambientSky: '#aab4c6', ambientGround: '#8d8598', fog: bg, fogNear: 90, fogFar: 99, skyTop: bg, skyMid: bg, skyBottom: bg };
     const view = part === 'trail' ? { eye: [-4.1, 1.9, 2.3], at: [0, 0.66, 0.72], fov: 0.74 } : part === 'wheel' ? { eye: [-3.1, 1.25, -1.5], at: [0, 0.85, 0], fov: 0.6 } : part === 'fur' ? { eye: [-0.85, 2.7, -2.25], at: [0, 2.52, 0], fov: 0.56 } : { eye: [-0.9, 2.55, -2.95], at: [0, 2.36 + (/tophat|soldier/.test(id) ? 0.12 : /none|cape/.test(id) ? -0.05 : 0), 0], fov: /tophat|soldier/.test(id) ? 0.6 : 0.52 }; // hat and body piece both in the picture
     const q = part === 'trail' && MC.createTrail(r, id, dark); if (q) for (let i = 0; i < 130; i++) q.step(st, 1 / 40, true, 6);
@@ -500,8 +507,9 @@
   let moonlit = null; const dusk = (env) => (map.night ? Object.assign(moonlit = moonlit || {}, env, place?.NIGHT || NIGHT) : env);
   // the menu: a picture, Rolliko, his shadow and a little dust in the light
   const SKY = { sun: [-0.5, 1, 0.34], sunGain: 1.45, sunColor: [0.5, 0.44, 0.31], ambientSky: [0.57, 0.62, 0.75], ambientGround: [0.6, 0.6, 0.62], fog: '#c4ecff', fogNear: 150, fogFar: 640, skyTop: '#1f8dff', skyMid: '#c9f0ff', skyBottom: '#fff3e2' };
+  let drawn = 0;
   function drawFront(dt) {
-    scenery(dt); camera(dt); const st = stand, dry = MC.test?.nodraw; if (!dry) R.begin({ eye: cam.eye, at: cam.at, fov: cam.fov, near: 0.2, far: 420, focus: [0, 0, 0], shadowSize: 54 }, SKY);
+    scenery(dt); if (story.covers && drawn > 40) return; /* nothing of it shows; the first pictures are drawn all the same, so that the menu is there at once when the star opens */ drawn++; camera(dt); const st = stand, dry = MC.test?.nodraw; if (!dry) R.begin({ eye: cam.eye, at: cam.at, fov: cam.fov, near: 0.2, far: 420, focus: [0, 0, 0], shadowSize: 54 }, SKY);
     if (!dry && layers.length) { R.scene = layers; R.env = backs.light(layers); }
     const rolls = mode === 'custom' && tab === 'trail'; if (rolls) stand.roll += (8.5 * dt) / 0.85; if (mode === 'menu') ui.dance(audio.beat(), t, dt); actor.draw(R, rolls ? { ...st, phase: 'ride', speed: 8.5 } : st, t, dt, { menu: true, speedMax: 12, flash: 0 }); if (dry) { R.queue.length = R.sprites.length = 0; return; }
     for (let i = 0; i < 16; i++) { const a = i * 2.4 + Math.sin(t * 0.07 + i) * 0.4, r = 2.5 + ((i * 37) % 11), y = 0.6 + ((i * 1.7 + t * 0.09) % 5.5); R.sprite(Math.sin(a) * r, y, Math.cos(a) * r, 0.05 + 0.02 * (i % 3), '#fff6dc', 0.5 * Math.sin((y / 6.1) * Math.PI) ** 2, 0); }
@@ -528,6 +536,6 @@
   setTimeout(() => audio.ready(['menu', ...MC.themes.map((q) => q.id)]), 400);
   show(); R.turnTo('menu'); ui.screen('menu'); audio.music('menu'); setTimeout(loaded, 6000); // it goes as soon as the picture is there
   addEventListener('resize', () => { R.resize(); redraw(); });
-  if (/[#&]test/.test(location.hash)) MC.test = { snap, tiles, ui, audio, best, opened, openAtlas, choose, back, get atlas() { return atlas; }, kept, prepare, backs, layers, stand, get wanted() { return wanted; }, get work() { return work; }, get place() { return place; }, get haz() { return haz; }, tick, start, menu, R, get sim() { return sim; }, get course() { return course; }, get roam() { return roam; }, found, cam, get mode() { return mode; }, actor, custom, dress, get world() { return world; }, set coached(v) { coached = v; } };
+  if (/[#&]test/.test(location.hash)) MC.test = { story, onHim, snap, tiles, ui, audio, best, opened, openAtlas, choose, back, get atlas() { return atlas; }, kept, prepare, backs, layers, stand, get wanted() { return wanted; }, get work() { return work; }, get place() { return place; }, get haz() { return haz; }, tick, start, menu, R, get sim() { return sim; }, get course() { return course; }, get roam() { return roam; }, found, cam, get mode() { return mode; }, actor, custom, dress, get world() { return world; }, set coached(v) { coached = v; } };
   else { last = performance.now(); requestAnimationFrame(frame); }
 })();

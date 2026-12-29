@@ -15,9 +15,8 @@
     for (const s of [1, -1]) G.into(g, G.grid(18, 4, (u, v) => { const a = (u - 0.5) * 2.3, k = v * cos(a * 0.68) ** 0.8, r = 0.168 + 0.098 * k; return [[r * sin(a), 0.012 - 0.036 * k * k + (s > 0 ? 0.008 : 0), -r * cos(a)], [sin(a) * 0.35 * s, s, -cos(a) * 0.35 * s]]; }, tin('#1b1d3a')));
     const rim = []; for (let i = 0; i <= 18; i++) { const a = (i / 18 - 0.5) * 2.3, k = cos(a * 0.68) ** 0.8, r = 0.168 + 0.098 * k; rim.push([r * sin(a), 0.016 - 0.036 * k * k, -r * cos(a)]); } G.into(g, G.tube(rim, 0.007, tin(GOLD), 6));
     // two cords hanging across the front, with a button at each side
-    for (const [y0, dip] of [[0.198, 0.052], [0.198, 0.082]]) { const p = []; for (let i = 0; i <= 16; i++) { const q = i / 16, a = (q - 0.5) * 2.7, y = y0 - dip * sin(q * PI) ** 0.8, r = wall(y) + 0.007; p.push([r * sin(a), y, -r * cos(a)]); } G.into(g, G.tube(p, 0.0075, tin(GOLD), 6)); }
+    for (const [y0, dip] of [[0.198, 0.092], [0.198, 0.122]]) { const p = []; for (let i = 0; i <= 16; i++) { const q = i / 16, a = (q - 0.5) * 2.7, y = y0 - dip * sin(q * PI) ** 0.8, r = wall(y) + 0.007; p.push([r * sin(a), y, -r * cos(a)]); } G.into(g, G.tube(p, 0.0075, tin(GOLD), 6)); }
     G.into(g, mirror(ball(0.018, 0.018, 0.018, tin(GOLD), wall(0.198) * sin(1.35) + 0.006, 0.2, -wall(0.198) * cos(1.35) - 0.004, 12, 8)));
-    G.into(g, at(G.extrude(G.star(0.046, 0.02), 0.016, tin(GOLD), tin('#e79d1c')), M.t(0, 0.178, -wall(0.178) - 0.011), M.rx(-0.17), M.ry(PI)));
     // the plume: a gold cup, a white tuft, a red one on top
     G.into(g, at(G.cyl(0.026, 0.016, 0.036, tin(GOLD), 14), M.t(0, 0.292, -0.168))); G.into(g, ball(0.035, 0.05, 0.035, felt('#ffffff'), 0, 0.338, -0.168, 16, 12)); G.into(g, ball(0.045, 0.068, 0.045, felt(RED), 0, 0.402, -0.168, 18, 14));
     return g;
@@ -45,12 +44,12 @@
   function soldierCoat(K) {
     const red = K.cloth(RED), navy = K.cloth(NAVY), w = K.cloth('#ffffff', 'MATTE'), g = K.patch(0.085, 0.505, -PI, PI, 0.017, red, 56, 20); G.into(g, K.hem(0.087, -PI, PI, 0.02, 0.012, navy, 50)); G.into(g, K.hem((a) => 0.486 - 0.012 * cos(a), -PI, PI, 0.02, 0.026, navy, 40)); G.into(g, K.hem((a) => 0.508 - 0.012 * cos(a), -PI, PI, 0.022, 0.0065, GOLD, 40)); G.into(g, K.hem((a) => 0.463 - 0.012 * cos(a), -PI, PI, 0.03, 0.006, GOLD, 40));
     for (const s of [1, -1]) for (const o of [0, 0.028]) { const f = [], b = []; for (let i = 0; i <= 14; i++) { const q = i / 14; f.push(K.on(s * (0.95 - 1.75 * q), 0.45 - 0.285 * q - o, 0.028 + (s > 0 ? 0.004 : 0))); b.push(K.on(PI - s * (0.95 - 1.75 * q), 0.45 - 0.285 * q - o, 0.028 + (s > 0 ? 0.004 : 0))); } G.into(g, G.tube(f, 0.015, w, 6)); G.into(g, G.tube(b, 0.015, w, 6)); }
-    G.into(g, K.hem(0.168, -PI, PI, 0.026, 0.021, w, 50)); { const p = K.on(0, 0.168, 0.05); G.into(g, G.xf(G.rbox(0.07, 0.056, 0.016, 0.007, GOLD, 3), M.t(...p))); const q = K.on(0, 0.297, 0.05); G.into(g, at(G.extrude(G.star(0.03, 0.013), 0.012, GOLD), M.t(...q), M.ry(PI))); }
+    G.into(g, K.hem(0.168, -PI, PI, 0.026, 0.021, w, 50)); { const p = K.on(0, 0.168, 0.05); G.into(g, G.xf(G.rbox(0.07, 0.056, 0.016, 0.007, GOLD, 3), M.t(...p))); const q = K.on(0, 0.297, 0.05); G.into(g, ball(0.024, 0.024, 0.012, GOLD, ...q, 14, 10)); /* a round stud: a star there would look like a second rank */ }
     for (const y of [0.42, 0.365, 0.225]) for (const a of y > 0.3 ? [-0.2, 0.2] : [-0.3, 0.3]) { const p = K.on(a, y, 0.026); G.into(g, ball(0.0135, 0.0135, 0.009, GOLD, ...p, 10, 8)); }
     for (const s of [1, -1]) { const p = K.on(s * 1.5, 0.468, 0.012); G.into(g, ball(0.062, 0.017, 0.055, GOLD, p[0] + s * 0.012, p[1], p[2], 16, 8)); for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.7 + (s > 0 ? 0 : PI); G.into(g, G.xf(G.cyl(0.008, 0.007, 0.034, '#e7a92a', 6), M.t(p[0] + s * 0.012 + cos(a) * 0.056, p[1] - 0.018, p[2] + sin(a) * 0.05))); } }
     return g;
   }
-  MC.ACCESSORIES.push({ id: 'soldier', name: 'Toy soldier hat and coat', geom: soldierHat, size: 1.16, pos: [0, 0.452, -0.005], tilt: [0.05, -0.06], ears: 0.37, body: soldierCoat, sleeve: (t) => (t < 0.74 ? RED : NAVY), leg: (t) => (t < 0.86 ? NAVY : 0) });
+  MC.ACCESSORIES.push({ id: 'soldier', name: 'Toy soldier hat and coat', rank: { on: 'hat', y: 0.169, r: 0.046, up: 0.002, fill: tin(GOLD), edge: tin('#b9791b') }, geom: soldierHat, size: 1.16, pos: [0, 0.452, -0.005], tilt: [0.05, -0.06], ears: 0.37, body: soldierCoat, sleeve: (t) => (t < 0.74 ? RED : NAVY), leg: (t) => (t < 0.86 ? NAVY : 0) });
   MC.WHEELS.push({ id: 'drum', name: 'Toy drum', geom: toyDrum, half: HALF, top: drumTop, look: { gloss: 0.5, shine: 45, rim: 0.3, mat: MC.MAT ? MC.MAT.MATTE : 0 } });
 
   // ---------- the racing driver: black and orange ----------
@@ -83,7 +82,7 @@
   function raceJacket(K) {
     const L = (c) => K.cloth(c, 'JACKET'), BLK = L('#2a2731'), g = K.patch((a) => 0.1, (a) => 0.505 - 0.01 * cos(a), -PI, PI, 0.021, BLK, 60, 22);
     G.into(g, K.hem(0.1, -PI, PI, 0.022, 0.0175, L('#1f1d25'), 56)); G.into(g, K.hem((a) => 0.497 - 0.014 * cos(a), -PI, PI, 0.036, 0.029, BLK, 44)); G.into(g, K.hem((a) => 0.522 - 0.014 * cos(a), -PI, PI, 0.042, 0.0085, L(ORANGE), 44));
-    for (const s of [1, -1]) for (const [a0, w, c] of [[0.62, 0.155, ORANGE], [0.44, 0.022, WHITE], [0.8, 0.022, WHITE]]) for (const back of [0, 1]) { const m = back ? PI - s * a0 : s * a0; G.into(g, K.patch(0.158, (a) => 0.478 - 0.012 * cos(a), m - w, m + w, 0.0265, L(c), c === ORANGE ? 8 : 3, 18)); }
+    for (const s of [1, -1]) for (const [a0, w, c] of [[0.62, 0.155, ORANGE], [0.44, 0.022, WHITE], [0.8, 0.022, WHITE]]) for (const back of [0, 1]) { const m = back ? PI - s * (a0 + 0.3) : s * a0; /* further apart on his back: there the star is sewn into the leather */ G.into(g, K.patch(0.158, (a) => 0.478 - 0.012 * cos(a), m - w, m + w, 0.0265, L(c), c === ORANGE ? 8 : 3, 18)); }
     // chequered: two rows of little squares all the way round
     const n = 26; for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) G.into(g, K.patch(0.118 + r * 0.02, 0.138 + r * 0.02, (i / n) * T - PI, ((i + 1) / n) * T - PI, 0.0285, L((i + r) % 2 ? WHITE : '#1f1d25'), 3, 1));
     const zip = []; for (let i = 0; i <= 20; i++) zip.push(K.on(0, 0.108 + 0.372 * (i / 20), 0.028)); G.into(g, G.tube(zip, 0.0085, tin2('#e9eef4', 'CHROME'), 7)); const q = K.on(0, 0.43, 0.044); G.into(g, ball(0.013, 0.024, 0.008, tin2('#e9eef4', 'CHROME'), ...q, 12, 10));
@@ -114,6 +113,6 @@
   }
   const K6 = (s, N) => skin(48, 6, (u, v) => { const q = N[Math.round(u * 48)], d = [[0.285, 1], [0.32, 1], [0.329, 0.97], [0.334, 0.9], [0.336, 0.75], [0.336, 0.4], [0.336, 0.001]][Math.round(v * 6)]; return [s * d[0], q[0] * d[1], q[1] * d[1]]; }, shine(ORANGE), (p) => [s * (abs(p[0]) > 0.325 ? 1 : 0.1), p[1] * 3, p[2] * 3]); // the nut: six soft corners
   const jk = tin2('#2a2731', 'JACKET'), jo = tin2(ORANGE, 'JACKET'), jw = tin2(WHITE, 'JACKET');
-  MC.ACCESSORIES.push({ id: 'racer', name: 'Racing helmet and leather jacket', unlock: 'bedroom', geom: raceHelmet, pos: [0, 0, 0], tilt: [0, 0], ears: 0.5, body: raceJacket, sleeve: (t) => (t > 0.86 ? 0 : t > 0.36 && t < 0.52 ? jo : (t > 0.32 && t <= 0.36) || (t >= 0.52 && t < 0.56) ? jw : jk) });
+  MC.ACCESSORIES.push({ id: 'racer', name: 'Racing helmet and leather jacket', rank: { on: 'body', a: PI, y: 0.335, skin: 0.0215, r: 0.082, high: 0.45, line: 0.09, fill: tin2(WHITE, 'JACKET'), edge: tin2(ORANGE, 'JACKET') }, unlock: 'bedroom', geom: raceHelmet, pos: [0, 0, 0], tilt: [0, 0], ears: 0.5, body: raceJacket, sleeve: (t) => (t > 0.86 ? 0 : t > 0.36 && t < 0.52 ? jo : (t > 0.32 && t <= 0.36) || (t >= 0.52 && t < 0.56) ? jw : jk) });
   MC.WHEELS.push({ id: 'racewheel', name: 'Racing wheel', unlock: 'bedroom', geom: raceWheel, half: RHALF, top: raceTop, look: { gloss: 0.5, shine: 60, rim: 0.3, mat: MC.MAT ? MC.MAT.MATTE : 0 } });
 })();

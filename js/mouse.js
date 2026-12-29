@@ -50,8 +50,8 @@
     const g = surf(64, 40, (u, v) => onT(u * T, TH * (0.5 - 0.5 * cos(v * PI))), (x, y, z) => { const c = MC.mix(MC.mix(C.fur, C.furDark, smooth((0.15 - y) / 0.2) * 0.4), furry(C.cream), belly(x, y, z)); return [c[0], c[1], c[2], MC.col(C.fur)[3] || 0]; }, outT);
     if (acc.cape) trim(g, (x, y, z) => z > -0.06); const w = G.empty();
     if (acc.body) G.into(w, acc.body(TAILOR));
-    if (acc.scarf) { // a chunky ring with a knot at the back
-      G.into(w, G.xf(G.torus(0.165, 0.066, C.scarf, 28, 12), M.mul(M.t(0, 0.5, 0), M.rx(-0.1), M.s(1.08, 0.9, 1.05)))); G.into(w, G.xf(G.torus(0.173, 0.0635, C.scarfTip, 28, 6, 1), M.mul(M.t(0, 0.502, 0), M.rx(-0.1), M.s(1.08, 0.34, 1.05)))); G.into(w, ball(0.07, 0.06, 0.05, C.scarfDark, 0, 0.495, 0.235, 14, 10));
+    if (acc.scarf) { // knitted: a chunky double ring; the broad end folds out over it at the back (scarfShape)
+      const wool = (c) => TAILOR.cloth(c, 'KNIT'), turn = (y, r, rx, w2, c) => G.into(w, G.xf(G.torus(r, w2, wool(c), 36, 12), M.mul(M.t(0, y, 0), M.rx(rx), M.s(1.08, 0.92, 1.05)))); turn(0.485, 0.172, -0.16, 0.05, C.scarfDark); turn(0.525, 0.165, -0.02, 0.049, C.scarf);
     }
     return G.merge(g, shade(w));
   }
@@ -138,13 +138,13 @@
     { k: 'armL', n: 28, s: 16, c: (t) => (C.sleeve ? C.sleeve(t) : 0) || C.fur, cap: 5 }, { k: 'armR', n: 28, s: 16, c: (t) => (C.sleeve ? C.sleeve(t) : 0) || C.fur, cap: 5 }, // sleeve, leg: clothes on his arms and legs
     { k: 'legL', n: 10, s: 14, c: (t) => (C.leg ? C.leg(t) : 0) || C.fur }, { k: 'legR', n: 10, s: 14, c: (t) => (C.leg ? C.leg(t) : 0) || C.fur },
     { k: 'tail', n: 34, s: 9, c: (t) => MC.mix(C.pinkDeep, C.pink, min(1, t * 3)) },
-    { k: 'sc1', n: 12, s: 8, c: (t) => (t > 0.8 ? C.scarfTip : C.scarf) }, { k: 'sc2', n: 12, s: 8, c: (t) => (t > 0.8 ? C.scarfTip : C.scarfDark) },
+    { k: 'sc1', n: 24, s: 12, c: () => C.scarfDark }, // its outer side, with the star knitted in: js/ranks.js
     { k: 'cape', n: 14, s: 20, c: (t) => (t > 0.92 ? '#ffd23f' : C.cape) },
   ];
   function makeSoft(R) {
     const g = G.empty(), idx = []; let v = 0; const tubes = {}; // each ring is stored twice, since the colour may change there
     for (const q of TUBES) {
-      tubes[q.k] = { n: q.n, s: q.s, at: v, pts: new Float32Array(q.n * 3), w: new Float32Array(q.n), th: new Float32Array(q.n), tilt: new Float32Array(q.n), cap: q.cap || 0 };
+      tubes[q.k] = { n: q.n, s: q.s, at: v, pts: new Float32Array(q.n * 3), w: new Float32Array(q.n), th: new Float32Array(q.n), tilt: new Float32Array(q.n), fr: new Float32Array(q.n * 9), wrap: 0, cap: q.cap || 0 };
       for (let j = 0; j < q.n - 1; j++) for (let i = 0; i < q.s; i++) { const a = v + i, b = a + q.s + 1; idx.push(a, a + 1, b + 1, a, b + 1, b); if (i === q.s - 1) for (let r = 0; r < 2; r++) for (let e = 0; e <= q.s; e++) { g.p.push(0, 0, 0); g.n.push(0, 1, 0); g.c.push(1, 1, 1, 0); v++; } }
     }
     const paint = () => { const a = new Uint8Array(v * 4); let i = 0; for (const q of TUBES) for (let j = 0; j < q.n - 1; j++) for (const r of [j, j + 1]) for (let e = 0; e <= q.s; e++) { const c = MC.col(q.c((j + 0.5 - (q.cap || 0)) / (q.n - 1 - (q.cap || 0)) + (r - j - 0.5) * 0.0001)); for (let k = 0; k < 3; k++) a[i++] = Math.round(c[k] * 255); a[i++] = MC.enc4 ? MC.enc4(c[3] || 0) : 0; }
@@ -153,11 +153,11 @@
     const P = new Float32Array(v * 3), Nn = new Float32Array(v * 3), rp = new Float32Array(12 * 40 * 3), rn = new Float32Array(12 * 40 * 3);
     const bend = (tb, rx, ry, rz, wrap = 0) => { // wrap curls the wide edges towards the body
       // rx,ry,rz: which way the wide side faces
-      const { n, s, pts, w, th, tilt } = tb; let ax = rx, ay = ry, az = rz;
+      const { n, s, pts, w, th, tilt, fr } = tb; tb.wrap = wrap; let ax = rx, ay = ry, az = rz;
       for (let j = 0; j < n; j++) {
         const a = max(0, j - 1) * 3, b = min(n - 1, j + 1) * 3; let dx = pts[b] - pts[a], dy = pts[b + 1] - pts[a + 1], dz = pts[b + 2] - pts[a + 2], l = hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
         let k = ax * dx + ay * dy + az * dz; ax -= k * dx; ay -= k * dy; az -= k * dz; l = hypot(ax, ay, az); if (l < 1e-4) { ax = dy; ay = -dx; az = 0; l = hypot(ax, ay) || 1; } ax /= l; ay /= l; az /= l;
-        const bx = dy * az - dz * ay, by = dz * ax - dx * az, bz = dx * ay - dy * ax, W = w[j], H = th[j];
+        const bx = dy * az - dz * ay, by = dz * ax - dx * az, bz = dx * ay - dy * ax, W = w[j], H = th[j]; { const f = j * 9; fr[f] = ax; fr[f + 1] = ay; fr[f + 2] = az; fr[f + 3] = bx; fr[f + 4] = by; fr[f + 5] = bz; fr[f + 6] = dx; fr[f + 7] = dy; fr[f + 8] = dz; }
         for (let i = 0; i <= s; i++) { const q = (i / s) * T, c = cos(q), e = sin(q), o = (j * (s + 1) + i) * 3; let nx = c * H, ny = e * W; let m = hypot(nx, ny) || 1; nx /= m; ny /= m; const off = e * H - wrap * c * c * W; if (wrap) { nx = c * abs(c) ** 8 + Math.sign(ny) * 2 * wrap * c; m = hypot(nx, ny) || 1; nx /= m; ny /= m; }
           rp[o] = pts[j * 3] + ax * c * W + bx * off; rp[o + 1] = pts[j * 3 + 1] + ay * c * W + by * off; rp[o + 2] = pts[j * 3 + 2] + az * c * W + bz * off;
           const u = tilt[j], f = u ? sqrt(1 - u * u) : 1; rn[o] = (ax * nx + bx * ny) * f - dx * u; rn[o + 1] = (ay * nx + by * ny) * f - dy * u; rn[o + 2] = (az * nx + bz * ny) * f - dz * u; }
@@ -166,7 +166,17 @@
       for (let j = 0; j < n - 1; j++) for (let q = j * (s + 1) * 3, e = q + (s + 1) * 6; q < e; q++) { P[o] = rp[q]; Nn[o++] = rn[q]; }
     };
     const upload = () => { const gl = R.gl; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bufs[0]); gl.bufferData(gl.ARRAY_BUFFER, P, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bufs[1]); gl.bufferData(gl.ARRAY_BUFFER, Nn, gl.DYNAMIC_DRAW); };
-    return { mesh, tubes, bend, upload, paint };
+    // lays something made flat (x across, y down along the cloth, height off it: js/ranks.js) on the outer side of a wide piece of cloth, as that is bent now
+    const lay = (m, tb, len) => {
+      const { p, n } = m.flat, { pts, w, th, fr, wrap } = tb, N = tb.n, X = m.at || (m.at = new Float32Array(p.length)), Y = m.no || (m.no = new Float32Array(p.length)), A = [0, 0, 0], B = [0, 0, 0], D = [0, 0, 0], O = [0, 0, 0];
+      for (let i = 0; i < p.length; i += 3) {
+        const s = max(0, p[i + 1] / len) * (N - 1), j = min(N - 2, Math.floor(s)), t = s - j, tt = min(1, t), W = w[j] + (w[j + 1] - w[j]) * tt, H = th[j] + (th[j + 1] - th[j]) * tt, x = p[i], c = clamp(x / W, -1, 1), h = p[i + 2] + sqrt(1 - c * c) * H - wrap * c * c * W;
+        for (let k = 0; k < 3; k++) { const a = j * 9 + k, b = a + 9; A[k] = fr[a] + (fr[b] - fr[a]) * tt; B[k] = fr[a + 3] + (fr[b + 3] - fr[a + 3]) * tt; D[k] = fr[a + 6] + (fr[b + 6] - fr[a + 6]) * tt; O[k] = pts[j * 3 + k] + (pts[j * 3 + 3 + k] - pts[j * 3 + k]) * t; }
+        const nx = n[i] + n[i + 2] * 2 * wrap * c, ny = n[i + 1], nh = n[i + 2]; for (let k = 0; k < 3; k++) { X[i + k] = O[k] + A[k] * x + B[k] * h; Y[i + k] = A[k] * nx + D[k] * ny + B[k] * nh; }
+      }
+      const gl = R.gl; gl.bindBuffer(gl.ARRAY_BUFFER, m.bufs[0]); gl.bufferData(gl.ARRAY_BUFFER, X, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, m.bufs[1]); gl.bufferData(gl.ARRAY_BUFFER, Y, gl.DYNAMIC_DRAW);
+    };
+    return { mesh, tubes, bend, upload, paint, lay };
   }
 
   const shared = new WeakMap(); // static meshes, one set per renderer
@@ -202,24 +212,25 @@
   const SIT_X = 1.16, KICK = -1.2, PUSH_YAW = PI / 2, SIT_YAW = 2.45;
 
   MC.createMouse = function (R0, look0, lite, slowly) { // lite: also keep a lighter body for when he is small in the picture. slowly: he is not there yet, call work() every frame until it says false, then draw him
-    const look = { fur: 'rolliko', acc: 'star', wheel: 'cheddar', ...look0 }, pick = (list, id) => list.find((q) => q.id === id) || list[0];
+    const look = { fur: 'rolliko', acc: 'star', wheel: 'cheddar', rank: 1, ...look0 }, pick = (list, id) => list.find((q) => q.id === id) || list[0];
     let acc, wh, whirl = 0, far = false;
     const A = { ...parts(R0) }, soft = makeSoft(R0), tb = soft.tubes, opt = {};
     const O = (k, o) => (opt[k] = o);
     O('wheel', { gloss: 0.45, shine: 50, rim: 0.3 }); O('fur', { gloss: 0.12, shine: 18, rim: 0.55, fur: MC.MAT ? { mat: MC.MAT.FUR, len: 0.011, n: 5 } : null }); O('head', { ...opt.fur, blush: [0.188, 0.178, 0.074, 0.054] }); /* rosy cheeks: where on his face, how wide and high */ O('skin', { gloss: 0.3, shine: 40, rim: 0.4 });
     O('eye', { gloss: 0.9, shine: 90, rim: 0.1, cast: false }); O('eyes', { gloss: 0.42, shine: 60, rim: 0, cast: false, alpha: 0.999, iris: [0, 0, 1, 1], lid: [0, 1, 0, 0] }); O('star', { gloss: 0.4, shine: 30, rim: 0.3 }); O('bubble', { gloss: 1, shine: 120, rim: 1, alpha: 0.24, cast: false, noShadow: true });
-    // ---- his look: { fur, acc, wheel }. Every piece is kept for a while, so that going back to something is free ----
+    // ---- his look: { fur, acc, wheel, rank }, rank: 1 .. 5, or 0 for none. Every piece is kept for a while, so that going back to something is free ----
     let hurry = false; const kept = new Map(), KEEP = 34, whole = (g) => { hurry = true; while (g.next) { const n = g.next(); if (n.done) g = n.value; } hurry = false; return g; }; // a shape that takes long may be a function* with pauses (the stone wheel)
      let on = {}, job = null; // on: what he really wears; job: what is being made for him
-    const shade = (g) => { if (g && look.dark) g.skin = null; if (g && look.dark) for (let i = 0; i < g.c.length; i += 4) { g.c[i] = 0.035; g.c[i + 1] = 0.028; g.c[i + 2] = 0.05; g.c[i + 3] = 0; } return g; }; // dark: only its shape shows (not won yet)
+    const shade = (g) => { if (g && look.dark) g.skin = g.coat = null; if (g && look.dark) for (let i = 0; i < g.c.length; i += 4) { g.c[i] = 0.035; g.c[i + 1] = 0.028; g.c[i + 2] = 0.05; g.c[i + 3] = 0; } return g; }; // dark: only its shape shows (not won yet)
     const dye = () => { // the colours the pieces are made in
       const a = pick(MC.ACCESSORIES, look.acc), f = pick(MC.FURS, look.fur), black = (f) => (f && look.dark ? (t) => (f(t) ? '#090710' : 0) : f), wool = (f) => (f && !look.dark ? (t) => { const c = f(t); return c ? TAILOR.cloth(c) : 0; } : black(f));
       C.fur = MC.as ? MC.as('FUR', f.fur) : f.fur; C.furDark = MC.as ? MC.as('FUR', f.dark) : f.dark; C.sleeve = wool(a.sleeve); C.leg = wool(a.leg); // an outfit is a hat and a body piece
     };
+    const mesh = (g) => { if (!g.flat) return R0.mesh(g); const m = R0.mesh(g, g.uv || new Float32Array((g.p.length / 3) * 2), null, true); m.flat = g; m.ctr = [0, 0.4, 0]; m.rad = 2.2; if (g.coat && R0.coat) m.coat = R0.coat(g.coat); g.coat = null; return m; }, toss = (m) => { if (m.coat) { m.coat.free(); m.coat = null; } R0.free(m); }; // flat: it is bent with soft cloth every frame
     const pieces = () => { // [where it goes, its name, how it is made]
       const a = pick(MC.ACCESSORIES, look.acc), w = pick(MC.WHEELS, look.wheel), f = pick(MC.FURS, look.fur).id, d = look.dark ? ' dark' : '', L = [], both = (k, key, make) => { L.push([k, `${k} ${key}`, () => stocked(`${k} ${key}`, make)]); if (lite) L.push([k + 'Lo', `${k}Lo ${key}`, () => { fine = 0.62; try { return make(); } finally { fine = 1; } }]); };
       both('torso', `${f} ${a.id}${d}`, () => torsoGeom(a, shade)); both('head', `${f} ${a.tuft ? 1 : 0}`, () => dyed('head' + (a.tuft ? 1 : 0), () => headGeom(a.tuft))); both('ear', f, () => dyed('ear', earGeom, false, C.pink)); L.push(['eyes', 'eyes ' + f, () => stocked('eyes ' + f, () => dyed('eyes', eyeGeom, true))]);
-      if (a.geom) L.push(['hat', `hat ${a.id}${d}`, () => stocked(`hat ${a.id}${d}`, () => shade(a.geom(TAILOR)))]); if (a.pad) L.push(['pad', `pad ${a.id}${d}`, () => shade(a.pad(TAILOR))]); if (a.spin) L.push(['spin', `spin ${a.id}${d}`, () => shade(a.spin())]); L.push(['wheel', `wheel ${w.id}${d}`, function* () { if (w.skin && !look.dark) { R0.skinSoon(w.skin); while (!hurry && !R0.skinReady(w.skin)) yield; if (!hurry) { R0.skin(w.skin); yield; } } const g = w.geom(); return shade(g.next ? yield* g : g); }]); return L;
+      if (a.geom) L.push(['hat', `hat ${a.id}${d}`, () => stocked(`hat ${a.id}${d}`, () => shade(a.geom(TAILOR)))]); if (a.rank && look.rank) L.push(['rank', `rank ${a.id} ${look.rank}${d}`, function* () { const g = MC.rankGeom(a, look.rank, TAILOR); return shade(g.next ? yield* g : g); }]); /* js/ranks.js */ if (a.pad) L.push(['pad', `pad ${a.id}${d}`, () => shade(a.pad(TAILOR))]); if (a.spin) L.push(['spin', `spin ${a.id}${d}`, () => shade(a.spin())]); L.push(['wheel', `wheel ${w.id}${d}`, function* () { if (w.skin && !look.dark) { R0.skinSoon(w.skin); while (!hurry && !R0.skinReady(w.skin)) yield; if (!hurry) { R0.skin(w.skin); yield; } } const g = w.geom(); return shade(g.next ? yield* g : g); }]); return L;
     };
     // all at once
     function setLook(n) { Object.assign(look, n); job = null; wearIt(); }
@@ -227,17 +238,17 @@
     function change(n, then) { Object.assign(look, n); job = { then, list: pieces().filter((q) => !kept.has(q[1])) }; }
     function work(ms = 4) {
       if (!job) return false; const t0 = performance.now(), L = job.list; dye();
-      while (L.length) { const q = L[0]; if (!q[3]) { const g = q[4] || q[2](); if (g.next) { q[4] = g; const n = g.next(); if (n.done) q[3] = n.value; } else q[3] = g; } else { kept.set(q[1], R0.mesh(q[3])); L.shift(); } if (performance.now() - t0 > ms) return true; }
+      while (L.length) { const q = L[0]; if (!q[3]) { const g = q[4] || q[2](); if (g.next) { q[4] = g; const n = g.next(); if (n.done) q[3] = n.value; } else q[3] = g; } else { kept.set(q[1], mesh(q[3])); L.shift(); } if (performance.now() - t0 > ms) return true; }
       const { then } = job; job = null; wearIt(); then && then(); return false;
     }
     function wearIt() {
-      dye(); for (const k of ['hat', 'spin', 'pad']) A[k] = null; for (const [k, key, make] of pieces()) { const m = kept.get(key) || R0.mesh(whole(make())); kept.delete(key); kept.set(key, m); A[k] = m; } // the newest stand last
-      for (const [key, m] of kept) { if (kept.size <= KEEP) break; if (!Object.values(A).includes(m)) { R0.free(m); kept.delete(key); } }
+      dye(); for (const k of ['hat', 'rank', 'spin', 'pad']) A[k] = null; for (const [k, key, make] of pieces()) { const m = kept.get(key) || mesh(whole(make())); kept.delete(key); kept.set(key, m); A[k] = m; } // the newest stand last
+      for (const [key, m] of kept) { if (kept.size <= KEEP) break; if (!Object.values(A).includes(m)) { toss(m); kept.delete(key); } }
       acc = pick(MC.ACCESSORIES, look.acc); wh = pick(MC.WHEELS, look.wheel); if (on.fur !== look.fur || on.acc !== look.acc || !on.dark !== !look.dark) soft.paint();
       O('wheel', { gloss: 0.45, shine: 50, rim: 0.3, mat: MC.MAT ? MC.MAT.CHEESE : 0, ...wh.look }); s.lg.fresh = s.rg.fresh = true;
       if (on.acc && on.acc !== look.acc) { idler.go = MOVES.proud; idler.last = 'proud'; idler.T = 0; } on = { ...look };
     }
-    O('pad', { gloss: 0.6, shine: 70, rim: 0.4 }); O('hat', { gloss: 0.18, shine: 24, rim: 0.4, mat: MC.MAT ? MC.MAT.FELT : 0 });
+    O('pad', { gloss: 0.6, shine: 70, rim: 0.4 }); O('rank', { gloss: 0.18, shine: 24, rim: 0.4, mat: MC.MAT ? MC.MAT.FELT : 0, cast: false }); O('knit', { gloss: 0.1, shine: 12, rim: 0.5, cast: false }); O('hat', { gloss: 0.18, shine: 24, rim: 0.4, mat: MC.MAT ? MC.MAT.FELT : 0 });
     let P = { ...REST }, F = { ...REST }, prev = null, lastX = 0, lastZ = 0, mid = null, count = 0, tris = 0;
     // smoothed state
     const s = { sp: 0, lean: 0, leanV: 0, crouch: 0, tip: 0, air: 0, vy: 0, sway: 0, swayV: 0, wind: 0, land: 9, jump: 0, jumpD: 1, wasAir: false, joy: 0, cheer: 0, blink: 2, look: 0, lookT: 0, lookP: 0, earV: 0, ear: 0, h: 0, turn: 0, acc: 0, bub: 0, wave: 0, fdx: 0, fdy: 0, fdz: 0, wdx: 0, wdy: 0, wdz: 0, camYaw: 0, diz: 0, lg: { y: 0, p: 0, t: 0, fresh: true }, rg: { y: 0, p: 0, t: 0, fresh: true } };
@@ -525,12 +536,12 @@
       const MR = M.mul(FR, M.t(p.mx, p.my, p.mz), M.ry(p.yaw), M.rz(-p.roll), M.t(0, 0.5, 0), M.rx(-p.tum), M.t(0, -0.5, 0)); mid = M.pt(MR, 0, 0.5, 0);
       const tall = LEGS * smooth(p.by / 0.085) * (1 - smooth(s.crouch) * (phase === 'ride' || phase === 'finish' || phase === 'ready' ? 1 : 0)), held = phase === 'lift' || phase === 'climb' ? 0 : tall;
       const wide = 1 / sqrt(max(0.4, p.sy)), TM = M.mul(M.t(p.bx, p.by + tall, p.bz), M.rx(-p.tp), M.rz(-p.tr), M.ry(p.ty), M.s(wide, p.sy, wide));
-      put(body('torso'), M.mul2(MR, TM), opt.fur); if (st.onBack) st.onBack(R, M.mul(MR, TM)); // something fixed to his back: it moves with his body
+      put(body('torso'), M.mul2(MR, TM), opt.fur); if (A.rank && acc.rank.on === 'body') put(A.rank, M.mul(MR, TM), opt.rank); if (st.onBack) st.onBack(R, M.mul(MR, TM)); // something fixed to his back: it moves with his body
       const nk = M.pt(TM, 0, 0.487, 0), hs = 1 + (p.sy - 1) * 0.35;
       const HL = M.mul(M.t(nk[0], nk[1] + p.hdy, nk[2] - p.hdz), M.ry(p.hy), M.rz(-p.hr), M.rx(-p.hp), M.s(1 / sqrt(hs), hs, 1 / sqrt(hs))), HM = M.mul(MR, HL);
       put(body('head'), HM, opt.head);
       for (const sd of [1, -1]) { const lag = p.ear + s.ear + (sd > 0 ? 1 : -1) * s.sway * 0.12, tw = s.twitch > 0 && sd > 0 ? sin(s.twitch * 40) * 0.12 : 0; put(body('ear'), M.mul(HM, M.t(sd * 0.19, 0.345, 0.045), M.rz(-sd * (0.2 + p.ears + tw + (acc.ears || 0) * 0.12)), M.rx(lag), M.ry(-sd * 0.4), M.s(sd * 1.05, 1.05, 1.05)), opt.fur); }
-      if (A.hat) { const m = M.mul(HM, M.t(...acc.pos), M.rx(-acc.tilt[1]), M.rz(-acc.tilt[0]), M.s(acc.size || 1)); put(A.hat, m, opt.hat); if (A.spin) { whirl = (whirl + dt * (2.5 + s.sp * 2.4 + 14 * s.air)) % T; put(A.spin, M.mul(m, M.t(0, acc.spinY, 0), M.ry(whirl)), opt.hat); } }
+      if (A.hat) { const m = M.mul(HM, M.t(...acc.pos), M.rx(-acc.tilt[1]), M.rz(-acc.tilt[0]), M.s(acc.size || 1)); put(A.hat, m, opt.hat); if (A.rank && acc.rank.on === 'hat') put(A.rank, m, opt.rank); if (A.spin) { whirl = (whirl + dt * (2.5 + s.sp * 2.4 + 14 * s.air)) % T; put(A.spin, M.mul(m, M.t(0, acc.spinY, 0), M.ry(whirl)), opt.hat); } }
       // face
       const ef = (sd) => M.mul(HM, M.t(0, EYE_Y, 0), eyeAt(sd));
       { const dizzy = s.diz > 0.5, joy = !dizzy && !(s.sad > 0.15) && (s.joy > 0.5 || p.glad > 0.5), wide = !dizzy && p.wide > 0.5, sad = clamp(s.sad || 0, 0, 1), E = opt.eyes, close = smooth(1 - abs(s.blinkK)); // the lid comes down over the eye, lash line and all
@@ -564,7 +575,7 @@
         if (A.pad) { put(A.pad, M.mul(MR, capOn(tb['arm' + k], 'e' + k, 14, V.norm([sd * 0.5, -0.2, 1]), 1, dt)), opt.pad); put(A.pad, M.mul(MR, capOn(tb['leg' + k], 'k' + k, 5.7, V.norm([sd * 0.35, 0.1, -1]), 1.12, dt, 0.72)), opt.pad); }
         put(A.foot, M.mul(MR, M.t(f[0], f[1], f[2]), M.rz(-sd * p[c + 'fr'] - p[c + 'ft']), M.ry(-sd * p.splay), M.rx(p[c + 'fp'])), opt.skin);
       }
-      tailShape(TM, p, t, phase); if (acc.scarf) scarfShape(TM, p, t, ex); if (acc.cape) capeShape(TM, p, t, ex, phase);
+      tailShape(TM, p, t, phase); if (acc.scarf) scarfShape(TM, p, t, ex); if (acc.cape) capeShape(TM, p, t, ex, phase); if (A.rank && A.rank.flat) { soft.lay(A.rank, tb[acc.rank.on], acc.scarf ? MC.SCARF.len : 0.5); put(A.rank, MR, A.rank.coat ? opt.knit : opt.rank); }
       soft.upload(); put(soft.mesh, MR, opt.fur);
       if (s.diz > 0.5) { const q = min(1, s.dizT * 5) * (1 - smooth((s.dizU - 0.86) / 0.14)); if (q > 0.02) put(A.stars, M.mul(MR, M.t(nk[0], nk[1] + 0.5, nk[2]), M.rz(0.14 * sin(t * 2.1)), M.rx(0.16), M.ry(t * 3.6), M.s(q)), opt.star); }
       if (s.bub > 0.02) { const q = s.bub, r = 1.62 * q, c = M.pt(FR, p.mx * 0.5, 1.42, 0); put(A.bubble, M.mul(M.t(c[0], c[1], c[2]), M.s(r * (1 + 0.02 * sin(t * 4)), r * (1 - 0.02 * sin(t * 4)), r)), opt.bubble); }
@@ -583,14 +594,14 @@
     }
     function scarfShape(TM, p, t, ex) {
       const sp = clamp(s.sp / (ex.speedMax || 12), 0, 1.1), wind = clamp(sp * 1.15 + s.air * 0.25, 0, 1), rise = clamp(-s.vy * 0.05, -0.4, 0.5) * s.air, lie = smooth(s.crouch);
-      for (const [k, sd, len] of [['sc1', -1, 0.4], ['sc2', 1, 0.34]]) {
-        const q = tb[k], n = q.n, b = M.pt(TM, sd * 0.02, 0.49, 0.235); let [x, y, z] = b; const L = len / (n - 1);
+      { // one broad end: it comes up between the ring and his neck, folds out over the ring and hangs down his back, a little to the side (away from his tail)
+        const q = tb.sc1, n = q.n; let [x, y, z] = M.pt(TM, -0.045, 0.535, 0.135); const L = MC.SCARF.len / (n - 1);
         for (let i = 0; i < n; i++) {
-          const u = i / (n - 1), fr = 9 + 5 * wind; q.pts[i * 3] = x; q.pts[i * 3 + 1] = y; q.pts[i * 3 + 2] = z; q.w[i] = lerp(0.03, 0.062, smooth(u * 2.5)); q.th[i] = i === n - 1 ? 0.006 : 0.014;
-          const dn = lerp(-1.15, 0.12, wind) + lie * 0.6 + rise + sin(t * fr - u * 5 + sd) * (0.1 + 0.4 * wind) * u, side = sd * (0.42 + 0.25 * wind) + s.sway * 0.7 + sin(t * fr * 0.7 - u * 4 + sd * 2) * 0.22 * wind * u;
-          const c = cos(dn); x += L * sin(side); y += L * sin(dn) * cos(side); z += L * max(0.12, c) * cos(side);
+          const u = i / (n - 1), fr = 9 + 5 * wind, free = smooth((u - 0.12) / 0.3); q.pts[i * 3] = x; q.pts[i * 3 + 1] = y; q.pts[i * 3 + 2] = z; q.w[i] = MC.SCARF.w(u); q.th[i] = i === n - 1 ? 0.008 : 0.016;
+          const hang = lerp(-1.42, 0.12, wind * free) + (lie * 0.6 + rise) * free + sin(t * fr - u * 5) * (0.03 + 0.3 * wind) * free, dn = lerp(1.0, hang, smooth(u / 0.24)), side = -(0.3 + 0.12 * wind) * smooth(u * 4) + s.sway * 0.7 * free + sin(t * fr * 0.7 - u * 4) * 0.16 * wind * free;
+          const c = cos(dn); x += L * sin(side); y += L * sin(dn) * cos(side); z += L * c * cos(side);
         }
-        soft.bend(q, 1, 0, 0);
+        soft.bend(q, 1, 0, 0, 0.1);
       }
     }
 

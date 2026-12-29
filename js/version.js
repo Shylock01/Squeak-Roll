@@ -1,1 +1,1 @@
-globalThis.MC.VERSION = '1.8.4-av'; // shown on the main menu. How to count: DESIGN.md, Versions and releases
+globalThis.MC.VERSION = '1.8.4-ay'; // shown on the main menu. How to count: DESIGN.md, Versions and releases
