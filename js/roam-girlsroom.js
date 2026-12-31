@@ -568,7 +568,10 @@
     }
     // soft shafts of light from the window
     for (const [a, b] of [[24, 45], [49, 70]]) { for (const [y0, y1] of [[32, 53], [57, 78]]) for (let q = 0; q < 5; q++) for (let n = 0; n < 6; n++) for (let l = 0; l < 5; l++) { const yy = y0 + ((q + 0.5) * (y1 - y0)) / 5, zz = (k) => a + ((b - a) * k) / 6, pt = (k, u) => [MC.lerp(119, 119 - yy * 0.9, u), MC.lerp(yy, 0.4, u), zz(k) - yy * 0.2 * u], br = (k, u) => { const v = sin((k / 6) * PI) * sin(((q + 0.5) / 5) * PI) * (1 - u) * MC.smooth(min(1, u * 5)); return [v, v * 0.82, v * 0.72, 1]; }; for (const [k, u] of [[n, l], [n + 1, l], [n + 1, l + 1], [n, l], [n + 1, l + 1], [n, l + 1]]) { const t = G.empty(); G.vert(t, pt(k, u / 5), [0, 1, 0], br(k, u / 5)); beams.add(t, null); } } yield; } yield;
-    for (const [a, b] of [[24, 45], [49, 70]]) { for (const [y0, y1] of [[32, 53], [57, 78]]) { const pr = (z, y) => [119 - y * 0.9, 0.36, z - y * 0.2]; sunny.add(Q(G.empty(), pr(a, y0), pr(b, y0), pr(b, y1), pr(a, y1), [1, 0.88, 0.62, 1], [0, 1, 0])); } yield; } yield;
+    for (const [a, b] of [[24, 45], [49, 70]]) { for (const [y0, y1] of [[32, 53], [57, 78]]) { // it lies ON the floor, and on the striped heart mat (to x 65.95, z 21.5, 0.32 high) where it crosses that: a sheet of light in the air tints everything that stands in it, up to its height
+      const pr = (z, y) => [119 - y * 0.9, z - y * 0.2], g = G.empty(), cut = (o, k, at, side) => { const r = []; o.forEach((p, i) => { const q = o[(i + 1) % o.length], u = side * (at - p[k]), v = side * (at - q[k]); if (u >= 0) r.push(p); if (u * v < 0) { const w = u / (u - v); r.push([p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w]); } }); return r; };
+      const lay = (o, y) => { for (let i = 2; i < o.length; i++) for (const p of [o[0], o[i - 1], o[i]]) G.vert(g, [p[0], y, p[1]], [0, 1, 0], [1, 0.88, 0.62, 1]); }, all = [pr(a, y0), pr(b, y0), pr(b, y1), pr(a, y1)], left = cut(all, 0, 65.95, 1);
+      lay(cut(all, 0, 65.95, -1), 0.02); lay(cut(left, 1, 21.5, -1), 0.02); lay(cut(left, 1, 21.5, 1), 0.36); sunny.add(g, null); } yield; } yield;
 
     // ---------- shapes of the night things ----------
     // a felt lily, k: 0 closed bud .. 1 wide open. Each petal is a bent strip: from the ground up and in (closed), or out along the floor with a small curl (open)

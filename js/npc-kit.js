@@ -1,6 +1,6 @@
 // npc-kit.js: tools for characters with a body of their own (js/npc-<id>.js). Nothing in here is anybody's shape.
 (function () {
-  const MC = globalThis.MC, { M, V, G, clamp, lerp, smooth } = MC, { sin, cos, PI, abs, max, min, sqrt, hypot } = Math, T = PI * 2;
+  const MC = globalThis.MC, { M, V, G, clamp, lerp, smooth } = MC, { sin, cos, PI, abs, max, min, sqrt } = Math, hypot = (a, b, c = 0) => sqrt(a * a + b * b + c * c), /* much faster than Math.hypot */ T = PI * 2;
   let fine = 1; const even = (n, lo = 6) => max(lo, Math.round(n / 2) * 2), as = (m, c) => { c = MC.col(c); return [c[0], c[1], c[2], -MC.MAT[m]]; }, shade = (c, k) => { c = MC.col(c); return [min(1, c[0] * k), min(1, c[1] * k), min(1, c[2] * k), c[3] || 0]; };
   // a smooth curve through points
   const curve = (P) => (t) => { const N = P.length - 1, x = clamp(t, 0, 1) * N, i = min(N - 1, Math.floor(x)), q = x - i, a = P[max(0, i - 1)], b = P[i], c = P[i + 1], d = P[min(N, i + 2)]; return b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * q + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * q * q + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * q ** 3)); };
@@ -12,8 +12,9 @@
     if (fn) for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const s = b * W + a, d = s + W; for (const q of [s, s + 1, d + 1, s, d + 1, d]) { const c = K[q]; g.c[i++] = c[0]; g.c[i++] = c[1]; g.c[i++] = c[2]; g.c[i++] = c[3] || 0; } } return g; };
   // ---------- sculpting: soft balls that melt together. balls: [[centre, radii, how softly it joins the ones before], ..], the same on both sides ----------
   const melt = (a, b, k) => { const h = clamp(0.5 + (0.5 * (b - a)) / k, 0, 1); return lerp(b, a, h) - k * h * (1 - h); };
-  function clay(balls, heart) {
-    const L = Float64Array.from(balls.flatMap(([c, r, k]) => [...c, ...r.map((x) => 1 / x), k || 0, min(...r)])), shape = (p) => { const X = abs(p[0]), Y = p[1], Z = p[2]; let d = 1e9; for (let i = 0; i < L.length; i += 8) { const x = (X - L[i]) * L[i + 3], y = (Y - L[i + 1]) * L[i + 4], z = (Z - L[i + 2]) * L[i + 5], a = sqrt(x * x + y * y + z * z), u = x * L[i + 3], v = y * L[i + 4], w = z * L[i + 5], b = sqrt(u * u + v * v + w * w), e = b < 1e-6 ? -L[i + 7] : (a * (a - 1)) / b; if (d > 1e8) d = e; else { const k = L[i + 6], h = clamp(0.5 + (0.5 * (e - d)) / k, 0, 1); d = e + (d - e) * h - k * h * (1 - h); } } return d; };
+  // change(f, p): what else is done to it, such as a hollow pressed into it (the frog's eyes)
+  function clay(balls, heart, change) {
+    const L = Float64Array.from(balls.flatMap(([c, r, k]) => [...c, ...r.map((x) => 1 / x), k || 0, min(...r)])), plain = (p) => { const X = change ? hypot(p[0], 0.014) : abs(p[0]), /* round in the middle: no fold where the halves meet */ Y = p[1], Z = p[2]; let d = 1e9; for (let i = 0; i < L.length; i += 8) { const x = (X - L[i]) * L[i + 3], y = (Y - L[i + 1]) * L[i + 4], z = (Z - L[i + 2]) * L[i + 5], a = sqrt(x * x + y * y + z * z), u = x * L[i + 3], v = y * L[i + 4], w = z * L[i + 5], b = sqrt(u * u + v * v + w * w), e = b < 1e-6 ? -L[i + 7] : (a * (a - 1)) / b; if (d > 1e8) d = e; else { const k = L[i + 6], h = clamp(0.5 + (0.5 * (e - d)) / k, 0, 1); d = e + (d - e) * h - k * h * (1 - h); } } return d; }, shape = change ? (p) => change(plain(p), p) : plain;
     const slope = (p) => { const e = 2e-3, f = (i) => { const a = p.slice(), b = p.slice(); a[i] += e; b[i] -= e; return shape(a) - shape(b); }; return V.norm([f(0), f(1), f(2)]); };
     const cast = (o, d, far = 0.7) => { let a = 0, b = far; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (shape([o[0] + d[0] * m, o[1] + d[1] * m, o[2] + d[2] * m]) < 0) a = m; else b = m; } return [o[0] + d[0] * a, o[1] + d[1] * a, o[2] + d[2] * a]; };
     const front = (x, y, out = 0) => { const p = cast([x, y, heart[2]], [0, 0, -1]); return out ? V.add(p, V.mul(slope(p), out)) : p; }; // the point at x, y as seen from the front
@@ -43,7 +44,7 @@
   // ---------- soft limbs: one mesh of several tubes, bent anew every frame. list: [{ k, n rings, s sides, color(t) }] ----------
   function soft(R, list) {
     const g = G.empty(), idx = [], T0 = {}; let v = 0;
-    for (const q of list) { const n = q.n + 8; T0[q.k] = { at: v, n, s: q.s, in: q.n }; for (let j = 0; j < n; j++) { const c = MC.col(q.color(clamp((j - 4) / (q.n - 1), 0, 1))); for (let i = 0; i <= q.s; i++) { g.p.push(0, 0, 0); g.n.push(0, 1, 0); g.c.push(c[0], c[1], c[2], c[3] || 0); if (j < n - 1 && i < q.s) { const a = v + j * (q.s + 1) + i, b = a + q.s + 1; idx.push(a, a + 1, b + 1, a, b + 1, b); } } } v += n * (q.s + 1); }
+    for (const q of list) { const n = q.n + 8; T0[q.k] = { at: v, n, s: q.s, in: q.n }; for (let j = 0; j < n; j++) { const tc = clamp((j - 4) / (q.n - 1), 0, 1), c0 = MC.col(q.color(tc, 0)); for (let i = 0; i <= q.s; i++) { const c = q.color.length > 1 ? MC.col(q.color(tc, (i / q.s) * T)) : c0; g.p.push(0, 0, 0); g.n.push(0, 1, 0); g.c.push(c[0], c[1], c[2], c[3] || 0); if (j < n - 1 && i < q.s) { const a = v + j * (q.s + 1) + i, b = a + q.s + 1; idx.push(a, a + 1, b + 1, a, b + 1, b); } } } v += n * (q.s + 1); }
     g.i = new Uint16Array(idx); const mesh = R.mesh(g, null, null, true); mesh.ctr = [0, 0.6, 0]; mesh.ext = [1.2, 1.2, 1.2]; mesh.rad = 2; const P = new Float32Array(v * 3), N = new Float32Array(v * 3), Q = [], W = [];
     // f(t): the middle line, r(t): how thick; side: a direction to start counting from (keeps it from twisting)
     function set(k, f, r, side = [1, 0, 0]) {
@@ -51,9 +52,11 @@
       let x = side, o = at * 3; for (let j = 0; j < n; j++) { const p = Q[max(0, j - 1)], q = Q[min(n - 1, j + 1)]; let d = V.sub(q, p); const l = V.len(d) || 1e-6; d = V.mul(d, 1 / l); x = V.sub(x, V.mul(d, V.dot(x, d))); if (V.len(x) < 1e-3) x = V.cross(d, [0.2, 0.3, 1]); x = V.norm(x); const y = V.cross(d, x), sl = clamp((W[min(n - 1, j + 1)] - W[max(0, j - 1)]) / l, -4, 4), z = 1 / sqrt(1 + sl * sl), c = Q[j], w = W[j];
         for (let i = 0; i <= s; i++, o += 3) { const e = (i / s) * T, ce = cos(e), se = sin(e); for (let h = 0; h < 3; h++) { const q0 = x[h] * ce + y[h] * se; P[o + h] = c[h] + q0 * w; N[o + h] = (q0 - d[h] * sl) * z; } } }
     }
+    // its first part, up to t1, melts into another skin (see weld)
+    const join = (k, K0, other, t1 = 0.6) => { const { at, s, in: m } = T0[k], to = 4 + Math.ceil(t1 * (m - 1)); for (let o = at * 3, e = (at + (to + 1) * (s + 1)) * 3; o < e; o += 3) meld(P, N, o, K0, other([P[o], P[o + 1], P[o + 2]])); };
     const hide = (k) => { const { at, n, s } = T0[k]; P.fill(0, at * 3, (at + n * (s + 1)) * 3); };
     const upload = () => { const gl = R.gl; if (!gl) return; [P, N].forEach((q, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bufs[i]); gl.bufferData(gl.ARRAY_BUFFER, q, gl.DYNAMIC_DRAW); }); };
-    return { mesh, set, hide, upload };
+    return { mesh, set, join, hide, upload };
   }
   // two bones from a to (about) w, of lengths l1 and l2, the joint towards hint. -> { e: elbow or knee, w: where the end really is }
   function bones(a, w, l1, l2, hint) { let v = V.sub(w, a), l = V.len(v) || 1e-4; const top = (l1 + l2) * 0.985, low = abs(l1 - l2) + 0.03; if (l > top) { v = V.mul(v, top / l); l = top; } else if (l < low) { v = V.mul(v, low / l); l = low; } const u = V.mul(v, 1 / l), k = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = sqrt(max(0, l1 * l1 - k * k)); let b = V.sub(hint, V.mul(u, V.dot(hint, u))); b = V.len(b) < 1e-3 ? [1, 0, 0] : V.norm(b); return { e: V.add(V.add(a, V.mul(u, k)), V.mul(b, h)), w: V.add(a, v) }; }
@@ -143,6 +146,8 @@
     const o = V.sub(F.p, V.mul(F.x, sd * EYE.x * sx)); return { g, m: new Float32Array([...V.mul(F.x, sx), 0, ...V.mul(F.y, sy), 0, ...F.z, 0, ...o, 1]), plane: new Float32Array([...F.x, 0, ...F.y, 0, ...F.z, 0, ...F.p, 1]) }; }
   // the point p of the skin, moved so that it lies just behind such an eye
   const socket = (F, w, h, p, deep = 0.0035) => { const d = V.sub(p, F.p), z = V.dot(d, F.z); if (z < -0.06 || z > 0.09) return p; const a = V.dot(d, F.x) / w, b = V.dot(d, F.y) / h, q = hypot(a, b), k = smooth((2.05 - q) / 0.95); return k <= 0 ? p : V.add(p, V.mul(F.z, (dome(a, b) - deep - z) * k)); };
+  // where the iris goes: a outwards, b up, 1 = the edge of the white (0.5 is far). -> the x and y the shader wants (uIris, gfx.js), its own way of placing an iris turned round
+  const iris = (sd, a, b) => { const X = max(-0.0362, a * EYE.r[0]), Y = b * EYE.r[1] + 0.0095; return [(sd * (sqrt(0.0225 ** 2 + 0.034 * (0.0218 + X)) - 0.0225)) / 0.017, Y / (Y < 0 ? 0.02 : 0.024)]; };
   // ---------- hair and fluff: one mass that grows out of the head and runs out into tips, not single tufts ----------
   // tips: [[root, middle, tip, thick], ..]; they melt into each other and into `head`. flat: how thin they are across. Creases between them are darker
   function clump(head, tips, { cell = 0.0055, sink = 0.004, k = 0.02, join = 0.03, flat = 0.55, color = '#a69f96', dark = 0.74, mat = 'MATTE', end = 0.0032, sharp = 1.9, even: rounds = 7 } = {}) {
@@ -167,10 +172,30 @@
   // A coat that hangs straight down from the origin (its length = L, y = 0 .. -L), laid along a bent line every frame: arms, legs, a tail with spots on them. set(f(t), sd, face): face = where its +X looks at the start; sd = -1: mirrored
   function limb(R, coat, L, NF = 16) {
     const { p, n, c, uv } = coat.g, m = p.length / 3, A = Float32Array.from(p), B = Float32Array.from(n), P = new Float32Array(m * 3), N = new Float32Array(m * 3), mesh = R.mesh({ p, n, c }, uv); mesh.ctr = [0, 0.6, 0]; mesh.ext = [1.2, 1.2, 1.2]; mesh.rad = 2; const F = new Float32Array(12 * (NF + 1));
-    const set = (at, sd, face) => { let x = V.mul(face, sd); for (let i = 0; i <= NF; i++) { const t = i / NF, q = at(t), y = V.norm(V.sub(at(max(0, t - 0.03)), at(min(1, t + 0.03)))); x = V.sub(x, V.mul(y, V.dot(x, y))); x = V.norm(V.len(x) < 1e-3 ? V.cross(y, [0, 0, 1]) : x); const z = V.cross(x, y); F.set([...x, ...y, ...z, ...q], i * 12); }
+    const set = (at, sd, face, after) => { let x = V.mul(face, sd); for (let i = 0; i <= NF; i++) { const t = i / NF, q = at(t), y = V.norm(V.sub(at(max(0, t - 0.03)), at(min(1, t + 0.03)))); x = V.sub(x, V.mul(y, V.dot(x, y))); x = V.norm(V.len(x) < 1e-3 ? V.cross(y, [0, 0, 1]) : x); const z = V.cross(x, y); F.set([...x, ...y, ...z, ...q], i * 12); }
       for (let i = 0, o = 0; i < m; i++, o += 3) { const t0 = -A[o + 1] / L, t = clamp(t0, 0, 0.9999) * NF, j = Math.floor(t), k = t - j, a = j * 12, b = a + 12, X = A[o] * sd, Z = A[o + 2], over = t0 < 0 ? -t0 * L : t0 > 1 ? (1 - t0) * L : 0, u = B[o] * sd, v = B[o + 1], w = B[o + 2]; for (let e = 0; e < 3; e++) { const x0 = F[a + e] * (1 - k) + F[b + e] * k, y0 = F[a + 3 + e] * (1 - k) + F[b + 3 + e] * k, z0 = F[a + 6 + e] * (1 - k) + F[b + 6 + e] * k; P[o + e] = F[a + 9 + e] * (1 - k) + F[b + 9 + e] * k + x0 * X + y0 * over + z0 * Z; N[o + e] = x0 * u + y0 * v + z0 * w; } }
-      const gl = R.gl; if (!gl) return; [P, N].forEach((d, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bufs[i]); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); }); };
+      if (after) after(P, N); const gl = R.gl; if (!gl) return; [P, N].forEach((d, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bufs[i]); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); }); };
     return { mesh, set };
   }
-  MC.npcKit = { limb, at, even, as, shade, curve, table, surf, clay, cord, lock, brick, soft, bones, bent, turnTo, local, eye, dome, socket, clump, EYE, bendy, back, coat, waves, smin, stick, tube, egg, whole, nets, clear };
+  // ---------- a limb that grows out of a body without a seam ----------
+  // Two skins that go through each other show a crease and the round end of the limb. Here both swell a little towards each other where they meet and share one light, as if they were melted together (the same sum as smin).
+  // weld(g, pick): the points of a shape (as they lie at rest) that take part (or how much they do, 0 to 1). Then every frame, after the shape has been bent: weld(P, N, k, other), with other(p) => [how far p is from the other skin, which way is out of it]. k: how wide the joint is
+  // other may also say how much this point takes part: [d, g, how much]
+  function meld(P, N, o, k, [d, g, more = 1], w = 1) {
+    w *= more; if (d >= k || d <= -0.022 || w <= 0) return false; const h = lerp(1, clamp(0.5 + (0.5 * d) / k, 0, 1), w), s = w * (d > 0 ? ((k - d) * (k - d)) / (4 * k) : /* a little way on under the other skin it still runs along the joint, just below it, or there is a notch where the two cross */ (((k + d) * (k + d)) / (4 * k) - d - 0.0014 * min(1, -d / 0.004)) * smooth((d + 0.022) / 0.015));
+    const x = N[o] * h + g[0] * (1 - h), y = N[o + 1] * h + g[1] * (1 - h), z = N[o + 2] * h + g[2] * (1 - h), l = max(0.35, hypot(x, y, z)), m = s / (l * l); P[o] += x * m; P[o + 1] += y * m; P[o + 2] += z * m; N[o] = x / l; N[o + 1] = y / l; N[o + 2] = z / l; return true;
+  }
+  // a skin that keeps its shape but takes part in welds: set(after) starts from the shape at rest; g: its net
+  function skin(R, coat) { const { p, n, c, uv } = coat.g, A = Float32Array.from(p), B = Float32Array.from(n), P = Float32Array.from(p), N = Float32Array.from(n), mesh = R.mesh({ p, n, c }, uv), set = (after) => { P.set(A); N.set(B); after(P, N); const gl = R.gl; if (!gl) return; [P, N].forEach((d, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, mesh.bufs[i]); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); }); }; return { mesh, set, g: coat.g }; }
+  // the end of a limb runs into hand or foot in the direction these have, so that wrist and ankle show no edge. f: its line, w: wrist, d: that direction, s: where it begins to turn
+  const into = (f, w, d, s = 0.72) => { const a = f(s), m = V.mul(V.sub(a, f(s - 0.04)), (1 - s) / 0.04), l = V.len(V.sub(w, a)), e = V.mul(d, l * 1.1); return (t) => { if (t <= s) return f(t); const u = (t - s) / (1 - s), v = 1 - u; return [0, 1, 2].map((i) => a[i] * v * v * (1 + 2 * u) + m[i] * u * v * v + w[i] * u * u * (3 - 2 * u) - e[i] * u * u * v); }; };
+  function weld(g, pick) {
+    const seen = new Map(), L = []; for (let i = 0; i < g.p.length; i += 3) { const p = [g.p[i], g.p[i + 1], g.p[i + 2]]; const w = +pick(p); if (!(w > 0)) continue; const id = p.join(); let q = seen.get(id); if (!q) { seen.set(id, (q = [])); q.w = w; L.push(q); } q.push(i); }
+    return (P, N, k, other) => { for (const q of L) { const o = q[0]; if (meld(P, N, o, k, other([P[o], P[o + 1], P[o + 2]]), q.w)) for (let j = 1; j < q.length; j++) for (let e = 0, i = q[j]; e < 3; e++) { P[i + e] = P[o + e]; N[i + e] = N[o + e]; } } };
+  }
+  // the other skin is a limb: at = its middle line, rad = how thick, from its root to t1. Balls that just touch its skin from inside, so that its round end counts too
+  const pipe = (at, rad, t1 = 0.7, n = 16, t0 = 0.05) => { let len = 0, o = at(0); for (let i = 1; i <= 12; i++) { const q = at(i / 12); len += V.len(V.sub(q, o)); o = q; } const E = []; for (let i = 0; i <= 48; i++) E.push([(i / 48) * len, rad(i / 48)]); const L = []; for (let i = 0; i <= n; i++) { const t = t0 + (i / n) * (t1 - t0); let q = 9; for (const [y, x] of E) q = min(q, hypot(y - t * len, x)); L.push([at(t), q]); } let C = [0, 0, 0], big = 0; for (const [a] of L) C = V.add(C, V.mul(a, 1 / L.length)); for (const [a, q] of L) big = max(big, V.len(V.sub(a, C)) + q); big = (big + 0.08) ** 2; /* most points are far away */ return (p) => { if ((p[0] - C[0]) ** 2 + (p[1] - C[1]) ** 2 + (p[2] - C[2]) ** 2 > big) return [9, C]; let best = 9, G = C; for (let i = 0; i < n; i++) { const [a, ra] = L[i], [b, rb] = L[i + 1], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = p[0] - a[0], vy = p[1] - a[1], vz = p[2] - a[2], t = clamp((ux * vx + uy * vy + uz * vz) / (ux * ux + uy * uy + uz * uz || 1), 0, 1), x = vx - ux * t, y = vy - uy * t, z = vz - uz * t, l = hypot(x, y, z) || 1e-6, d = l - lerp(ra, rb, t); if (d < best) { best = d; G = [x / l, y / l, z / l]; } } return [best, G]; }; };
+  // the other skin is a clay: f(p) = how far p is from it
+  const skinOf = (f, far = 0.076) => (p) => { const d = f(p); if (d > far || d < -0.0221) return [d, [0, 1, 0]]; const e = 2e-3, g = [f([p[0] + e, p[1], p[2]]) - d, f([p[0], p[1] + e, p[2]]) - d, f([p[0], p[1], p[2] + e]) - d], l = hypot(g[0], g[1], g[2]) || 1; return [(d * e) / l, [g[0] / l, g[1] / l, g[2] / l]]; };
+  MC.npcKit = { weld, skin, into, pipe, skinOf, limb, at, even, as, shade, curve, table, surf, clay, cord, lock, brick, soft, bones, bent, turnTo, local, eye, iris, dome, socket, clump, EYE, bendy, back, coat, waves, smin, stick, tube, egg, whole, nets, clear };
 })();
