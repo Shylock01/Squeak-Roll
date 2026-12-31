@@ -11,6 +11,7 @@
   // ---------- the store ----------
   // Every shape of every character is worked out once and then lies in here, under `<id>|<name>`. A character's own file gets at it with `once = MC.once('<id>')`.
   // So a background thread can work them out first (js/forge.js, in the Character Creator), and what nobody needs any more can be thrown away: MC.unstock('<id>')
+  MC.lips = MC.lips || ((key, T, other) => other); // js/voices.js: how far a mouth is open
   MC.stock = new Map(); MC.once = (id) => (k, make) => { k = `${id}|${k}`; if (!MC.stock.has(k)) MC.stock.set(k, make()); return MC.stock.get(k); }; MC.unstock = (id) => { for (const k of MC.stock.keys()) if (k.startsWith(id + '|')) MC.stock.delete(k); };
 
   // ---------- one shape, many colours ----------
@@ -80,6 +81,7 @@
     look: { s: 3.2, name: 'Look', go: (p, T, k, d) => { const q = sin(T * 1.95); p.hy += d * 0.7 * q * k; p.ex -= d * 0.8 * sin(T * 1.95 + 0.6) * k; p.ty += d * 0.14 * q * k; p.hp -= 0.05 * k; } },
     nod: { s: 2.2, name: 'Nod', go: (p, T, k) => { p.hp += 0.16 * max(0, sin(T * 7)) * k; for (const d of [1, -1]) set(p, d, 0.16, 0.3, -0.29, k); if (k > 0.8 && T > 0.9) p.glad = 1; } },
     giggle: { s: 2.4, name: 'Giggle', go: (p, T, k, d) => { const w = sin(T * 17); p.cover = k; p.sy += 0.012 * w * k; p.hp += (0.14 + 0.02 * w) * k; p.hr += d * 0.1 * k; p.by += 0.004 * w * k; if (k > 0.5) p.glad = 1; } },
+    talk: { s: 4.4, name: 'Talk', say: (T) => max(0, 0.42 + 0.36 * sin(T * 14.3) + 0.22 * sin(T * 8.9 + 1)) * (sin(T * 2.3 + 0.5) > -0.6 ? 1 : 0), go: (p, T, k, d, key) => { const w = sin(T * 2.7), v = sin(T * 3.9 + 1), m = MC.lips(key, T, MOVES.talk.say(T)); p.mouth = m * k; set(p, d, 0.3 + 0.02 * v, 0.41 + 0.06 * w + 0.03 * m, -0.2, k); set(p, -d, 0.27, 0.33 - 0.04 * w, -0.2, k * smooth((T - 1.2) / 0.5)); p.hr += d * 0.07 * w * k; p.hp += (0.05 * sin(T * 5.1) - 0.05 * m) * k; p.tr -= d * 0.04 * w * k; p.sy += 0.012 * m * k; } },
     dance: { s: 5.2, name: 'Dance', go: (p, T, k) => dance(p, T * 1.05, k) },
   };
   // q: beats
@@ -132,12 +134,12 @@
       let tip = 0, off = 0; if (now.near !== undefined && !now.still) { if (now.near < 9 && now.see) { s.left = 0; if ((s.sawT = (s.sawT || 0) + dt) > SLOW) s.meet = true; } else { s.sawT = 0; if (now.near > 12 && (s.left = (s.left || 0) + dt) > 1.6) s.meet = false; }
         let want = s.meet ? W.yaw : 0; if (s.meet && now.see) { const q = into(spot, now.see); want = atan2(q[0] - W.x, -(q[2] - W.z)); } off = near0(want - W.yaw); tip = waddle((now.dance || 0) > 0.02 ? W.yaw : want, dt); }
       const at = W.yaw || W.x || W.z || tip ? M.mul(spot, M.t(W.x, 0, W.z), M.ry(-W.yaw), M.t(W.px || 0, 0, 0), M.rz(tip), M.t(-(W.px || 0), 0, 0)) : spot;
-      const tt = t + s.n, a = drift(tt, 1), b = drift(tt * 0.8, 2), br = sin(tt * 2.3); Object.assign(p, { bx: 0.028 * a, by: HIP, tp: 0.03, tr: 0.055 * a, ty: 0.07 * b, sy: 1 + 0.013 * br, hr: -0.055 * a - 0.04 * b, hp: 0.03 * drift(tt, 5), hy: 0, up: 0, glad: 0, cover: 0, ex: 0, ey: 0 });
+      const tt = t + s.n, a = drift(tt, 1), b = drift(tt * 0.8, 2), br = sin(tt * 2.3); Object.assign(p, { bx: 0.028 * a, by: HIP, tp: 0.03, tr: 0.055 * a, ty: 0.07 * b, sy: 1 + 0.013 * br, hr: -0.055 * a - 0.04 * b, hp: 0.03 * drift(tt, 5), hy: 0, up: 0, glad: 0, cover: 0, mouth: 0, ex: 0, ey: 0 });
       for (const d of [1, -1]) { const h = d > 0 ? p.r : p.l; h[0] = 0.33; h[1] = 0.205 + 0.006 * br; h[2] = 0.0 + 0.028 * drift(tt, 3 + d); }
       // every few seconds something small, never the same twice running
       const dn = now.dance || 0; if (!s.go && !now.still && !W.going && dn < 0.02 && (s.wait -= dt) <= 0) { const L = who.idle.filter((n) => n !== s.last); act(L[Math.floor(Math.random() * L.length)]); }
       if (now.still) { s.a = s.c = 0; s.b = 1; } if (now.near !== undefined) { if (now.near < 7 && s.met <= 0 && dn < 0.02 && !s.go && !W.going && abs(off) < 0.6) { act('wave'); s.met = 14; } s.met -= dt; } // hello, Rolliko!
-      if (s.go) { s.T += dt; s.fade = W.going ? (s.fade || 0) + dt / 0.22 : 0; s.k = smooth(s.T / 0.35) * smooth((s.go.s - s.T) / 0.4) * (1 - min(1, s.fade)); s.go.go(p, s.T, s.k, s.d); if (s.T >= s.go.s || s.fade >= 1) { s.go = null; s.wait = 2 + Math.random() * 5; } } if (dn > 0.01) dance(p, now.beat || 0, dn);
+      if (s.go) { s.T += dt; if (s.go.say && MC.say) MC.say(who.id, s.T, s.go, now, 0, s); s.fade = W.going ? (s.fade || 0) + dt / 0.22 : 0; s.k = smooth(s.T / 0.35) * smooth((s.go.s - s.T) / 0.4) * (1 - min(1, s.fade)); s.go.go(p, s.T, s.k, s.d, s); if (s.T >= s.go.s || s.fade >= 1) { s.go = null; s.wait = 2 + Math.random() * 5; } } if (dn > 0.01) dance(p, now.beat || 0, dn);
       if (tip) { const k = abs(tip) / 0.17; p.hr += tip * 0.55; p.tr -= tip * 0.25; p.sy += 0.03 * k; for (const d of [1, -1]) set(p, d, 0.37, 0.3 + 0.35 * d * tip, 0, 0.8 * k); } // his head stays more upright, his arms paddle along
       // where he looks: at the one who is near him, or about
       s.b -= dt; if (s.b <= 0) { s.b = 0.9 + Math.random() * 2.8; s.a = Math.random() < 0.4 ? 0 : (Math.random() - 0.5) * 1.3; s.c = Math.random() < 0.5 ? 0 : -0.1 + 0.2 * Math.random(); }
@@ -148,6 +150,7 @@
       const wide = 1 / sqrt(max(0.4, p.sy)), MR = p.up ? M.mul(at, M.t(0, p.up, 0)) : at, sq = min(1, p.sy), TM = M.mul(MR, M.t(p.bx, p.by * sq, 0), M.rx(-p.tp), M.rz(-p.tr), M.ry(p.ty), M.s(wide, p.sy, wide)), TI = M.mul(MR, M.t(p.bx, p.by * sq, 0), M.rx(-p.tp), M.rz(-p.tr), M.ry(p.ty));
       const HM = M.mul(TI, M.t(0, 0.487 * p.sy, 0), M.ry(-p.ty), M.rz(p.tr), M.rx(p.tp), M.ry(p.hy), M.rz(-p.hr), M.rx(-p.hp));
       if (far) r.draw(A.whole, TM, O.fur); else { r.draw(A.body, TM, O.fur); r.draw(A.legs, sq < 1 ? M.mul(MR, M.s(1, sq, 1)) : MR, O.fur); } r.draw(far ? A.headLo : A.head, HM, near ? O.headF : O.head);
+      if (p.mouth > 0.05 && !far) { const i = clamp(Math.round((p.mouth / 0.9) * 8), 1, 8), n = 'mouth' + i; if (!A[n]) A[n] = up(MC.once('mice')(n, () => K.mouth((i / 8) * 0.9))); r.draw(A[n], HM, O.ink); }
       if (A.ear) for (const sd of [1, -1]) r.draw(A.ear, M.mul(HM, earAt(sd, sd > 0 ? twitch : 0, -0.25 * p.up)), fu);
       const E = O.eyes; E.iris[0] = s.gx; E.iris[1] = s.gy; E.iris[3] = lerp(-1, 0.98, smooth(lid)); E.lid[2] = p.glad > 0.5 ? 1 : 0; r.draw(A.eyes, M.mul(HM, M.t(0, K.EYE_Y, 0)), E); if (A.lash && !far) { const k = E.iris[3], joy = E.lid[2] > 0.5; r.draw(A.lash, M.mul(HM, M.t(0, K.EYE_Y - (joy ? 0.014 : 0), 0), M.s(1, joy ? 0.6 : abs(k) < 0.08 ? (k < 0 ? -0.08 : 0.08) : k, 1)), O.ink); }
       for (const sd of [1, -1]) { const h = sd > 0 ? p.r : p.l, [m1, m2] = arm(TI, sd, h, smooth((h[1] - 0.3) / 0.22), HM, p.cover); r.draw(A.upper, m1, O.skin); r.draw(A.fore, m2, fu); }

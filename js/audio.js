@@ -16,7 +16,7 @@
       const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 6; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.14;
       const trim = ctx.createGain(); trim.gain.value = 1; // the compressor adds make-up gain: keep clear of full scale
       sfx = ctx.createGain(); sfx.gain.value = 0.85; tunes = ctx.createGain(); tunes.gain.value = LOUD;
-      sfx.connect(lim); tunes.connect(lim); lim.connect(trim); trim.connect(master); master.connect(ctx.destination);
+      sfx.connect(lim); tunes.connect(lim); lim.connect(trim); trim.connect(master); master.connect(ctx.destination); if (MC.voice) MC.voice.use(ctx, sfx); /* the cast talks: js/voices.js */
       const n = ctx.sampleRate * 2; noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     }
 
