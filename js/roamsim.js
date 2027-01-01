@@ -322,7 +322,7 @@
     // ---------- phases ----------
     function ride(dt) {
       const inp = sim.input, hold = !!inp.hold, back = hold ? clamp(finite(inp.back || 0), 0, 1) : 0, up = !!inp.up && hold && !back, lean = clamp(finite(inp.lean), -1.25, 1.25), canJump = !st.air || (!jumped && st.airT < T.coyote);
-      leap.step(st, dt, up && canJump);
+      leap.step(st, dt, up && canJump, hold, back);
       if (st.charging && !hold && canJump && st.charge > T.chargeMin) jump();
       else if (up && canJump) { st.charging = true; if (!st.air) st.charge = Math.min(1, st.charge + dt / T.chargeTime); }
       else { st.charging = false; st.charge = Math.max(0, st.charge - T.chargeDrain * dt); }
@@ -347,7 +347,7 @@
           if (Math.abs(v) < T.stopSpeed && Math.abs(down) < T.dragA) v = 0;
           else { const w = v + (down - Math.sign(v) * drag) * dt; v = w * v < 0 && Math.abs(down) < T.dragA ? 0 : w; }
         }
-        const a = Math.abs(v); if (a > Q.over) { const e = a - Q.over; v -= Math.sign(v) * (Q.overA * e + Q.overB * e * e + (a > Q.fast ? 4 * (a - Q.fast) : 0)) * dt; }
+        const a = Math.abs(v); if (a > Q.over + leap.boost) { const e = a - Q.over - leap.boost; v -= Math.sign(v) * (Q.overA * e + Q.overB * e * e + (a > Q.fast ? 4 * (a - Q.fast) : 0)) * dt; }
         const bend = Math.abs(st.lean) / T.leanMax; if (v > 3) v -= T.leanDrag * bend * bend * dt;
         st.speed = clamp(v, -Q.top, Q.top);
         // sideways: a slow slip down the slope, and the nose swings towards the way down

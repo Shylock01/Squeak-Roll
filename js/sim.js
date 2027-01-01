@@ -38,8 +38,8 @@
     jumpMin: 4.2, jumpMax: 11, // take-off speed upwards, m/s
     jumpForward: 1.8,    // a jump always moves forward at least this fast
     // a jump also pushes him forward: he leaves with the speed he came with plus `push` x the meter. Held longer than `fullFor` past full, the swing is lost (only `late` x the meter).
-    // Short hops one straight after another (the next begins within hopIn of landing) add `hop` each. boostMax above vmax at most, and on the ground it fades by boostFade m/s each second
-    push: 1.2, late: 1.5, fullFor: 0.22, hop: 0.75, hopIn: 0.3, hopMax: 0.45, boostMax: 2.5, boostFade: 1.1,
+    // Short hops one straight after another (the next begins within hopIn of landing) add `hop` each. boostMax above vmax at most. Held in the middle the stick keeps that speed; let go it fades by boostFade m/s each second, pulled back it goes at once
+    push: 1.2, late: 1.5, fullFor: 0.22, hop: 1.1, hopIn: 0.4, hopMax: 0.45, boostMax: 4, boostFade: 1.1,
     airCreep: 3,         // holding in the air can creep up to this speed
     coyote: 0.1,         // s after leaving an edge in which a release still jumps
     // bumped by an obstacle
@@ -59,10 +59,10 @@
   // the forward push of a jump, for the races and for Free Roam alike. boost: how much above his top speed he may roll just now
   MC.leap = () => {
     let run = 0, full = 0, was = false, hops = false;
-    const L = { boost: 0, step(st, dt, holding) {
+    const L = { boost: 0, step(st, dt, holding, hold, back) {
       if (holding && !was) { run = st.speed; full = 0; hops = !st.air && st.landT < T.hopIn && st.airT === 0 && L.flew; } // the speed he came with, and whether this follows straight on a landing
       if (holding && st.charge >= 1) full += dt;
-      was = holding; if (st.air) L.flew = true; else { L.boost = Math.max(0, L.boost - T.boostFade * dt); if (st.landT > T.hopIn && !holding) L.flew = false; } if (st.speed < 4 && !st.air) L.boost = 0;
+      was = holding; if (st.air) L.flew = true; else { L.boost = Math.max(0, L.boost - (back ? 12 : hold ? 0 : T.boostFade) * dt); if (!holding && !st.charging) L.boost = Math.min(L.boost, Math.max(0, st.speed - T.vmax + 1)); /* something slowed him down: it is gone */ if (st.landT > T.hopIn && !holding) L.flew = false; } if (st.speed < 4 && !st.air) L.boost = 0;
     }, go(st, power) { // the speed he leaves with
       const v = st.speed, top = T.vmax + T.boostMax; if (v <= 0 || v >= top) return v;
       let u = v + T.late * power * clamp(v / 6, 0.25, 1);
@@ -272,7 +272,7 @@
       const canJump = !st.air || (!jumped && st.airT < T.coyote);
 
       // charge and jump
-      leap.step(st, dt, up && canJump);
+      leap.step(st, dt, up && canJump, hold, back);
       if (st.charging && !hold && canJump && st.charge > T.chargeMin) jump();
       else if (up && canJump) { st.charging = true; if (!st.air) st.charge = Math.min(1, st.charge + dt / T.chargeTime); }
       else { st.charging = false; st.charge = Math.max(0, st.charge - T.chargeDrain * dt); }
