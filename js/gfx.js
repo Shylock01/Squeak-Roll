@@ -189,7 +189,7 @@
   #else
   const vec4 uFur=vec4(0.);
   #endif
-  uniform mat4 uVP,uM,uS; uniform mat3 uN; uniform int uDef;
+  uniform mat4 uVP,uM,uS; uniform mat3 uN; uniform int uDef; uniform vec3 uLift;
   out vec3 vP,vN,vL,vM; out vec4 vC,vS; out vec2 vU; flat out int vI; invariant gl_Position; // fur is drawn twice and has to land on exactly the same depth
   #if @W@
   // many of one shape in one go (crowd): where each one stands and its size; how it is turned, and its flash; its colour and how solid it is
@@ -204,7 +204,7 @@
   #else
     vec3 pos=aP;
   #endif
-    vec4 w=uM*vec4(pos,1.); vN=uN*aN; vec3 n=normalize(vN+1e-6); w.xyz+=(n-vec3(0.,.35*uFur.x,0.))*uFur.y*uFur.x; vP=w.xyz; vL=aP; vM=aN; vU=aU; vS=uS*vec4(w.xyz+n*.05,1.); gl_Position=uVP*w; }
+    vec4 w=uM*vec4(pos,1.); vN=uN*aN; vec3 n=normalize(vN+1e-6); w.xyz+=(n-vec3(0.,.35*uFur.x,0.))*uFur.y*uFur.x; vP=w.xyz; vL=aP; vM=aN; vU=aU; vS=uS*vec4(w.xyz+n*.05+uLift,1.); gl_Position=uVP*w; }
   #endif`;
   const FS = `#version 300 es
   #define QL @Q@
@@ -666,7 +666,7 @@
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.shFbo); gl.viewport(0, 0, this.SH, this.SH); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.7, 2.5);
         gl.useProgram(this.depth.p); gl.uniformMatrix4fv(this.depth.u.uVP, false, S);
         const pS = this.planes(S); for (const q of this.queue) { if (q[0].crowd) { if (q[2].cast === false || !this.muster(q[0], pS, f, true)) continue; gl.useProgram(this.depthC.p); gl.uniformMatrix4fv(this.depthC.u.uVP, false, S); this.go(q[0], 0, this.hit[0]); gl.useProgram(this.depth.p); continue; }
-          if (q[2].cast === false || (S2 && q[0].still) || (q[2].alpha ?? 1) < 0.6 || !this.look(q[0], q[1], pS, f, this.SH / ext, true)) continue; gl.uniformMatrix4fv(this.depth.u.uM, false, q[1]); this.go(q[0], this.hit[0], this.hit[1]); }
+          if (q[2].cast === false || (S2 && q[0].still) || (q[2].alpha ?? 1) < 0.6 || !this.look(q[0], q[1], pS, f, this.SH / ext, true)) continue; gl.uniformMatrix4fv(this.depth.u.uM, false, q[2].lift ? M.mul(M.t(...V.mul(sun, q[2].lift)), q[1]) : q[1]); this.go(q[0], this.hit[0], this.hit[1]); }
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, T ? T.ms || T.flat : null); gl.viewport(0, 0, W, Hh); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -683,7 +683,7 @@
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, S2 ? this.stTex : this.shTex); gl.uniform1i(u.uStill, 3); gl.uniform1f(u.uSt, S2 ? 1 : 0); gl.uniformMatrix4fv(u.uS2, false, S2 || ID); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.mats); gl.uniform1i(u.uMT, 2); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(u.uTex, 1); if (u.uSk) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.white); gl.uniform1i(u.uRelief, 4); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.shTex); gl.uniform1i(u.uShadow, 0); }; let P = null; const use = (c) => { const q = this.main[c]; if (P !== q) { if (q.frame !== this.frame) { q.frame = this.frame; common(q); } else gl.useProgram(q.p); P = q; } return q.u; }; this.frame = (this.frame || 0) + 1;
       const c3 = (loc, c) => { c = col(c); gl.uniform3f(loc, c[0], c[1], c[2]); };
       const put = (q, fur, how = 1) => {
-        const [mesh, m, o] = q, sl = fur || o.shell, skin = mesh.coat || (mesh.skin ? this.skin(mesh.skin) : null), u = use(mesh.crowd ? 2 : sl || mesh.tex || o.iris || o.armour || skin ? how : 0); if (mesh.crowd) { const k = mesh.relief; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, k ? k.tex : this.white); gl.uniform1i(u.uRelief, 4); gl.uniform4fv(u.uRl, k ? k.k : [0, 0, 0, 0]); } gl.uniformMatrix4fv(u.uM, false, m); gl.uniformMatrix3fv(u.uN, false, M.normal(m)); gl.uniform4f(u.uMat, o.gloss ?? 0.12, o.shine ?? 40, o.rim ?? 0.25, o.noShadow ? 1 : 0); gl.uniform1f(u.uAlpha, (o.alpha ?? 1) * q[3]); gl.uniform1i(u.uDef, o.mat || 0); gl.uniform1f(u.uMetal, o.metal || 0); gl.uniform1f(u.uAdd, o.add ? 1 : 0); if (o.blush || u.rosy) { gl.uniform4fv(u.uBlush, o.blush || [0, 0, 0, 0]); u.rosy = !!o.blush; } if (o.iris) { gl.uniform4fv(u.uIris, o.iris); gl.uniform4fv(u.uLid, o.lid); }
+        const [mesh, m, o] = q, sl = fur || o.shell, skin = mesh.coat || (mesh.skin ? this.skin(mesh.skin) : null), u = use(mesh.crowd ? 2 : sl || mesh.tex || o.iris || o.armour || skin ? how : 0); if (mesh.crowd) { const k = mesh.relief; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, k ? k.tex : this.white); gl.uniform1i(u.uRelief, 4); gl.uniform4fv(u.uRl, k ? k.k : [0, 0, 0, 0]); } if (o.lift || u.lifted) { gl.uniform3fv(u.uLift, o.lift ? V.mul(sun, o.lift) : [0, 0, 0]); u.lifted = !!o.lift; } /* lift: something worn (a hat) is moved this far towards the sun in the shadow picture, and looks itself up from there, so that its shadow starts right at its edge */ gl.uniformMatrix4fv(u.uM, false, m); gl.uniformMatrix3fv(u.uN, false, M.normal(m)); gl.uniform4f(u.uMat, o.gloss ?? 0.12, o.shine ?? 40, o.rim ?? 0.25, o.noShadow ? 1 : 0); gl.uniform1f(u.uAlpha, (o.alpha ?? 1) * q[3]); gl.uniform1i(u.uDef, o.mat || 0); gl.uniform1f(u.uMetal, o.metal || 0); gl.uniform1f(u.uAdd, o.add ? 1 : 0); if (o.blush || u.rosy) { gl.uniform4fv(u.uBlush, o.blush || [0, 0, 0, 0]); u.rosy = !!o.blush; } if (o.iris) { gl.uniform4fv(u.uIris, o.iris); gl.uniform4fv(u.uLid, o.lid); }
         if (sl) gl.uniform4f(u.uFur, sl[0], sl[1], sl[2], 1); else gl.uniform4f(u.uFur, 0, 0, 0, 0);
         const f = o.flashColor ? col(o.flashColor) : [1, 1, 1]; gl.uniform4f(u.uFlash, f[0], f[1], f[2], o.flash || 0); gl.uniform1f(u.uHasTex, mesh.tex ? 1 : 0); if (mesh.tex) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mesh.tex); }
         if (skin || (o.armour && u.uSk) || u.skinned) { gl.uniform4fv(u.uSk, skin ? skin.k : [0, 0, 0, o.armour || 0]); u.skinned = !!skin || !!o.armour; if (skin) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, skin.tex); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, skin.rel); if (q[2].alpha < 1) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); this.go(mesh, q[4], q[5]); gl.cullFace(gl.BACK); gl.depthMask(true); gl.colorMask(false, false, false, false); this.go(mesh, q[4], q[5]); gl.colorMask(true, true, true, true); gl.depthMask(false); this.go(mesh, q[4], q[5]); gl.disable(gl.CULL_FACE); return; } } } // see-through: first its far side, then how near the near one is (so only its foremost skin shows, and it does not blur with what is far behind it), then the near one

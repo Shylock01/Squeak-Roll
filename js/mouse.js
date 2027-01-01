@@ -541,7 +541,7 @@
       const HL = M.mul(M.t(nk[0], nk[1] + p.hdy, nk[2] - p.hdz), M.ry(p.hy), M.rz(-p.hr), M.rx(-p.hp), M.s(1 / sqrt(hs), hs, 1 / sqrt(hs))), HM = M.mul(MR, HL);
       put(body('head'), HM, opt.head);
       for (const sd of [1, -1]) { const lag = p.ear + s.ear + (sd > 0 ? 1 : -1) * s.sway * 0.12, tw = s.twitch > 0 && sd > 0 ? sin(s.twitch * 40) * 0.12 : 0; put(body('ear'), M.mul(HM, M.t(sd * 0.19, 0.345, 0.045), M.rz(-sd * (0.2 + p.ears + tw + (acc.ears || 0) * 0.12)), M.rx(lag), M.ry(-sd * 0.4), M.s(sd * 1.05, 1.05, 1.05)), opt.fur); }
-      if (A.hat) { const m = M.mul(HM, M.t(...acc.pos), M.rx(-acc.tilt[1]), M.rz(-acc.tilt[0]), M.s(acc.size || 1)); put(A.hat, m, opt.hat); if (A.rank && acc.rank.on === 'hat') put(A.rank, m, opt.rank); if (A.spin) { whirl = (whirl + dt * (2.5 + s.sp * 2.4 + 14 * s.air)) % T; put(A.spin, M.mul(m, M.t(0, acc.spinY, 0), M.ry(whirl)), opt.hat); } }
+      if (A.hat) { opt.hat.lift = opt.rank.lift = 0.1; if (acc.rank?.on !== 'hat') opt.rank.lift = 0; const m = M.mul(HM, M.t(...acc.pos), M.rx(-acc.tilt[1]), M.rz(-acc.tilt[0]), M.s(acc.size || 1)); put(A.hat, m, opt.hat); if (A.rank && acc.rank.on === 'hat') put(A.rank, m, opt.rank); if (A.spin) { whirl = (whirl + dt * (2.5 + s.sp * 2.4 + 14 * s.air)) % T; put(A.spin, M.mul(m, M.t(0, acc.spinY, 0), M.ry(whirl)), opt.hat); } }
       // face
       const ef = (sd) => M.mul(HM, M.t(0, EYE_Y, 0), eyeAt(sd));
       { const dizzy = s.diz > 0.5, joy = !dizzy && !(s.sad > 0.15) && (s.joy > 0.5 || p.glad > 0.5), wide = !dizzy && p.wide > 0.5, sad = clamp(s.sad || 0, 0, 1), E = opt.eyes, close = smooth(1 - abs(s.blinkK)); // the lid comes down over the eye, lash line and all
