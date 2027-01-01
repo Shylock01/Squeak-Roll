@@ -132,6 +132,11 @@
   const afoot = () => /walk|climb|stun/.test(sim.st.phase) || !!(map && map.foot && (mode === 'race' || mode === 'count')); let look = null;
   // on foot the stick is an ordinary one: from the middle of the circle, any direction, further is faster
   const stick = () => { const k = press.r * 0.72; if (course?.drums || course?.party?.side) return [clamp((press.x - press.cx) / k, -1, 1), 0]; /* left and right only */ let x = (press.x - press.cx) / k, y = (press.cy - press.y) / k; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } return [x, y]; };
+  // the drop round the stick turns red as he leans towards toppling, and blinks twice just before he goes over
+  let red = 0, tipWas = 0; function balance(st, dt) {
+    const riding = mode === 'race' && st.phase === 'ride', a = Math.abs(sim.input.lean || 0), near = clamp((a - 0.35) / 0.45, 0, 1), want = st.phase === 'tip' ? 1 : riding ? Math.max(near * 0.55, st.tip > 0 ? 0.55 + 0.45 * clamp(st.tip / 0.3, 0, 1) : 0) : 0;
+    red += (want - red) * (1 - Math.exp(-(want > red ? 12 : 7) * dt)); const k = st.tip >= 0.3 && st.tip > tipWas && riding ? Math.floor(((st.tip - 0.3) / 0.7) * 4) : 1; if (dt > 0) tipWas = st.tip; ui.tipping(red < 0.02 ? 0 : red, k === 0 || k === 2);
+  }
   function knob() { if (!press) return ui.pad(null); if (press.foot) { const [x, y] = stick(); return ui.pad({ x: x * (press.r - 16), y: -y * (press.r - 16) }); } let x = press.x - press.x0, y = press.y - press.y0; /* the knob stays inside the drop: a circle that narrows towards its tip */ const k = clamp(-y / 66, 0, 1), cy = -66 * k, m = lerp(press.r - 14, 12, k), l = Math.hypot(x, y - cy); if (l > m) { x *= m / l; y = cy + ((y - cy) * m) / l; } ui.pad({ x, y, back: press.back > 0 }); }
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const lift = (e) => { if (poke && e.pointerId === poke.id) { const q = poke; poke = null; if (mode === 'menu' && !titled && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 14) tell(); } if (orbit && e.pointerId === orbit.id) orbit = null; if (look && e.pointerId === look.id) look = null; if (press && e.pointerId === press.id) { press = null; knob(); } };
@@ -522,7 +527,7 @@
     if (themed) place.draw(R, t, st); world.draw(R, t, st); crumbs(st); markers(st); if (roam?.gates) { MC.drawGates(R, roam.gates, t, (k) => hasKey(placeId, k)); }
     if (prize && mode === 'finish' && modeT > 0.5) { const k = Math.min(1, (modeT - 0.5) / 0.5); MC.drawKey(R, prize, st.x, st.y + (map.foot ? 2.7 : 4.1) + Math.sin(t * 3) * 0.12, st.z, t * 2.2, 0.95 * k * (1 + 0.4 * Math.sin(k * Math.PI))); }
     const blink = st.invuln > 0 ? (Math.sin(st.invuln * Math.PI * (st.invuln < 1.2 ? 9 : 6)) > 0 ? 0.8 : 0) : 0;
-    actor.draw(R, st, t, dt, { menu: false, speedMax: 12, flash: blink });
+    actor.draw(R, st, t, dt, { menu: false, speedMax: 12, flash: blink }); balance(st, dt);
     particles(dt); R.end();
     if (mode === 'race') {
       if (st.charging && st.phase === 'ride') { const h = actor.head(st), side = lerp(1.25, 1.25, 0), p = R.project(h[0] + Math.cos(st.h) * side, h[1] + 0.25, h[2] + Math.sin(st.h) * side); ui.meter({ x: clamp(p.x, 44, innerWidth - 44), y: p.y, charge: st.charge }); } else ui.meter(null);

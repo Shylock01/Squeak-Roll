@@ -254,7 +254,7 @@
     let countT = 0;
     const HINTS = { hold: 'Hold the circle to roll', steer: 'Drag left or right to lean', jump: 'Slide up, then let go to jump' };
     const hintEl = el('div', 'hint'); hintEl.setAttribute('role', 'status');
-    const knob = el('div', 'knob', svg('svg', { viewBox: '0 0 58 58' }, svg('path', { d: 'M29 41V18M18.5 27.500L29 17L39.500 27.500', fill: 'none', stroke: '#2a1746', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    let redWas = 0; const knob = el('div', 'knob', svg('svg', { viewBox: '0 0 58 58' }, svg('path', { d: 'M29 41V18M18.5 27.500L29 17L39.500 27.500', fill: 'none', stroke: '#2a1746', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))), chev = (r) => svg('path', { d: 'M-8 5L0-3L8 5', transform: `rotate(${r}) translate(0 -46)`, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     const padEl = el('div', 'pad', [svg('svg', { viewBox: '-66 -66 132 132', 'aria-hidden': 'true' }, [svg('path', { class: 'rim ride', d: 'M54 -32.500A62.800 62.800 0 1 1 -54 -32.500C-43 -52 -31 -66 -24 -86A25 25 0 0 1 24 -86C31 -66 43 -52 54 -32.500Z' }), svg('circle', { class: 'rim walk', r: 63 }), use('i-jump', { class: 'ride', x: -14, y: -94, width: 28, height: 28, style: 'color:#fff' }), svg('g', { class: 'walk' }, chev(0)), chev(90), svg('g', { class: 'down' }, chev(180)), chev(270)]), knob]); padEl.hidden = true;
     // two more buttons for Free Roam: jump (on foot) and the one that does whatever is at hand
     const quick = (cls, kids, name) => { const b = shield(el('button', 'btn round ' + cls, kids)); b.type = 'button'; b.addEventListener('pointerdown', (e) => { e.preventDefault(); call(name); }); b.addEventListener('keydown', (e) => { if (e.key === 'Enter') call(name); }); return b; };
@@ -393,6 +393,11 @@
       // the thumbstick: where it is on screen, and where its knob sits (px from the middle), or null when let go
       padBox() { const r = padEl.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; },
       asks(on) { if (goBtn.hidden !== on) return; goBtn.hidden = !on; padEl.classList.toggle('asks', on); handy.classList.toggle('asks', on); }, // a race that waits for him: a big Go! in place of the stick
+      // the drop round the stick: 0 as always .. 1 red, about to topple; `flash`: the light half of a blink
+      tipping(k, flash) {
+        const key = flash ? -1 : Math.round(k * 50); if (key === redWas) return; redWas = key; const r = padEl.querySelector('.rim.ride').style, m = (a, b) => Math.round(a + (b - a) * k);
+        r.transition = 'none'; if (flash) { r.fill = 'rgba(255, 247, 223, .75)'; r.stroke = '#fff'; } else if (!key) r.fill = r.stroke = r.transition = ''; else { r.fill = `rgba(${m(42, 255)}, ${m(23, 40)}, ${m(70, 48)}, ${(0.32 + 0.5 * k).toFixed(2)})`; r.stroke = `rgb(255, ${m(255, 96)}, ${m(255, 92)})`; }
+      },
       pad(k) { padEl.classList.toggle('on', !!k); padEl.classList.toggle('back', !!(k && k.back)); knob.style.transform = k ? `translate(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px)` : ''; },
       setFull(on) { fullBtn.firstChild.firstChild.setAttribute('href', on ? '#i-unfull' : '#i-full'); fullBtn.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); },
       tally(got, of, hop) { tallyN.textContent = String(got); tallyOf.textContent = `/ ${of}`; if (hop) { tally.classList.remove('hop'); void tally.offsetWidth; tally.classList.add('hop'); } },
