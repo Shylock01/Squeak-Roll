@@ -37,6 +37,9 @@
     chargeMin: 0.04, chargeDrain: 5,
     jumpMin: 4.2, jumpMax: 11, // take-off speed upwards, m/s
     jumpForward: 1.8,    // a jump always moves forward at least this fast
+    // a jump also pushes him forward: he leaves with the speed he came with plus `push` x the meter. Held longer than `fullFor` past full, the swing is lost (only `late` x the meter).
+    // Short hops one straight after another (the next begins within hopIn of landing) add `hop` each. boostMax above vmax at most, and on the ground it fades by boostFade m/s each second
+    push: 1.2, late: 1.5, fullFor: 0.22, hop: 0.75, hopIn: 0.3, hopMax: 0.45, boostMax: 2.5, boostFade: 1.1,
     airCreep: 3,         // holding in the air can creep up to this speed
     coyote: 0.1,         // s after leaving an edge in which a release still jumps
     // bumped by an obstacle
@@ -53,6 +56,21 @@
     guardTurn: 3.2,      // how strongly the heading is turned back along the road
     edgeStop: 0.12,      // s, protected riders slow for a gap edge with this time constant
   });
+  // the forward push of a jump, for the races and for Free Roam alike. boost: how much above his top speed he may roll just now
+  MC.leap = () => {
+    let run = 0, full = 0, was = false, hops = false;
+    const L = { boost: 0, step(st, dt, holding) {
+      if (holding && !was) { run = st.speed; full = 0; hops = !st.air && st.landT < T.hopIn && st.airT === 0 && L.flew; } // the speed he came with, and whether this follows straight on a landing
+      if (holding && st.charge >= 1) full += dt;
+      was = holding; if (st.air) L.flew = true; else { L.boost = Math.max(0, L.boost - T.boostFade * dt); if (st.landT > T.hopIn && !holding) L.flew = false; } if (st.speed < 4 && !st.air) L.boost = 0;
+    }, go(st, power) { // the speed he leaves with
+      const v = st.speed, top = T.vmax + T.boostMax; if (v <= 0 || v >= top) return v;
+      let u = v + T.late * power * clamp(v / 6, 0.25, 1);
+      if (full < T.fullFor) u = Math.max(u, run + clamp(run / T.vmax, 0, 1) * (T.push * power + (hops && power < T.hopMax ? T.hop : 0))); // in time: nothing of his speed is lost
+      u = Math.min(u, top); L.boost = Math.max(L.boost, u - T.vmax); return u;
+    }, flew: false };
+    return L;
+  };
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -224,6 +242,7 @@
     sim.tap = (what) => { if (foot && what === 'jump' && st.phase === 'walk') jumpWish = 0.13; };
     const knock = { x: 0, z: 0 }; let knockT = 9; // speed an obstacle gave him, on top of his own rolling
     let slideV = 0; // sideways speed on something slippery
+    const leap = MC.leap();
     let climbV = 0; // how fast the road itself lifts him, added to a jump
 
     function land(g) {
@@ -233,9 +252,9 @@
     }
 
     function jump() {
-      const power = st.charge;
+      const power = st.charge, go = leap.go(st, power);
       st.vy = lerp(T.jumpMin, T.jumpMax, power) + (st.air ? 0 : climbV * 0.7);
-      st.speed = Math.max(st.speed, T.jumpForward);
+      st.speed = Math.max(st.speed, T.jumpForward, go);
       st.air = true; st.airT = 0; jumped = true; st.charge = 0; st.charging = false;
       emit('jump', { power });
     }
@@ -253,6 +272,7 @@
       const canJump = !st.air || (!jumped && st.airT < T.coyote);
 
       // charge and jump
+      leap.step(st, dt, up && canJump);
       if (st.charging && !hold && canJump && st.charge > T.chargeMin) jump();
       else if (up && canJump) { st.charging = true; if (!st.air) st.charge = Math.min(1, st.charge + dt / T.chargeTime); }
       else { st.charging = false; st.charge = Math.max(0, st.charge - T.chargeDrain * dt); }
@@ -263,7 +283,7 @@
       if (st.air) { if (back) st.speed = Math.max(Math.min(st.speed, -2), st.speed - 4 * dt); else if (hold && st.speed < T.airCreep) st.speed = Math.min(T.airCreep, st.speed + 3 * dt); }
       else {
         const slope = course.isSolid(st.s) ? course.at(st.s).slope * Math.cos(st.h - course.at(st.s).h) : 0;
-        const cap = T.vmax * (st.charging ? 1 - T.chargeBrake * st.charge : 1);
+        const cap = (T.vmax + leap.boost) * (st.charging ? 1 - T.chargeBrake * st.charge : 1);
         let v = st.speed;
         if (back) { // reverse: brake hard first, then roll backwards, still facing forward
           v = v > T.backBrake * dt ? v - T.backBrake * dt : Math.min(v, 0) + T.accel * clamp((-T.backMax * back - Math.min(v, 0)) / 2, -1, 1) * dt; // (a slope may leave a hair of forward speed: that must not keep him braking for ever)
@@ -310,7 +330,7 @@
           const vn = q.v[0] * nx + q.v[2] * nz, own = (st.speed * fx + knock.x) * nx + (st.speed * fz + knock.z) * nz; raw = vn - own; rel = clamp(vn, -T.knockPush, T.knockPush) - own;
           const out = Math.min(q.depth, Math.max(1.5, T.knockPush - Math.max(0, own)) * dt); st.x += nx * out; st.z += nz * out; moved = true;
         }
-        if (rel <= 0) continue; const j = rel * (1 + T.knockBounce), f = j * (nx * fx + nz * fz); st.speed = clamp(st.speed + f, -7, T.vmax);
+        if (rel <= 0) continue; const j = rel * (1 + T.knockBounce), f = j * (nx * fx + nz * fz); st.speed = clamp(st.speed + f, -7, T.vmax); leap.boost = 0;
         knock.x += nx * j - fx * f; knock.z += nz * j - fz * f; const k = Math.hypot(knock.x, knock.z); if (k > T.knockMax) { knock.x *= T.knockMax / k; knock.z *= T.knockMax / k; }
         impact = Math.max(impact, rel); const own = q.shove ? 6 : q.v[0] * nx + q.v[2] * nz; if (own > 2) lift = Math.max(lift, Math.min(4.6, 1.8 + own * 0.26)); // it knocks him a little way into the air as well
         st.lean = clamp(st.lean + (nx * Math.cos(st.h) + nz * Math.sin(st.h)) * Math.min(0.4, rel * 0.05), -0.9, 0.9);
@@ -551,7 +571,7 @@
     const runUp = (power) => {
       let c = st.charge, u = v, x = 0; const h = 1 / 60;
       while (c < power) { c += h / T.chargeTime; const cap = T.vmax * (1 - T.chargeBrake * c); u += u > cap ? (cap - u) * ease(T.chargeEase, h) : T.accel * 0.6 * clamp((cap - u) / T.accelEase, -1, 1) * h; x += u * h; }
-      return { x, u: Math.max(u, T.jumpForward) };
+      return { x, u: Math.max(u, v + T.push * power * clamp(v / T.vmax, 0, 1), T.jumpForward) };
     };
     // how far a jump carries before it sinks below the far side (negative if it never gets that high)
     const reach = (power, u) => { const vy = lerp(T.jumpMin, T.jumpMax, power), q = vy * vy - 2 * T.gravity * (job.top - job.from - 0.12); return q < 0 ? -1 : (u * (vy + Math.sqrt(q))) / T.gravity; };

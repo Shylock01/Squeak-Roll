@@ -51,7 +51,7 @@
     let tx = 0, ty = 0, tz = -1, rx = 1, ry = 0, rz = 0; // unit vectors along the surface: forward and to the right
     let slip = 0, spin = 0, loose = 0;        // sideways speed; wheel's own rolling speed; how much a crest is throwing him off
     let blockT = 0, blockH = 0, backT = 0, backs = 0, wideX = 0, wideZ = 0, wideT = 0, wideSeen = false; // getting out of tight places
-    let jumped = false, wobbled = false, wallT = 9, duck = false, inDraft = false, bounceT = 9, wallFor = 0;
+    const leap = MC.leap(); let jumped = false, wobbled = false, wallT = 9, duck = false, inDraft = false, bounceT = 9, wallFor = 0;
     let onKind = 'default';
 
     // ---------- small queries ----------
@@ -273,10 +273,10 @@
       st.vy = power; st.airT = 0; jumped = true; st.charge = 0; st.charging = false; st.landT = 0; Y = g0.y + 0.01; bounceT = 0; emit('bounce', { power: power / Q.bounceUp, impact });
     }
     function jump() {
-      const power = st.charge, up = st.air ? 0 : Math.max(0, ty * st.speed + ry * slip) * 0.7, nx = Nx, ny = Ny, nz = Nz;
+      const power = st.charge, go = leap.go(st, power), up = st.air ? 0 : Math.max(0, ty * st.speed + ry * slip) * 0.7, nx = Nx, ny = Ny, nz = Nz;
       if (!st.air) depart(tx * st.speed + rx * slip, 0, tz * st.speed + rz * slip, false);
       if (ny < 0.8) { const s = Math.sin(st.h), c = Math.cos(st.h); st.speed += (nx * s - nz * c) * 3; slip += (nx * c + nz * s) * 3; } // off a steep wall he pushes away from it
-      else st.speed = Math.max(st.speed, T.jumpForward);
+      else st.speed = Math.max(st.speed, T.jumpForward, go);
       st.vy = Math.min(Math.max(Q.jumpUp, lerp(T.jumpMin, T.jumpMax, power)), lerp(T.jumpMin, T.jumpMax, power) + up);
       st.air = true; st.airT = 0; jumped = true; st.charge = 0; st.charging = false; emit('jump', { power });
     }
@@ -322,6 +322,7 @@
     // ---------- phases ----------
     function ride(dt) {
       const inp = sim.input, hold = !!inp.hold, back = hold ? clamp(finite(inp.back || 0), 0, 1) : 0, up = !!inp.up && hold && !back, lean = clamp(finite(inp.lean), -1.25, 1.25), canJump = !st.air || (!jumped && st.airT < T.coyote);
+      leap.step(st, dt, up && canJump);
       if (st.charging && !hold && canJump && st.charge > T.chargeMin) jump();
       else if (up && canJump) { st.charging = true; if (!st.air) st.charge = Math.min(1, st.charge + dt / T.chargeTime); }
       else { st.charging = false; st.charge = Math.max(0, st.charge - T.chargeDrain * dt); }
@@ -330,7 +331,7 @@
       if (st.air) {
         const creep = inDraft ? 5 : T.airCreep; if (back) st.speed = Math.max(Math.min(st.speed, -2), st.speed - 4 * dt); else if (hold && st.speed < creep) st.speed = Math.min(creep, st.speed + (inDraft ? 6 : 3) * dt); slip *= 1 - ease(0.6, dt);
       } else {
-        frame(); let v = st.speed; const pull = T.gravity * Q.slope, down = -ty * pull, steepUp = Math.max(0, ty), cap = T.vmax * (st.charging ? 1 - T.chargeBrake * st.charge : 1);
+        frame(); let v = st.speed; const pull = T.gravity * Q.slope, down = -ty * pull, steepUp = Math.max(0, ty), cap = (T.vmax + leap.boost) * (st.charging ? 1 - T.chargeBrake * st.charge : 1);
         if (back) v = (v > T.backBrake * dt ? v - T.backBrake * dt : Math.min(v, 0) + (T.accel + Q.climbHelp * steepUp) * clamp((-T.backMax * back - Math.min(v, 0)) / 2, -1, 1) * dt) + down * dt;
         else if (hold) {
           if (st.charging && v > cap) v += (cap - v) * ease(T.chargeEase, dt);
